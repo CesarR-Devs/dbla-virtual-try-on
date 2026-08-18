@@ -1,12 +1,32 @@
-{% if settings.type_base_family contains 'Google' %}
-  {% assign type_base_parts = settings.type_base_family | split: '_' %}
-  {% capture base_google_url %}{{ type_base_parts[1] }}:400,700{% endcapture %}
-  {{ '//fonts.googleapis.com/css?family=' | append: base_google_url | stylesheet_tag }}
-{% endif %}
-{% if settings.type_accent_family contains 'Google' %}
-  {% unless settings.type_accent_family contains type_base_parts[1] %}
-    {% assign type_accent_parts = settings.type_accent_family | split: '_' %}
-    {% capture accent_google_url %}{{ type_accent_parts[1] }}:400,700{% endcapture %}
+{% comment %}
+  ============================================================================
+  GOOGLE FONTS — Dresses by Linda and Agnes (V2)
+  ============================================================================
+  Las dos familias del tema (Quicksand y Unica One) se sirven auto-hospedadas
+  desde snippets/tokens.liquid, asi que aqui no hay nada que pedir: cero
+  peticiones a fonts.googleapis.com y cero a fonts.gstatic.com en la ruta
+  critica.
+
+  El snippet se conserva por si alguien elige otra familia desde el
+  personalizador: en ese caso si se carga desde Google, como hacia el V1.
+{% endcomment %}
+
+{%- assign self_hosted = 'Quicksand,Unica+One' | split: ',' -%}
+
+{%- if settings.type_base_family contains 'Google' -%}
+  {%- assign type_base_parts = settings.type_base_family | split: '_' -%}
+  {%- assign base_name = type_base_parts[1] -%}
+  {%- unless self_hosted contains base_name -%}
+    {%- capture base_google_url -%}{{ base_name }}:400,700{%- endcapture -%}
+    {{ '//fonts.googleapis.com/css?family=' | append: base_google_url | stylesheet_tag }}
+  {%- endunless -%}
+{%- endif -%}
+
+{%- if settings.type_accent_family contains 'Google' -%}
+  {%- assign type_accent_parts = settings.type_accent_family | split: '_' -%}
+  {%- assign accent_name = type_accent_parts[1] -%}
+  {%- unless self_hosted contains accent_name or accent_name == base_name -%}
+    {%- capture accent_google_url -%}{{ accent_name }}:400,700{%- endcapture -%}
     {{ '//fonts.googleapis.com/css?family=' | append: accent_google_url | stylesheet_tag }}
-  {% endunless %}
-{% endif %}
+  {%- endunless -%}
+{%- endif -%}

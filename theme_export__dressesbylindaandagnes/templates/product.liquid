@@ -133,8 +133,9 @@
 
           {%- comment -%}
             V1 usaba <h3> aqui y la ficha se quedaba sin ningun <h1>.
-            El CSS de mas abajo mantiene exactamente el aspecto que tenia el
-            h3, para que el arreglo sea semantico y no visual.
+            El tamano se mantiene en 1.5em (el que tenia como h3) para no
+            romper la maqueta de la columna; lo que si cambia es la familia,
+            que ahora es la de titulares.
           {%- endcomment -%}
           <h1 itemprop="name" class="product-single__title newTitle">{{ product.title }}</h1>
 
@@ -248,15 +249,18 @@
 {% endif %}
 
 <style>
-  /* El titulo pasa de h3 a h1 por semantica. Estos valores replican los que
-     tenia como h3 en theme.scss (font-size em(24), fuente de cuerpo, negrita)
-     para que no cambie nada a la vista. */
+  /* El titulo pasa de h3 a h1 por semantica y a Unica One por la regla de
+     tipografia (Quicksand para leer, Unica One para titular).
+     Se conserva el tamano del h3 original (em(24)) porque la columna de
+     informacion esta calculada para el. font-weight 400 a proposito: Unica
+     One solo tiene ese peso y forzar 700 hace que el navegador lo simule. */
   .product-single__title {
-    font-family: inherit;
+    font-family: var(--font-heading);
     font-size: 1.5em;
-    font-weight: 700;
-    letter-spacing: inherit;
-    text-transform: inherit;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 0.5px;
+    text-transform: none;
   }
 
   /* Styling for "Ask for Price" button */

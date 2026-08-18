@@ -227,7 +227,7 @@ $collection-card-height: $product-card-height + $product-image-margin-bottom;
 
 $font-stack-accent: "Unica One", "HelveticaNeue", "Helvetica Neue", sans-serif;
 
-$font-stack-body: "Karla", "HelveticaNeue", "Helvetica Neue", sans-serif;
+$font-stack-body: "Quicksand", "HelveticaNeue", "Helvetica Neue", sans-serif;
 $font-size-base: 16px; // Henseforth known as 1em
 
 $font-size-nav: em(14px);
@@ -1605,8 +1605,21 @@ h6 {
   }
 }
 
+/* V2 — h2 y h3 pasan a la familia de titulares (Unica One).
+   Venture las dejaba en la fuente de cuerpo y reservaba el acento solo para
+   h1. Con la regla acordada (Quicksand para leer, Unica One para titular),
+   los titulares de seccion tienen que ir en la de titular.
+   h4-h6 se quedan en Quicksand a proposito: en este tema son etiquetas
+   pequenas (titulos de columna del footer, subapartados), y una display
+   condensada a 16-20px se lee peor. */
 h2,
-h3,
+h3 {
+  letter-spacing: inherit;
+  text-transform: inherit;
+  font-family: $font-stack-accent;
+  font-weight: $font-weight-normal;
+}
+
 h4,
 h5,
 h6 {

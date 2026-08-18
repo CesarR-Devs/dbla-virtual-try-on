@@ -154,11 +154,13 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {%- endcomment -%}
   {% render 'tokens' %}
 
-  {%- comment -%} Karla / Unica One siguen viniendo de Google Fonts {%- endcomment -%}
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
   {{ 'theme.scss.css' | asset_url | stylesheet_tag }}
+
+  {%- comment -%}
+    Quicksand y Unica One van auto-hospedadas desde tokens.liquid, asi que
+    este snippet ya no pide nada a Google. Se conserva por si se elige otra
+    familia desde el personalizador.
+  {%- endcomment -%}
   {% include 'google-fonts' %}
 
   {{ content_for_header }}
