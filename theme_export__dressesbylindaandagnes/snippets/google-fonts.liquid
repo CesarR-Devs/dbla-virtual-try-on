@@ -2,16 +2,15 @@
   ============================================================================
   GOOGLE FONTS — Dresses by Linda and Agnes (V2)
   ============================================================================
-  Las dos familias del tema (Quicksand y Unica One) se sirven auto-hospedadas
-  desde snippets/tokens.liquid, asi que aqui no hay nada que pedir: cero
-  peticiones a fonts.googleapis.com y cero a fonts.gstatic.com en la ruta
-  critica.
+  Quicksand, la unica familia del tema, se sirve auto-hospedada desde
+  snippets/tokens.liquid, asi que aqui no hay nada que pedir: cero peticiones
+  a fonts.googleapis.com y cero a fonts.gstatic.com en la ruta critica.
 
   El snippet se conserva por si alguien elige otra familia desde el
   personalizador: en ese caso si se carga desde Google, como hacia el V1.
 {% endcomment %}
 
-{%- assign self_hosted = 'Quicksand,Unica+One' | split: ',' -%}
+{%- assign self_hosted = 'Quicksand' | split: ',' -%}
 
 {%- if settings.type_base_family contains 'Google' -%}
   {%- assign type_base_parts = settings.type_base_family | split: '_' -%}

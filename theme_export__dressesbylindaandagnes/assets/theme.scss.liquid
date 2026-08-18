@@ -1626,21 +1626,9 @@ h6 {
   }
 }
 
-/* V2 — h2 y h3 pasan a la familia de titulares (Unica One).
-   Venture las dejaba en la fuente de cuerpo y reservaba el acento solo para
-   h1. Con la regla acordada (Quicksand para leer, Unica One para titular),
-   los titulares de seccion tienen que ir en la de titular.
-   h4-h6 se quedan en Quicksand a proposito: en este tema son etiquetas
-   pequenas (titulos de columna del footer, subapartados), y una display
-   condensada a 16-20px se lee peor. */
+/* V2.2 — todo el tema en una sola familia. */
 h2,
-h3 {
-  letter-spacing: inherit;
-  text-transform: inherit;
-  font-family: $font-stack-accent;
-  font-weight: $font-weight-normal;
-}
-
+h3,
 h4,
 h5,
 h6 {
@@ -2569,8 +2557,15 @@ $slick-opacity-not-active: 0.25;
 /*================ MODULES ================*/
 /*================ Site Header ================*/
 .site-header {
-  background-color: #ffffff;
-  height: 120px;
+  /* V2.2 — sticky vive aqui, no en #shopify-section-header. Su padre es
+     #PageContainer (alto), asi que tiene recorrido para pegarse; la seccion
+     interior medía exactamente lo mismo que su padre y no se movia nunca.
+     La altura fija de 120px es lo que descuadraba el header en movil. */
+  background-color: transparent;
+  height: auto;
+  position: sticky;
+  top: 0;
+  z-index: 20;
 }
 
 .site-header__upper {
@@ -4058,7 +4053,10 @@ html {
 }
 
 .page-container {
-  overflow: hidden;
+  /* V2.2 — el overflow:hidden anulaba position:sticky en todo lo que hubiera
+     dentro. Era para la animacion del drawer de Venture, que ya no se usa:
+     el header V2.2 trae su propio panel movil en position:fixed. */
+  overflow: visible;
 }
 
 .js-drawer-open .page-container:after {
@@ -4987,14 +4985,9 @@ body.modal--is-active {
    sticky ocupa su sitio en el flujo, se comporta igual al hacer scroll
    y no necesita ninguna altura magica. */
 #shopify-section-header {
-  background: rgba(255,255,255,0.6);
-  height: auto;
+  /* El fondo, la sombra y el desenfoque los pone .hdr dentro de la seccion.
+     El sticky lo lleva .site-header. */
   width: 100%;
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  box-shadow: 0px 2px 10px 2px rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(12px);
 }
 
 .dresses-header-container {
@@ -5084,8 +5077,6 @@ body.modal--is-active {
   color: #a02cb7;
 }
 .page-container {
-  /* V2 — el -25px compensaba el header fixed. Con sticky ya no hace falta
-     y solo servia para volver a meter el contenido debajo del header. */
   margin-top: 0;
 }
 

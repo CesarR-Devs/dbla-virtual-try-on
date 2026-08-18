@@ -1,1041 +1,946 @@
 {% comment %}
   ============================================================================
-  HEADER — Dresses by Linda and Agnes (V2)
+  HEADER — Dresses by Linda and Agnes (V2.2)
   ============================================================================
-  Sustituye a header-home.liquid (644 lineas) y header-pages.liquid (1189).
-  Eran el mismo componente copiado, y la copia de la home habia perdido por
-  el camino el buscador, el carrito y el acceso a cuenta.
+  Reescrito de cero. El anterior heredaba la maqueta del V1 (cinco columnas
+  flex con anchos fijos y padding-top a ojo) y en movil se desplegaba en
+  cuatro filas que se comian media pantalla.
 
-  Que cambia respecto al V1:
-    - Un solo fichero para todo el sitio.
-    - El menu se edita desde el personalizador (bloques), no tocando codigo
-      en dos ficheros. Cada bloque tiene "Submenu de", que se rellena con la
-      etiqueta del elemento padre; en blanco = primer nivel. Soporta 3 niveles.
-    - El logo enlaza a la home. En el V1 era un <img> suelto.
-    - Los desplegables abren con hover, click Y teclado (Enter/Espacio/Esc),
-      con aria-expanded real. En el V1 el padre era <a href="#"
-      onclick="return false;">: inalcanzable con teclado.
-    - Menu movil con bloqueo de scroll, cierre con Esc y foco contenido.
-    - URLs relativas en vez de absolutas, para que funcione en previsualizacion.
+  Ahora son tres zonas y una sola fila en cualquier tamano:
 
-  Se conserva tal cual la logica de carrito AJAX y las notificaciones que
-  vivian en header-pages.liquid: interceptan cualquier form[action*="/cart/add"]
-  del sitio, incluidos los que pintan las apps.
+    escritorio   [logo]        [navegacion]        [buscador cuenta carrito CTA]
+    movil        [menu]        [logo]              [buscador carrito]
+
+  Las clases empiezan por hdr- a proposito. Las .dresses-* del V1 siguen
+  definidas en theme.scss y competian con las de la seccion; con nombres
+  nuevos no hay pelea posible.
+
+  Sticky: se resuelve en .site-header (layout), no aqui. El V2 lo ponia en
+  #shopify-section-header, cuyo padre mide exactamente lo mismo que el, asi
+  que no tenia recorrido y no se pegaba nunca.
+
+  Se conservan sin tocar el carrito AJAX y las notificaciones: interceptan
+  cualquier form[action*="/cart/add"] del sitio, incluidos los de las apps.
 {% endcomment %}
 
-<div class="header-home">
-  <div class="dresses-header-wrapper page-width home">
-    <div class="dresses-header-container">
+<div class="hdr">
+  <div class="hdr__inner page-width">
 
-      {%- comment -%} Logo (ahora si, enlazado a la home) {%- endcomment -%}
-      <div class="dresses-logo-column">
-        <a href="{{ routes.root_url | default: '/' }}" class="dresses-logo-link" aria-label="{{ shop.name }}">
-          {%- if section.settings.logo != blank -%}
-            <img
-              src="{{ section.settings.logo | img_url: '450x' }}"
-              alt="{{ shop.name }}"
-              class="dresses-header-logo"
-              width="{{ section.settings.logo_width }}"
-              height="auto"
-              fetchpriority="high">
-          {%- else -%}
-            <img
-              src="{{ 'logo-name.png' | asset_url }}"
-              alt="{{ shop.name }}"
-              class="dresses-header-logo"
-              fetchpriority="high">
-          {%- endif -%}
-        </a>
-      </div>
+    {%- comment -%} Izquierda: menu (movil) + logo {%- endcomment -%}
+    <div class="hdr__left">
+      <button
+        type="button"
+        class="hdr__icon hdr__burger"
+        aria-expanded="false"
+        aria-controls="HeaderDrawer"
+        aria-label="{{ section.settings.mobile_menu_label | default: 'Menu' }}"
+        data-drawer-open>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
 
-      {%- comment -%} Navegacion {%- endcomment -%}
-      <div class="dresses-menu-column">
-        <button
-          type="button"
-          class="mobile-menu-toggle"
-          aria-expanded="false"
-          aria-controls="HeaderMenu"
-          data-menu-toggle>
-          <span class="mobile-menu-toggle__label">{{ section.settings.mobile_menu_label }}</span>
-        </button>
+      <a href="{{ routes.root_url | default: '/' }}" class="hdr__logo" aria-label="{{ shop.name }}">
+        {%- if section.settings.logo != blank -%}
+          <img
+            src="{{ section.settings.logo | img_url: '500x' }}"
+            srcset="{{ section.settings.logo | img_url: '250x' }} 250w,
+                    {{ section.settings.logo | img_url: '500x' }} 500w"
+            sizes="{{ section.settings.logo_width }}px"
+            width="{{ section.settings.logo.width }}"
+            height="{{ section.settings.logo.height }}"
+            alt="{{ shop.name }}"
+            fetchpriority="high">
+        {%- else -%}
+          <img src="{{ 'logo-name.png' | asset_url }}" alt="{{ shop.name }}" fetchpriority="high">
+        {%- endif -%}
+      </a>
+    </div>
 
-        <ul class="dresses-menu-list" id="HeaderMenu" data-menu>
-          {%- for block in section.blocks -%}
-            {%- if block.settings.parent != blank -%}{% continue %}{%- endif -%}
+    {%- comment -%} Centro: navegacion de escritorio {%- endcomment -%}
+    <nav class="hdr__nav" aria-label="{{ 'general.navigation' | t | default: 'Main' }}">
+      <ul class="hdr__menu">
+        {%- for block in section.blocks -%}
+          {%- if block.settings.parent != blank -%}{% continue %}{%- endif -%}
 
-            {%- comment -%} Hay hijos colgando de este bloque? {%- endcomment -%}
-            {%- assign has_children = false -%}
-            {%- for child in section.blocks -%}
-              {%- if child.settings.parent == block.settings.label -%}
-                {%- assign has_children = true -%}
-                {%- break -%}
-              {%- endif -%}
-            {%- endfor -%}
+          {%- assign has_children = false -%}
+          {%- for child in section.blocks -%}
+            {%- if child.settings.parent == block.settings.label -%}
+              {%- assign has_children = true -%}
+              {%- break -%}
+            {%- endif -%}
+          {%- endfor -%}
 
-            {%- if has_children -%}
-              <li class="dropdown" {{ block.shopify_attributes }}>
-                {%- comment -%}
-                  Con URL: enlace navegable + boton aparte para abrir.
-                  Sin URL: el propio boton hace de titulo.
-                {%- endcomment -%}
-                {%- if block.settings.url != blank -%}
-                  <a href="{{ block.settings.url }}">{{ block.settings.label }}</a>
-                  <button
-                    type="button"
-                    class="dropdown-toggle"
-                    aria-expanded="false"
-                    aria-label="{{ block.settings.label }} — {{ 'general.drawers.expand_sub_menu' | t }}"
-                    data-dropdown-toggle></button>
-                {%- else -%}
-                  <button
-                    type="button"
-                    class="dropdown-trigger"
-                    aria-expanded="false"
-                    data-dropdown-toggle>{{ block.settings.label }}</button>
-                {%- endif -%}
+          {%- if has_children -%}
+            <li class="hdr__item hdr__item--has-menu" {{ block.shopify_attributes }}>
+              {%- comment -%}
+                Un solo boton hace de titulo y de disparador. El V1 ponia
+                <a href="#" onclick="return false;">, inalcanzable con teclado.
+              {%- endcomment -%}
+              <button type="button" class="hdr__link hdr__link--toggle" aria-expanded="false" data-menu-toggle>
+                {{ block.settings.label }}
+                <span class="hdr__caret" aria-hidden="true"></span>
+              </button>
 
-                <div class="dropdown-content">
+              <div class="hdr__panel">
+                <ul>
+                  {%- if block.settings.url != blank -%}
+                    <li><a href="{{ block.settings.url }}" class="hdr__sublink">{{ block.settings.label }}</a></li>
+                  {%- endif -%}
+
                   {%- for child in section.blocks -%}
                     {%- if child.settings.parent != block.settings.label -%}{% continue %}{%- endif -%}
 
-                    {%- assign has_grandchildren = false -%}
+                    {%- assign has_grand = false -%}
                     {%- for grand in section.blocks -%}
                       {%- if grand.settings.parent == child.settings.label -%}
-                        {%- assign has_grandchildren = true -%}
+                        {%- assign has_grand = true -%}
                         {%- break -%}
                       {%- endif -%}
                     {%- endfor -%}
 
-                    {%- if has_grandchildren -%}
-                      <div class="dropdown-item-wrapper dropdown" {{ child.shopify_attributes }}>
-                        <a href="{{ child.settings.url }}">{{ child.settings.label }}</a>
-                        <button
-                          type="button"
-                          class="dropdown-toggle dropdown-toggle--nested"
-                          aria-expanded="false"
-                          aria-label="{{ child.settings.label }} — {{ 'general.drawers.expand_sub_menu' | t }}"
-                          data-dropdown-toggle></button>
-                        <div class="dropdown-content sub-menu-level-2">
+                    <li {{ child.shopify_attributes }}>
+                      <a href="{{ child.settings.url }}" class="hdr__sublink">{{ child.settings.label }}</a>
+
+                      {%- if has_grand -%}
+                        <ul class="hdr__subgroup">
                           {%- for grand in section.blocks -%}
                             {%- if grand.settings.parent == child.settings.label -%}
-                              <a href="{{ grand.settings.url }}" {{ grand.shopify_attributes }}>{{ grand.settings.label }}</a>
+                              <li {{ grand.shopify_attributes }}>
+                                <a href="{{ grand.settings.url }}" class="hdr__sublink hdr__sublink--deep">{{ grand.settings.label }}</a>
+                              </li>
                             {%- endif -%}
                           {%- endfor -%}
-                        </div>
-                      </div>
-                    {%- else -%}
-                      <a href="{{ child.settings.url }}" {{ child.shopify_attributes }}>{{ child.settings.label }}</a>
-                    {%- endif -%}
+                        </ul>
+                      {%- endif -%}
+                    </li>
                   {%- endfor -%}
-                </div>
-              </li>
-            {%- else -%}
-              <li {{ block.shopify_attributes }}>
-                <a href="{{ block.settings.url }}">{{ block.settings.label }}</a>
-              </li>
-            {%- endif -%}
-          {%- endfor -%}
-        </ul>
-      </div>
-
-      {%- comment -%} Buscador — en el V1 no existia en la home {%- endcomment -%}
-      {%- if section.settings.show_search -%}
-        <div class="dresses-search-column">
-          <div id="SiteNavSearchCart">
-            <form action="{{ routes.search_url | default: '/search' }}" method="get" class="site-header__search" role="search">
-              <div class="site-header__search-inner">
-                <label for="HeaderSearchInput" class="visually-hidden">{{ 'general.search.placeholder' | t }}</label>
-                <input
-                  type="search"
-                  name="q"
-                  id="HeaderSearchInput"
-                  value="{{ search.terms | escape }}"
-                  placeholder="{{ 'general.search.placeholder' | t }}"
-                  class="site-header__search-input"
-                  autocomplete="off"
-                  autocorrect="off"
-                  autocapitalize="off">
-                <button type="submit" class="site-header__search-submit">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                  </svg>
-                  <span class="icon__fallback-text">{{ 'general.search.submit' | t }}</span>
-                </button>
+                </ul>
               </div>
-            </form>
-          </div>
-        </div>
-      {%- endif -%}
-
-      {%- comment -%} Cuenta y carrito — en el V1 tampoco estaban en la home {%- endcomment -%}
-      <div class="dresses-icons-column">
-        <div class="header-icons">
-          {%- if shop.customer_accounts_enabled -%}
-            <a
-              href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}"
-              class="header-icon account-icon account-link">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
-              </svg>
-              <span class="icon__fallback-text">
-                {%- if customer -%}{{ 'layout.customer.account' | t }}{%- else -%}{{ 'layout.customer.log_in' | t }}{%- endif -%}
-              </span>
-            </a>
+            </li>
+          {%- else -%}
+            <li class="hdr__item" {{ block.shopify_attributes }}>
+              <a href="{{ block.settings.url }}" class="hdr__link">{{ block.settings.label }}</a>
+            </li>
           {%- endif -%}
+        {%- endfor -%}
+      </ul>
+    </nav>
 
-          <a href="{{ routes.cart_url | default: '/cart' }}" class="header-icon cart-icon cart-link">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-              <circle cx="9" cy="21" r="1"></circle>
-              <circle cx="20" cy="21" r="1"></circle>
-              <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+    {%- comment -%} Derecha: acciones {%- endcomment -%}
+    <div class="hdr__right">
+      {%- if section.settings.show_search -%}
+        <form action="{{ routes.search_url | default: '/search' }}" method="get" class="hdr__search" role="search">
+          <label for="HeaderSearch" class="visually-hidden">{{ 'general.search.placeholder' | t }}</label>
+          <input
+            type="search"
+            id="HeaderSearch"
+            name="q"
+            value="{{ search.terms | escape }}"
+            placeholder="{{ 'general.search.placeholder' | t }}"
+            autocomplete="off">
+          <button type="submit" class="hdr__search-go" aria-label="{{ 'general.search.submit' | t }}">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+              <circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.7" y2="16.7"></line>
             </svg>
-            <span class="cart-count {% if cart.item_count == 0 %}hide{% endif %}" data-cart-count>{{ cart.item_count }}</span>
-            <span class="icon__fallback-text">{{ 'layout.cart.title' | t }}</span>
-          </a>
-        </div>
-      </div>
+          </button>
+        </form>
 
-      {%- comment -%} CTA principal {%- endcomment -%}
-      {%- if section.settings.cta_label != blank -%}
-        <div class="dresses-button-column">
-          <a href="{{ section.settings.cta_link }}" class="dresses-get-started-button">
-            {{- section.settings.cta_label -}}
-          </a>
-        </div>
+        {%- comment -%} En movil el buscador vive detras de la lupa {%- endcomment -%}
+        <button type="button" class="hdr__icon hdr__search-btn" aria-expanded="false" aria-controls="HeaderSearchBar" aria-label="{{ 'general.search.submit' | t }}" data-search-toggle>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.7" y2="16.7"></line>
+          </svg>
+        </button>
       {%- endif -%}
 
+      {%- if shop.customer_accounts_enabled -%}
+        <a href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}"
+           class="hdr__icon hdr__icon--account"
+           aria-label="{% if customer %}{{ 'layout.customer.account' | t }}{% else %}{{ 'layout.customer.log_in' | t }}{% endif %}">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </a>
+      {%- endif -%}
+
+      <a href="{{ routes.cart_url | default: '/cart' }}" class="hdr__icon hdr__icon--cart" aria-label="{{ 'layout.cart.title' | t }}">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle>
+          <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+        </svg>
+        <span class="hdr__count {% if cart.item_count == 0 %}is-empty{% endif %}" data-cart-count>{{ cart.item_count }}</span>
+      </a>
+
+      {%- if section.settings.cta_label != blank -%}
+        <a href="{{ section.settings.cta_link }}" class="hdr__cta">{{ section.settings.cta_label }}</a>
+      {%- endif -%}
     </div>
   </div>
+
+  {%- comment -%} Barra de busqueda movil {%- endcomment -%}
+  {%- if section.settings.show_search -%}
+    <div class="hdr__searchbar" id="HeaderSearchBar" hidden>
+      <form action="{{ routes.search_url | default: '/search' }}" method="get" class="page-width" role="search">
+        <label for="HeaderSearchMobile" class="visually-hidden">{{ 'general.search.placeholder' | t }}</label>
+        <input type="search" id="HeaderSearchMobile" name="q" placeholder="{{ 'general.search.placeholder' | t }}" autocomplete="off">
+        <button type="submit" aria-label="{{ 'general.search.submit' | t }}">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.7" y2="16.7"></line>
+          </svg>
+        </button>
+      </form>
+    </div>
+  {%- endif -%}
 </div>
 
-{%- comment -%} Fondo del menu movil. Cierra al tocar fuera. {%- endcomment -%}
-<div class="menu-backdrop" data-menu-backdrop hidden></div>
+{%- comment -%} Panel de navegacion movil {%- endcomment -%}
+<div class="hdr-scrim" data-drawer-close hidden></div>
 
-{%- comment -%} Notificaciones de carrito (heredadas del V1, sin cambios de comportamiento) {%- endcomment -%}
-<div id="NotificationSuccess" class="notification notification--success" aria-hidden="true">
-  <div class="page-width notification__inner notification__inner--has-link">
-    <a href="{{ routes.cart_url | default: '/cart' }}" class="notification__link">
-      <span class="notification__message">{{ 'products.product.product_added_to_cart_html' | t }}</span>
-    </a>
-    <button type="button" class="text-link notification__close" data-notification-close="NotificationSuccess">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
+<div class="hdr-drawer" id="HeaderDrawer" hidden>
+  <div class="hdr-drawer__top">
+    <span class="hdr-drawer__title">{{ section.settings.mobile_menu_label | default: 'Menu' }}</span>
+    <button type="button" class="hdr__icon" aria-label="{{ 'general.accessibility.close_modal' | t }}" data-drawer-close>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+        <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
       </svg>
-      <span class="icon__fallback-text">{{ 'cart.general.close_notification' | t }}</span>
     </button>
+  </div>
+
+  <nav class="hdr-drawer__nav" aria-label="{{ section.settings.mobile_menu_label | default: 'Menu' }}">
+    <ul>
+      {%- for block in section.blocks -%}
+        {%- if block.settings.parent != blank -%}{% continue %}{%- endif -%}
+
+        {%- assign has_children = false -%}
+        {%- for child in section.blocks -%}
+          {%- if child.settings.parent == block.settings.label -%}
+            {%- assign has_children = true -%}
+            {%- break -%}
+          {%- endif -%}
+        {%- endfor -%}
+
+        <li class="hdr-drawer__item">
+          {%- if has_children -%}
+            <button type="button" class="hdr-drawer__link hdr-drawer__link--toggle" aria-expanded="false" data-acc-toggle>
+              {{ block.settings.label }}
+              <span class="hdr__caret" aria-hidden="true"></span>
+            </button>
+
+            <ul class="hdr-drawer__sub" hidden>
+              {%- if block.settings.url != blank -%}
+                <li><a href="{{ block.settings.url }}" class="hdr-drawer__link hdr-drawer__link--sub">{{ block.settings.label }}</a></li>
+              {%- endif -%}
+
+              {%- for child in section.blocks -%}
+                {%- if child.settings.parent != block.settings.label -%}{% continue %}{%- endif -%}
+                <li>
+                  <a href="{{ child.settings.url }}" class="hdr-drawer__link hdr-drawer__link--sub">{{ child.settings.label }}</a>
+                  {%- for grand in section.blocks -%}
+                    {%- if grand.settings.parent == child.settings.label -%}
+                      <a href="{{ grand.settings.url }}" class="hdr-drawer__link hdr-drawer__link--deep">{{ grand.settings.label }}</a>
+                    {%- endif -%}
+                  {%- endfor -%}
+                </li>
+              {%- endfor -%}
+            </ul>
+          {%- else -%}
+            <a href="{{ block.settings.url }}" class="hdr-drawer__link">{{ block.settings.label }}</a>
+          {%- endif -%}
+        </li>
+      {%- endfor -%}
+    </ul>
+  </nav>
+
+  <div class="hdr-drawer__foot">
+    {%- if section.settings.cta_label != blank -%}
+      <a href="{{ section.settings.cta_link }}" class="hdr-drawer__cta">{{ section.settings.cta_label }}</a>
+    {%- endif -%}
+
+    {%- if shop.customer_accounts_enabled -%}
+      <a href="{% if customer %}{{ routes.account_url }}{% else %}{{ routes.account_login_url }}{% endif %}" class="hdr-drawer__account">
+        {%- if customer -%}{{ 'layout.customer.account' | t }}{%- else -%}{{ 'layout.customer.log_in' | t }}{%- endif -%}
+      </a>
+    {%- endif -%}
   </div>
 </div>
 
-<div id="NotificationError" class="notification notification--error" aria-hidden="true">
-  <div class="page-width notification__inner">
-    <span class="notification__message notification__message--error" aria-live="assertive" aria-atomic="true"></span>
-    <button type="button" class="text-link notification__close" data-notification-close="NotificationError">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-      </svg>
-      <span class="icon__fallback-text">{{ 'cart.general.close_notification' | t }}</span>
-    </button>
+{%- comment -%} Notificaciones de carrito (heredadas, sin cambio de comportamiento) {%- endcomment -%}
+<div id="NotificationSuccess" class="hdr-note hdr-note--ok" aria-hidden="true">
+  <div class="page-width hdr-note__inner">
+    <a href="{{ routes.cart_url | default: '/cart' }}">{{ 'products.product.product_added_to_cart_html' | t }}</a>
+    <button type="button" aria-label="{{ 'cart.general.close_notification' | t }}" data-note-close="NotificationSuccess">&times;</button>
+  </div>
+</div>
+
+<div id="NotificationError" class="hdr-note hdr-note--err" aria-hidden="true">
+  <div class="page-width hdr-note__inner">
+    <span class="hdr-note__msg" aria-live="assertive" aria-atomic="true"></span>
+    <button type="button" aria-label="{{ 'cart.general.close_notification' | t }}" data-note-close="NotificationError">&times;</button>
   </div>
 </div>
 
 <style>
   /* ==========================================================================
-     HEADER — estructura
-     Los valores replican los del V1; lo que cambia es que ahora salen de
-     tokens en vez de estar escritos a mano en dos ficheros distintos.
+     HEADER V2.2
+     Tres zonas en rejilla. El centro absorbe el espacio sobrante, asi que
+     nada tiene ancho fijo y nada se puede desbordar.
      ========================================================================== */
-  .site-header { box-shadow: var(--shadow-header); }
+  .hdr {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 1px 0 var(--hairline), 0 2px 12px rgba(0, 0, 0, 0.06);
+  }
 
-  /* V2.1 — todas las columnas eran flex-shrink:0 y la suma se salia del
-     contenedor: a 1280px median 1288px dentro de 1140 y el boton Get Started
-     quedaba cortado. Quicksand es mas ancha que Karla, asi que el menu crecio
-     al cambiar la tipografia. Ahora el menu cede espacio y, si aun asi no
-     cabe, la fila envuelve en vez de desbordarse. */
-  .dresses-header-container {
-    display: flex;
+  .hdr__inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    width: 100%;
-    padding: var(--space-sm) 0;
-    gap: 10px;
+    gap: var(--space-sm);
+    min-height: 72px;
+    padding-top: 10px;
+    padding-bottom: 10px;
   }
 
-  .dresses-logo-column { flex-shrink: 0; }
-  .dresses-logo-link { display: block; }
-  .dresses-header-logo { display: block; height: auto; }
+  .hdr__left,
+  .hdr__right { display: flex; align-items: center; gap: 6px; }
+  .hdr__right { justify-content: flex-end; }
 
-  .dresses-menu-column { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
-  .dresses-search-column { flex: 0 1 190px; min-width: 130px; }
-  .dresses-icons-column { flex-shrink: 0; width: auto; }
+  .hdr__logo { display: block; line-height: 0; }
 
-  /* V2.1 — el margin-top de 40px era otro apano del header fixed. */
-  .header-icons {
-    display: flex;
-    align-items: center;
-    gap: 12px;
+  .hdr__logo img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: {{ section.settings.logo_width | default: 220 }}px;
+    max-height: 52px;
+    object-fit: contain;
   }
 
-  /* ==========================================================================
-     Buscador
-     ========================================================================== */
-  .site-header__search { position: relative; width: 100%; }
-  .site-header__search-inner { position: relative; display: block; }
-
-  /* V2.1 — el input era position:absolute, asi que su columna no tenia altura
-     y no habia nada que centrar: de ahi que logo, menu, buscador, iconos y
-     boton quedaran a cinco alturas distintas. Ahora el input esta en flujo y
-     solo la lupa va absoluta dentro de el. */
-  .site-header__search-input {
-    position: static;
-    width: 100%;
-    font-size: .8125em;
-    color: #1c1d1d;
-    background-color: #F5F5F7;
-    border: 1px solid var(--brand);
-    padding: 10px 40px 10px 10px;
-    border-radius: 30px;
-    box-shadow: 0 2px 10px 0 rgba(0, 0, 0, 0.2);
-    outline: none;
-  }
-
-  .site-header__search-submit {
-    position: absolute;
-    right: 8px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: var(--brand);
-    padding: 5px;
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-    display: flex;
+  /* ---- Iconos ---- */
+  .hdr__icon {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
+    width: var(--tap-min);
+    height: var(--tap-min);
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+    border-radius: 50%;
+    position: relative;
+    transition: background-color var(--dur) ease, color var(--dur) ease;
   }
 
-  input[type=search]::placeholder { color: #222; }
+  .hdr__icon:hover { background: var(--surface-hover); color: var(--brand); }
 
-  /* ==========================================================================
-     Menu principal
-     ========================================================================== */
-  .dresses-menu-list {
-    position: relative;
+  .hdr__count {
+    position: absolute;
+    top: 4px;
+    right: 3px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--brand);
+    color: var(--on-brand);
+    font-family: var(--font-body);
+    font-size: 10px;
+    font-weight: var(--fw-semibold);
+    line-height: 17px;
+    text-align: center;
+  }
+
+  .hdr__count.is-empty { display: none; }
+
+  /* ---- Navegacion de escritorio ---- */
+  .hdr__nav { display: flex; justify-content: center; }
+
+  .hdr__menu {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
     list-style: none;
     margin: 0;
     padding: 0;
-    justify-content: center;
-    align-items: center;
     gap: 2px;
   }
 
-  .dresses-menu-list li { position: relative; }
+  .hdr__item { position: relative; }
 
-  .dresses-menu-list a,
-  .dresses-menu-list .dropdown-trigger {
-    display: block;
-    padding: 8px 12px;
-    text-decoration: none;
-    color: #222;
-    transition: color var(--dur) ease;
-    white-space: nowrap;
-    font-size: 0.95em;
-    background: none;
+  .hdr__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 11px;
     border: none;
-    font-family: inherit;
-    cursor: pointer;
-    line-height: inherit;
-  }
-
-  .dresses-menu-list a:hover,
-  .dresses-menu-list .dropdown-trigger:hover { color: var(--brand); }
-
-  .dropdown { position: relative; }
-
-  .dropdown-content {
-    display: none;
-    position: absolute;
-    top: 100%;
-    right: 0;
-    background-color: var(--surface);
-    min-width: 180px;
-    box-shadow: var(--shadow-menu);
-    border-radius: var(--radius-md);
-    z-index: var(--z-dropdown);
-    padding: var(--space-2xs) 0;
-  }
-
-  .dropdown-content a {
-    padding: 8px 16px;
-    display: block;
-    color: #222;
+    background: none;
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: var(--fw-medium);
+    line-height: 1.2;
+    color: var(--ink);
     text-decoration: none;
-    transition: background-color var(--dur) ease;
-    font-size: 0.9em;
     white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--dur) ease;
   }
 
-  .dropdown-content a:hover {
-    background-color: var(--surface-hover);
-    color: var(--brand);
-  }
+  .hdr__link:hover,
+  .hdr__item--has-menu:hover > .hdr__link { color: var(--brand); }
 
-  /* Abre con hover (desktop) o con aria-expanded (teclado y tactil).
-     El V1 solo tenia hover: inalcanzable sin raton. */
-  .dropdown:hover > .dropdown-content,
-  .dropdown.is-open > .dropdown-content { display: block; }
-
-  /* Flecha del desplegable, dibujada con bordes.
-     El V1 usaba el caracter tipografico rotado 90 grados y, segun la fuente,
-     se leia como un guion suelto: "Shop-", "About-". */
-  .dropdown > a::after,
-  .dropdown > .dropdown-trigger::after {
-    content: '';
-    display: inline-block;
+  /* Flecha dibujada con bordes: el caracter tipografico se leia como un
+     guion suelto ("Shop-") segun la fuente. */
+  .hdr__caret {
     width: 0;
     height: 0;
-    margin-left: 5px;
-    vertical-align: middle;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
+    border-left: 3.5px solid transparent;
+    border-right: 3.5px solid transparent;
     border-top: 4px solid currentColor;
     transition: transform var(--dur-fast) ease;
   }
 
-  .dropdown:hover > a::after,
-  .dropdown:hover > .dropdown-trigger::after,
-  .dropdown.is-open > a::after,
-  .dropdown.is-open > .dropdown-trigger::after { transform: rotate(180deg); }
+  .hdr__item--has-menu:hover .hdr__caret,
+  .hdr__link[aria-expanded='true'] .hdr__caret { transform: rotate(180deg); }
 
-  /* El boton de apertura solo existe cuando el padre ademas es enlace.
-     En desktop es invisible pero focusable: da acceso por teclado sin
-     alterar el diseno. */
-  .dropdown-toggle {
+  /* ---- Desplegable ---- */
+  .hdr__panel {
     position: absolute;
-    inset: 0 0 0 auto;
-    width: 100%;
-    background: none;
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    opacity: 0;
-  }
-
-  .dropdown-toggle:focus-visible { opacity: 1; outline: 2px solid var(--brand); }
-
-  /* --- Submenu de segundo nivel --- */
-  .dropdown-content .dropdown-item-wrapper.dropdown { position: relative; }
-
-  .sub-menu-level-2 { display: none; position: absolute; }
-
-  .dropdown-content .dropdown-item-wrapper.dropdown:hover > .sub-menu-level-2,
-  .dropdown-content .dropdown-item-wrapper.dropdown.is-open > .sub-menu-level-2 {
-    display: block;
-    position: absolute;
-    top: -8px;
-    left: 100%;
-    right: auto;
-    margin-left: 1px;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%) translateY(6px);
+    min-width: 230px;
+    padding: 8px 0;
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-md);
     box-shadow: var(--shadow-menu);
-    z-index: 1001;
+    z-index: var(--z-dropdown);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--dur) ease, transform var(--dur) ease, visibility 0s linear var(--dur);
   }
 
-  .dropdown-content .dropdown-item-wrapper.dropdown > a::after {
-    content: '\203A';
-    transform: rotate(0deg);
-    float: right;
-    margin-right: 5px;
-    font-size: 1.2em;
+  .hdr__item--has-menu:hover > .hdr__panel,
+  .hdr__item--has-menu.is-open > .hdr__panel {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0);
+    transition-delay: 0s;
   }
 
-  /* ==========================================================================
-     Iconos de cuenta y carrito
-     ========================================================================== */
-  .header-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--brand);
+  /* No se sale por los lados en pantallas justas */
+  .hdr__item:first-child .hdr__panel { left: 0; transform: translateX(0) translateY(6px); }
+  .hdr__item:first-child.is-open > .hdr__panel,
+  .hdr__item:first-child:hover > .hdr__panel { transform: translateX(0) translateY(0); }
+  .hdr__item:last-child .hdr__panel { left: auto; right: 0; transform: translateX(0) translateY(6px); }
+  .hdr__item:last-child.is-open > .hdr__panel,
+  .hdr__item:last-child:hover > .hdr__panel { transform: translateX(0) translateY(0); }
+
+  .hdr__panel ul { list-style: none; margin: 0; padding: 0; }
+
+  .hdr__sublink {
+    display: block;
+    padding: 9px 18px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--ink);
     text-decoration: none;
-    padding: 8px;
-    min-width: var(--tap-min);
-    min-height: var(--tap-min);
-    border-radius: 50%;
-    transition: all var(--dur) ease;
+    white-space: nowrap;
+    transition: background-color var(--dur) ease, color var(--dur) ease;
+  }
+
+  .hdr__sublink:hover { background: var(--surface-hover); color: var(--brand); }
+
+  .hdr__subgroup { margin: 0 0 4px; padding: 0; border-left: 2px solid var(--brand-10); }
+  .hdr__sublink--deep { padding-left: 30px; font-size: 13px; color: var(--ink-muted); }
+
+  /* ---- Buscador de escritorio ---- */
+  .hdr__search {
     position: relative;
+    display: flex;
+    align-items: center;
+    width: clamp(150px, 16vw, 220px);
   }
 
-  .header-icon:hover { background-color: var(--surface-hover); color: var(--brand-dark); }
-  .header-icon svg { width: 20px; height: 20px; }
+  .hdr__search input {
+    width: 100%;
+    height: 38px;
+    padding: 0 38px 0 14px;
+    border: 1px solid var(--hairline);
+    border-radius: 19px;
+    background: var(--surface-hover);
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color var(--dur) ease, background-color var(--dur) ease;
+  }
 
-  .cart-count {
+  .hdr__search input:focus { border-color: var(--brand); background: var(--surface); }
+  .hdr__search input::placeholder { color: var(--ink-faint); }
+
+  .hdr__search-go {
     position: absolute;
-    top: 2px;
-    right: 2px;
-    background-color: var(--brand);
-    color: var(--on-brand);
-    border-radius: 50%;
-    width: 18px;
-    height: 18px;
-    font-size: 0.7em;
+    right: 4px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-weight: bold;
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: none;
+    color: var(--brand);
+    cursor: pointer;
   }
 
-  .cart-count.hide { display: none; }
-  .icon__fallback-text { position: absolute; left: -9999px; }
+  .hdr__search-btn { display: none; }
 
-  /* ==========================================================================
-     CTA
-     ========================================================================== */
-  .dresses-button-column { flex-shrink: 0; width: auto; }
-
-  .dresses-get-started-button {
-    display: inline-block;
-    padding: 10px 20px;
+  /* ---- CTA ---- */
+  .hdr__cta {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
+    padding: 0 18px;
+    height: 40px;
     border: 1px solid var(--brand);
     border-radius: var(--radius-md);
-    background-color: var(--surface);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
     color: var(--brand);
     text-decoration: none;
-    text-align: center;
-    transition: all var(--dur) ease;
     white-space: nowrap;
+    transition: background-color var(--dur) ease, color var(--dur) ease;
   }
 
-  .dresses-get-started-button:hover { background-color: var(--brand); color: var(--on-brand); }
+  .hdr__cta:hover { background: var(--brand); color: var(--on-brand); }
+
+  /* ---- Barra de busqueda movil ---- */
+  .hdr__searchbar { border-top: 1px solid var(--hairline); padding: 10px 0; }
+  .hdr__searchbar[hidden] { display: none; }
+  .hdr__searchbar form { position: relative; display: flex; align-items: center; }
+
+  .hdr__searchbar input {
+    width: 100%;
+    height: 44px;
+    padding: 0 44px 0 16px;
+    border: 1px solid var(--hairline);
+    border-radius: 22px;
+    background: var(--surface-hover);
+    font-family: var(--font-body);
+    font-size: 16px; /* 16px evita el zoom automatico de iOS al enfocar */
+    color: var(--ink);
+    outline: none;
+  }
+
+  .hdr__searchbar button {
+    position: absolute;
+    right: 20px;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: none;
+    color: var(--brand);
+    cursor: pointer;
+  }
 
   /* ==========================================================================
-     Toggle movil y fondo
+     Movil y tablet
      ========================================================================== */
-  .mobile-menu-toggle {
-    display: none;
-    background: none;
-    border: 1px solid var(--brand);
-    font-size: 0.9em;
-    font-family: inherit;
-    padding: 8px 15px;
-    min-height: var(--tap-min);
-    cursor: pointer;
-    color: var(--brand);
-    border-radius: var(--radius-md);
-    transition: all var(--dur) ease;
-    white-space: nowrap;
+  @media (max-width: 991px) {
+    .hdr__inner {
+      position: relative;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 8px;
+      min-height: 62px;
+    }
+
+    .hdr__nav { display: none; }              /* la navegacion vive en el panel */
+    .hdr__search { display: none; }           /* el buscador, detras de la lupa */
+    .hdr__search-btn { display: inline-flex; }
+    .hdr__cta { display: none; }              /* el CTA, dentro del panel */
+    .hdr__icon--account { display: none; }    /* la cuenta, dentro del panel */
+
+    .hdr__left { grid-column: 1; }
+    .hdr__right { grid-column: 3; }
+
+    /* El logo sale de .hdr__left para poder ocupar la columna del medio. */
+    .hdr__inner > .hdr__left { display: contents; }
+    .hdr__burger { grid-column: 1; justify-self: start; }
+
+    /* Centrado absoluto respecto al header, no respecto a su columna.
+       Con columnas normales el menu ocupa 44px y las acciones 94px, asi que
+       el hueco central no esta centrado en pantalla y el logo salia 21px a la
+       izquierda. Asi cae siempre en el centro exacto, midan lo que midan los
+       lados. */
+    .hdr__logo {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      /* Al ser absoluto, el 100% se mide contra la caja de relleno del
+         header, no contra el hueco libre. Se reservan 240px: menu (44),
+         acciones (94), los dos paddings de 20 y aire de sobra. Sin esto el
+         logo pisaba los iconos por 12px. */
+      max-width: calc(100% - 240px);
+    }
+
+    .hdr__logo img { max-height: 42px; max-width: 100%; }
   }
 
-  .mobile-menu-toggle:hover { background-color: var(--brand); color: var(--on-brand); }
+  @media (min-width: 992px) {
+    .hdr__burger { display: none; }
+  }
 
-  .menu-backdrop {
+  /* ==========================================================================
+     Panel de navegacion movil
+     ========================================================================== */
+  .hdr-scrim {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.3);
-    z-index: 999;
+    z-index: 1090;
+    background: rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    transition: opacity var(--dur) ease;
   }
 
-  .menu-backdrop[hidden] { display: none; }
+  .hdr-scrim[hidden] { display: none; }
+  .hdr-scrim.is-open { opacity: 1; }
 
-  /* ==========================================================================
-     Desktop grande
-     ========================================================================== */
-  /* V2.1 — el V1 alineaba a ojo con padding-top de 18/10/35/15px, calibrados
-     para el header fixed de 120px de alto. Con el header en flujo sobran:
-     align-items:center hace el trabajo. */
-  @media only screen and (min-width: 992px) {
-    .dresses-logo-column,
-    .dresses-search-column,
-    .dresses-button-column { padding-top: 0; }
-    .dresses-menu-list { padding-top: 0; }
-    .header-icons { margin-top: 0; }
+  .hdr-drawer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(86vw, 340px);
+    z-index: var(--z-drawer);
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
+    transform: translateX(-100%);
+    transition: transform var(--dur-slow) var(--ease);
+    overscroll-behavior: contain;
   }
 
-  /* Escritorio estrecho: es donde se desbordaba. El menu se aprieta lo justo
-     para que las cinco columnas quepan en una sola fila. */
-  @media only screen and (min-width: 992px) and (max-width: 1399px) {
-    .dresses-menu-list a,
-    .dresses-menu-list .dropdown-trigger { padding: 8px 7px; font-size: 0.85em; }
-    .dresses-search-column { flex-basis: 160px; }
+  .hdr-drawer[hidden] { display: none; }
+  .hdr-drawer.is-open { transform: translateX(0); }
+
+  .hdr-drawer__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 12px 12px 20px;
+    border-bottom: 1px solid var(--hairline);
   }
 
-  /* ==========================================================================
-     Tablet
-     ========================================================================== */
-  @media only screen and (max-width: 991px) and (min-width: 768px) {
-    .dresses-header-container { gap: var(--space-2xs); padding: 12px 0; }
-    .dresses-menu-column { flex: 1; justify-content: center; margin: 0 5px; }
-    .dresses-search-column { width: 160px; }
-    .dresses-button-column { width: 100px; }
-
-    .site-header__search-input { width: 140px; font-size: 0.75em; padding: 8px 35px 8px 8px; }
-    .site-header__search-submit { right: 12px; }
-
-    .dresses-get-started-button { padding: 8px 12px; font-size: 0.8em; }
-
-    .dresses-menu-list { gap: 4px; justify-content: center; }
-    .dresses-menu-list a,
-    .dresses-menu-list .dropdown-trigger { padding: 8px; font-size: 0.85em; touch-action: manipulation; }
-
-    .dropdown-content { min-width: 140px; font-size: 0.9em; }
-    .dropdown-content a { padding: 8px 12px; font-size: 0.85em; }
-
-    /* Evita que el desplegable se salga de pantalla */
-    .dresses-menu-list > li:last-child .dropdown-content { right: 0; left: auto; }
-    .dresses-menu-list > li:first-child .dropdown-content { left: 0; right: auto; }
+  .hdr-drawer__title {
+    font-family: var(--font-body);
+    font-size: var(--fs-eyebrow);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+    color: var(--brand);
   }
 
-  @media only screen and (max-width: 900px) and (min-width: 768px) {
-    .dresses-search-column { width: 200px; }
-    .site-header__search-input { width: 140px; font-size: 0.7em; }
-    .dresses-button-column { width: 90px; }
-    .dresses-get-started-button { font-size: 0.75em; padding: 6px 8px; }
-    .dresses-menu-list a,
-    .dresses-menu-list .dropdown-trigger { padding: 6px; font-size: 0.8em; }
+  .hdr-drawer__nav { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 0; }
+  .hdr-drawer__nav ul { list-style: none; margin: 0; padding: 0; }
+  .hdr-drawer__item { border-bottom: 1px solid var(--hairline); }
+
+  .hdr-drawer__link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: var(--tap-min);
+    padding: 13px 20px;
+    border: none;
+    background: none;
+    font-family: var(--font-body);
+    font-size: 16px;
+    font-weight: var(--fw-medium);
+    color: var(--ink);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
   }
 
-  /* ==========================================================================
-     Movil y tablet pequena — rejilla de 3 filas
-     ========================================================================== */
-  @media only screen and (max-width: 767px) {
-    .site-header { height: auto; min-height: 140px; }
+  .hdr-drawer__link:hover { background: var(--surface-hover); color: var(--brand); }
+  .hdr-drawer__link[aria-expanded='true'] .hdr__caret { transform: rotate(180deg); }
 
-    .dresses-header-container {
-      display: grid;
-      grid-template-rows: auto auto auto;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: var(--space-xs);
-      padding: var(--space-xs) var(--space-sm);
-      align-items: center;
-    }
+  .hdr-drawer__sub { background: var(--surface-alt); }
+  .hdr-drawer__sub[hidden] { display: none; }
 
-    .dresses-header-logo { max-width: 140px; }
+  .hdr-drawer__link--sub { padding-left: 34px; font-size: 15px; font-weight: var(--fw-regular); }
+  .hdr-drawer__link--deep { padding-left: 50px; font-size: 14px; color: var(--ink-muted); }
 
-    /* Fila 1: cuenta / logo / carrito */
-    .header-icons { display: contents; gap: 0; margin-top: 0; }
+  .hdr-drawer__foot { padding: 16px 20px 22px; border-top: 1px solid var(--hairline); }
 
-    .header-icons .account-link { grid-column: 1; grid-row: 1; justify-self: start; }
-    .dresses-logo-column      { grid-column: 2; grid-row: 1; justify-self: center; }
-    .header-icons .cart-link  { grid-column: 3; grid-row: 1; justify-self: end; }
-
-    .header-icons .account-link,
-    .header-icons .cart-link {
-      width: var(--tap-min);
-      height: var(--tap-min);
-      border-radius: 50%;
-    }
-
-    /* Fila 2: buscador a todo el ancho */
-    .dresses-search-column {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      width: 100%;
-      max-width: none;
-      margin: 0;
-    }
-
-    .site-header__search-inner { width: 100%; }
-
-    .site-header__search-input {
-      width: 100%;
-      font-size: 0.9em;
-      padding: 12px 45px 12px 15px;
-      border-radius: 25px;
-    }
-
-    .site-header__search-submit { right: var(--space-xs); top: 25px; }
-
-    /* Fila 3: menu y CTA */
-    .dresses-menu-column {
-      grid-column: 1;
-      grid-row: 3;
-      justify-self: start;
-      justify-content: flex-start;
-      margin-top: var(--space-xs);
-      position: static;
-    }
-
-    .dresses-button-column {
-      grid-column: 3;
-      grid-row: 3;
-      justify-self: end;
-      width: auto;
-      margin-top: var(--space-xs);
-    }
-
-    .mobile-menu-toggle { display: block; }
-
-    /* --- Panel de navegacion movil ---
-       El V1 lo posicionaba con left:20px y min-width:200px, asi que se
-       quedaba en una columna estrecha pegada a la izquierda. Aqui ocupa el
-       ancho util y hace scroll si no cabe. */
-    .dresses-menu-list { display: none; }
-
-    .dresses-menu-list.is-open {
-      display: block;
-      position: absolute;
-      top: 100%;
-      left: var(--space-xs);
-      right: var(--space-xs);
-      background: var(--surface);
-      border: 1px solid #ddd;
-      border-radius: 8px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-      z-index: var(--z-drawer);
-      padding: 10px 0;
-      margin-top: 5px;
-      max-height: calc(100vh - 200px);
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    .dresses-menu-list.is-open li { display: block; margin: 0; border-bottom: 1px solid #f0f0f0; }
-    .dresses-menu-list.is-open li:last-child { border-bottom: none; }
-
-    .dresses-menu-list.is-open a,
-    .dresses-menu-list.is-open .dropdown-trigger {
-      display: block;
-      width: 100%;
-      text-align: left;
-      padding: 12px 20px;
-      min-height: var(--tap-min);
-      color: var(--brand);
-      font-size: 1em;
-    }
-
-    .dresses-menu-list.is-open a:hover,
-    .dresses-menu-list.is-open .dropdown-trigger:hover { background-color: #f8f8f8; }
-
-    /* En movil los desplegables NO abren por hover: solo al pulsar. */
-    .dropdown:hover > .dropdown-content { display: none; }
-    .dropdown.is-open > .dropdown-content { display: block; }
-
-    .dresses-menu-list.is-open .dropdown-content {
-      position: static;
-      box-shadow: none;
-      border-radius: 0;
-      min-width: 100%;
-      padding: 0;
-      background: #f8f8f8;
-    }
-
-    .dresses-menu-list.is-open .dropdown-content a { padding-left: 32px; }
-
-    /* Boton de apertura visible y tocable en movil */
-    .dropdown-toggle {
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: auto;
-      width: var(--tap-min);
-      height: var(--tap-min);
-      opacity: 1;
-    }
-
-    .dropdown-toggle::after {
-      content: '\203A';
-      display: block;
-      font-size: 1.4em;
-      color: var(--brand);
-      transform: rotate(90deg);
-      transition: transform var(--dur-fast) ease;
-    }
-
-    .dropdown.is-open > .dropdown-toggle::after { transform: rotate(-90deg); }
-
-    .dropdown-content .dropdown-item-wrapper.dropdown { position: relative; padding: 0; }
-    .dropdown-content .dropdown-item-wrapper.dropdown > a { padding: 12px 16px 12px 32px; }
-
-    .dropdown-content .dropdown-item-wrapper.dropdown .sub-menu-level-2 {
-      position: static;
-      box-shadow: none;
-      padding: 0;
-      min-width: 100%;
-      background-color: #f0efee;
-    }
-
-    .dropdown-content .dropdown-item-wrapper.dropdown .sub-menu-level-2 a { padding-left: 48px; }
-    .dropdown-content .dropdown-item-wrapper.dropdown.is-open > .sub-menu-level-2 { display: block; }
+  .hdr-drawer__cta {
+    display: block;
+    padding: 13px 20px;
+    border-radius: var(--radius-md);
+    background: var(--brand);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: var(--fw-semibold);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--on-brand);
+    text-align: center;
+    text-decoration: none;
   }
 
-  /* Movil pequeno: se mantiene la misma rejilla de 3 filas, solo se aprieta.
-     El V1 aqui reordenaba a 3 columnas y posicionaba los iconos en absolute
-     (top:30px / left:35px / right:35px), lo que los descolocaba en cuanto el
-     logo cambiaba de alto. */
-  @media only screen and (max-width: 480px) {
-    .dresses-header-container { padding: var(--space-xs) 10px; gap: 12px; }
-    .dresses-header-logo { max-width: 160px; }
-    .mobile-menu-toggle { font-size: 0.85em; padding: 8px 12px; }
-    .dresses-get-started-button { padding: 8px 14px; font-size: 0.8em; }
-    .dresses-menu-list.is-open { left: 10px; right: 10px; max-height: calc(100vh - 220px); }
+  .hdr-drawer__account {
+    display: block;
+    margin-top: 12px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    color: var(--ink-faint);
+    text-align: center;
+    text-decoration: underline;
   }
 
-  /* Bloqueo de scroll mientras el menu movil esta abierto */
-  body.menu-is-open { overflow: hidden; }
+  body.hdr-locked { overflow: hidden; }
 
   /* ==========================================================================
      Notificaciones de carrito
      ========================================================================== */
-  .notification {
+  .hdr-note {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     z-index: 9999;
-    padding: var(--space-xs) 0;
     display: none;
-    animation: slideDown var(--dur) ease-out;
+    padding: 13px 0;
+    font-family: var(--font-body);
+    font-size: 14px;
   }
 
-  .notification--success { background-color: #d4edda; border-bottom: 1px solid #c3e6cb; color: #155724; }
-  .notification--error   { background-color: #f8d7da; border-bottom: 1px solid #f5c6cb; color: #721c24; }
+  .hdr-note--ok  { background: #d4edda; color: #155724; }
+  .hdr-note--err { background: #f8d7da; color: #721c24; }
 
-  .notification__inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 var(--space-sm);
-  }
+  .hdr-note__inner { display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .hdr-note__inner a { color: inherit; font-weight: var(--fw-semibold); }
 
-  .notification__inner--has-link { justify-content: center; }
-  .notification__link { color: inherit; text-decoration: none; font-weight: 500; }
-  .notification__link:hover { text-decoration: underline; }
-  .notification__message { margin: 0; }
-
-  .notification__close {
-    background: none;
+  .hdr-note__inner button {
     border: none;
+    background: none;
     color: inherit;
+    font-size: 22px;
+    line-height: 1;
     cursor: pointer;
-    padding: 5px;
-    margin-left: var(--space-xs);
-    display: flex;
-    align-items: center;
-    opacity: 0.7;
-    transition: opacity var(--dur) ease;
+    opacity: 0.65;
   }
 
-  .notification__close:hover { opacity: 1; }
-
-  @keyframes slideDown {
-    from { transform: translateY(-100%); opacity: 0; }
-    to   { transform: translateY(0); opacity: 1; }
-  }
-
-  @media only screen and (max-width: 767px) {
-    .notification__inner { padding: 0 var(--space-xs); flex-direction: column; text-align: center; gap: 10px; }
-    .notification__inner--has-link { flex-direction: row; justify-content: space-between; }
-    .notification__close { margin-left: 10px; }
-  }
+  .hdr-note__inner button:hover { opacity: 1; }
 </style>
 
 <script>
 (function () {
   'use strict';
 
-  var MOBILE_BREAKPOINT = 768;
+  var DESKTOP = 992;
+  var drawer  = document.getElementById('HeaderDrawer');
+  var scrim   = document.querySelector('[data-drawer-scrim], .hdr-scrim');
+  var burger  = document.querySelector('[data-drawer-open]');
+  var searchBar = document.getElementById('HeaderSearchBar');
+  var searchBtn = document.querySelector('[data-search-toggle]');
 
-  var menu     = document.querySelector('[data-menu]');
-  var toggle   = document.querySelector('[data-menu-toggle]');
-  var backdrop = document.querySelector('[data-menu-backdrop]');
+  function isDesktop() { return window.innerWidth >= DESKTOP; }
 
-  function isMobile() {
-    return window.innerWidth <= MOBILE_BREAKPOINT;
-  }
-
-  /* ---------------------------------------------------------------------
-     Desplegables
-     El V1 los abria solo con :hover y ponia onclick="return false" en el
-     enlace padre, lo que los dejaba fuera del alcance del teclado. Aqui el
-     hover sigue funcionando via CSS y ademas hay estado real is-open que
-     manejan el click y el teclado.
-     --------------------------------------------------------------------- */
-  function closeAllDropdowns(except) {
-    document.querySelectorAll('.dropdown.is-open').forEach(function (d) {
-      if (except && (d === except || d.contains(except))) return;
-      d.classList.remove('is-open');
-      var btn = d.querySelector(':scope > [data-dropdown-toggle]');
-      if (btn) btn.setAttribute('aria-expanded', 'false');
+  /* -------------------------------------------------------------------------
+     Desplegables de escritorio
+     El hover lo hace el CSS. Aqui va el click y el teclado, que en el V1 no
+     existian porque el disparador era un <a href="#">.
+     ------------------------------------------------------------------------- */
+  function closeMenus(except) {
+    document.querySelectorAll('.hdr__item--has-menu.is-open').forEach(function (li) {
+      if (li === except) return;
+      li.classList.remove('is-open');
+      var b = li.querySelector('[data-menu-toggle]');
+      if (b) b.setAttribute('aria-expanded', 'false');
     });
   }
 
-  document.querySelectorAll('[data-dropdown-toggle]').forEach(function (btn) {
-    btn.addEventListener('click', function (event) {
-      event.preventDefault();
-      event.stopPropagation();
-
-      var parent = btn.closest('.dropdown');
-      if (!parent) return;
-
-      var willOpen = !parent.classList.contains('is-open');
-      closeAllDropdowns(willOpen ? parent : null);
-
-      parent.classList.toggle('is-open', willOpen);
-      btn.setAttribute('aria-expanded', String(willOpen));
+  document.querySelectorAll('[data-menu-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var li = btn.closest('.hdr__item--has-menu');
+      var open = !li.classList.contains('is-open');
+      closeMenus(open ? li : null);
+      li.classList.toggle('is-open', open);
+      btn.setAttribute('aria-expanded', String(open));
     });
   });
 
-  /* Esc cierra el desplegable abierto y devuelve el foco al boton */
-  document.addEventListener('keydown', function (event) {
-    if (event.key !== 'Escape') return;
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.hdr__item--has-menu')) closeMenus();
+  });
 
-    var openDropdown = document.querySelector('.dropdown.is-open');
-    if (openDropdown) {
-      var btn = openDropdown.querySelector('[data-dropdown-toggle]');
-      closeAllDropdowns();
-      if (btn) btn.focus();
+  /* -------------------------------------------------------------------------
+     Panel movil
+     ------------------------------------------------------------------------- */
+  function openDrawer() {
+    if (!drawer) return;
+    drawer.hidden = false;
+    if (scrim) scrim.hidden = false;
+    // Forzar el reflow deja fijado el estado inicial translateX(-100%) para
+    // que la transicion arranque. Antes iba con requestAnimationFrame, que el
+    // navegador congela si la pestana no esta visible: el panel se quedaba
+    // fuera de pantalla con el scroll ya bloqueado.
+    void drawer.offsetWidth;
+    drawer.classList.add('is-open');
+    if (scrim) scrim.classList.add('is-open');
+    document.body.classList.add('hdr-locked');
+    if (burger) burger.setAttribute('aria-expanded', 'true');
+    var first = drawer.querySelector('a, button');
+    if (first) first.focus();
+  }
+
+  function closeDrawer(returnFocus) {
+    if (!drawer || drawer.hidden) return;
+    drawer.classList.remove('is-open');
+    if (scrim) scrim.classList.remove('is-open');
+    document.body.classList.remove('hdr-locked');
+    if (burger) burger.setAttribute('aria-expanded', 'false');
+    setTimeout(function () {
+      drawer.hidden = true;
+      if (scrim) scrim.hidden = true;
+    }, 300);
+    if (returnFocus && burger) burger.focus();
+  }
+
+  if (burger) burger.addEventListener('click', openDrawer);
+  document.querySelectorAll('[data-drawer-close]').forEach(function (el) {
+    el.addEventListener('click', function () { closeDrawer(true); });
+  });
+
+  /* Acordeon del panel */
+  document.querySelectorAll('[data-acc-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var sub = btn.nextElementSibling;
+      if (!sub) return;
+      var open = sub.hidden;
+      sub.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+  });
+
+  /* Foco contenido dentro del panel */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (drawer && !drawer.hidden) { closeDrawer(true); return; }
+      if (searchBar && !searchBar.hidden) { toggleSearch(false); return; }
+      closeMenus();
       return;
     }
 
-    if (menu && menu.classList.contains('is-open')) closeMenu(true);
+    if (e.key !== 'Tab' || !drawer || drawer.hidden) return;
+    var f = drawer.querySelectorAll('a[href], button:not([disabled])');
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 
-  /* Click fuera */
-  document.addEventListener('click', function (event) {
-    if (!event.target.closest('.dropdown')) closeAllDropdowns();
-
-    if (menu && menu.classList.contains('is-open') &&
-        !event.target.closest('[data-menu]') &&
-        !event.target.closest('[data-menu-toggle]')) {
-      closeMenu(false);
+  /* -------------------------------------------------------------------------
+     Buscador movil
+     ------------------------------------------------------------------------- */
+  function toggleSearch(force) {
+    if (!searchBar) return;
+    var open = typeof force === 'boolean' ? force : searchBar.hidden;
+    searchBar.hidden = !open;
+    if (searchBtn) searchBtn.setAttribute('aria-expanded', String(open));
+    if (open) {
+      var input = searchBar.querySelector('input');
+      if (input) input.focus();
+    } else if (searchBtn) {
+      searchBtn.focus();
     }
-  });
-
-  /* ---------------------------------------------------------------------
-     Menu movil
-     --------------------------------------------------------------------- */
-  function openMenu() {
-    if (!menu || !toggle) return;
-    menu.classList.add('is-open');
-    toggle.setAttribute('aria-expanded', 'true');
-    document.body.classList.add('menu-is-open');
-    if (backdrop) backdrop.hidden = false;
-
-    var firstLink = menu.querySelector('a, button');
-    if (firstLink) firstLink.focus();
   }
 
-  function closeMenu(returnFocus) {
-    if (!menu || !toggle) return;
-    menu.classList.remove('is-open');
-    toggle.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('menu-is-open');
-    if (backdrop) backdrop.hidden = true;
-    closeAllDropdowns();
-    if (returnFocus) toggle.focus();
-  }
+  if (searchBtn) searchBtn.addEventListener('click', function () { toggleSearch(); });
 
-  if (toggle) {
-    toggle.addEventListener('click', function () {
-      if (menu.classList.contains('is-open')) closeMenu(false);
-      else openMenu();
-    });
-  }
-
-  if (backdrop) backdrop.addEventListener('click', function () { closeMenu(false); });
-
-  /* Mantiene el foco dentro del panel mientras esta abierto */
-  document.addEventListener('keydown', function (event) {
-    if (event.key !== 'Tab') return;
-    if (!menu || !menu.classList.contains('is-open')) return;
-
-    var focusables = menu.querySelectorAll('a[href], button:not([disabled])');
-    if (!focusables.length) return;
-
-    var first = focusables[0];
-    var last  = focusables[focusables.length - 1];
-
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      toggle.focus();
-    }
-  });
-
-  /* Al pasar a desktop se limpia cualquier estado movil */
-  var resizeTimer;
+  /* Al pasar a escritorio se limpia cualquier estado movil */
+  var t;
   window.addEventListener('resize', function () {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () {
-      if (!isMobile()) closeMenu(false);
+    clearTimeout(t);
+    t = setTimeout(function () {
+      if (isDesktop()) { closeDrawer(false); toggleSearch(false); }
     }, 150);
   });
 
-  /* ---------------------------------------------------------------------
-     Notificaciones y carrito AJAX
-     Heredado del V1 sin cambios de comportamiento: intercepta cualquier
-     form[action*="/cart/add"] del sitio, incluidos los de las apps.
-     --------------------------------------------------------------------- */
-  function hideNotification(id) {
+  /* -------------------------------------------------------------------------
+     Carrito AJAX y notificaciones — heredado, mismo comportamiento
+     ------------------------------------------------------------------------- */
+  function hideNote(id) {
     var el = document.getElementById(id);
     if (!el) return;
     el.setAttribute('aria-hidden', 'true');
     el.style.display = 'none';
   }
 
-  function showNotification(id) {
+  function showNote(id) {
     var el = document.getElementById(id);
     if (!el) return;
     el.setAttribute('aria-hidden', 'false');
     el.style.display = 'block';
-    if (id === 'NotificationSuccess') setTimeout(function () { hideNotification(id); }, 5000);
+    if (id === 'NotificationSuccess') setTimeout(function () { hideNote(id); }, 5000);
   }
 
-  window.hideNotification = hideNotification;
+  window.hideNotification = hideNote;
 
-  document.querySelectorAll('[data-notification-close]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      hideNotification(btn.getAttribute('data-notification-close'));
-    });
+  document.querySelectorAll('[data-note-close]').forEach(function (b) {
+    b.addEventListener('click', function () { hideNote(b.getAttribute('data-note-close')); });
   });
 
-  function updateCartCount(count) {
+  function setCount(n) {
     document.querySelectorAll('[data-cart-count]').forEach(function (el) {
-      el.textContent = count;
-      el.classList.toggle('hide', count === 0);
+      el.textContent = n;
+      el.classList.toggle('is-empty', n === 0);
     });
   }
 
-  document.addEventListener('cart:updated', function (event) {
-    if (event.detail && event.detail.cart) updateCartCount(event.detail.cart.item_count);
+  document.addEventListener('cart:updated', function (e) {
+    if (e.detail && e.detail.cart) setCount(e.detail.cart.item_count);
   });
 
-  document.addEventListener('submit', function (event) {
-    var form = event.target;
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
     if (!form.matches || !form.matches('form[action*="/cart/add"]')) return;
-
-    event.preventDefault();
+    e.preventDefault();
 
     fetch('/cart/add.js', { method: 'POST', body: new FormData(form) })
-      .then(function (r) {
-        if (!r.ok) throw new Error('add failed');
-        return fetch('/cart.js');
-      })
+      .then(function (r) { if (!r.ok) throw new Error('add failed'); return fetch('/cart.js'); })
       .then(function (r) { return r.json(); })
       .then(function (cart) {
-        updateCartCount(cart.item_count);
-        showNotification('NotificationSuccess');
+        setCount(cart.item_count);
+        showNote('NotificationSuccess');
         document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: cart } }));
       })
-      .catch(function (error) {
-        console.error('Cart error:', error);
+      .catch(function (err) {
+        console.error('Cart error:', err);
         var box = document.getElementById('NotificationError');
         if (box) {
-          var msg = box.querySelector('.notification__message--error');
+          var msg = box.querySelector('.hdr-note__msg');
           if (msg) msg.textContent = 'Sorry, there was an error adding this item to your cart.';
         }
-        showNotification('NotificationError');
+        showNote('NotificationError');
       });
   });
 })();
@@ -1059,15 +964,15 @@
       "type": "range",
       "id": "logo_width",
       "min": 100,
-      "max": 450,
+      "max": 320,
       "step": 10,
       "unit": "px",
-      "label": "Ancho del logo",
-      "default": 250
+      "label": "Ancho maximo del logo",
+      "default": 220
     },
     {
       "type": "header",
-      "content": "Buscador e iconos"
+      "content": "Buscador"
     },
     {
       "type": "checkbox",
@@ -1122,7 +1027,7 @@
           "type": "text",
           "id": "parent",
           "label": "Submenu de",
-          "info": "Escribe aqui el Texto exacto del elemento padre. Vacio = primer nivel. Admite hasta 3 niveles."
+          "info": "Escribe el Texto exacto del elemento padre. Vacio = primer nivel. Admite 3 niveles."
         }
       ]
     }

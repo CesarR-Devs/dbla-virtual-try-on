@@ -90,14 +90,6 @@
             assign show_colors = true
           endif
         endif
-
-        assign ask_for_price = false
-        for c in product.collections
-          if c.handle == 'ricca-sposa'
-            assign ask_for_price = true
-            break
-          endif
-        endfor
       -%}
 
       <div class="gown-wall__item" style="--ar: {{ ratio }};">
@@ -132,29 +124,16 @@
               </div>
             {%- endif -%}
 
+            {%- comment -%}
+              El nombre vive solo aqui, sobre la imagen. Debajo de la foto no
+              va nada: el muro se lee como una galeria y no como una lista de
+              precios. El nombre sigue siendo accesible fuera del hover por el
+              alt de la imagen, que es el titulo del producto.
+            {%- endcomment -%}
             <div class="gown-card__overlay" aria-hidden="true">
+              <span class="gown-card__name">{{ product.title }}</span>
               <span class="gown-card__cta">View</span>
             </div>
-          </div>
-
-          <div class="gown-card__info">
-            <h2 class="gown-card__title">{{ product.title }}</h2>
-
-            {%- comment -%}
-              Los vestidos de Ricca Sposa se venden bajo consulta y en la
-              ficha se oculta el precio. Aqui se hace lo mismo para no
-              anunciar una cifra que luego no aparece.
-            {%- endcomment -%}
-            <p class="gown-card__price">
-              {%- if ask_for_price -%}
-                <span class="gown-card__ask">Ask for price</span>
-              {%- elsif product.compare_at_price > product.price -%}
-                <span class="gown-card__price--sale">{{ product.price | money_without_trailing_zeros }}</span>
-                <s class="gown-card__price--was">{{ product.compare_at_price | money_without_trailing_zeros }}</s>
-              {%- else -%}
-                {{ product.price | money_without_trailing_zeros }}
-              {%- endif -%}
-            </p>
           </div>
         </a>
       </div>
@@ -367,10 +346,25 @@
     inset: 0;
     background: var(--overlay-hover);
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: var(--space-sm);
+    padding: var(--space-sm);
+    text-align: center;
     opacity: 0;
     transition: opacity var(--dur) ease;
+  }
+
+  .gown-card__name {
+    font-family: var(--font-body);
+    font-size: var(--fs-small);
+    font-weight: var(--fw-medium);
+    line-height: 1.45;
+    letter-spacing: var(--ls-tight);
+    text-transform: uppercase;
+    color: #fff;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
   }
 
   .gown-card:hover .gown-card__overlay,
@@ -389,34 +383,6 @@
     box-shadow: var(--shadow-btn);
   }
 
-  /* Nombre y precio — el V1 no los mostraba */
-  .gown-card__info {
-    padding: var(--space-xs) 4px var(--space-2xs);
-    text-align: center;
-  }
-
-  .gown-card__title {
-    font-family: var(--font-body);
-    font-size: var(--fs-meta);
-    font-weight: var(--fw-semibold);
-    text-transform: uppercase;
-    letter-spacing: var(--ls-tight);
-    color: var(--ink);
-    margin: 0 0 6px;
-    line-height: 1.4;
-  }
-
-  .gown-card__price {
-    font-family: var(--font-body);
-    font-size: var(--fs-meta);
-    font-weight: var(--fw-light);
-    color: var(--brand);
-    margin: 0;
-  }
-
-  .gown-card__price--was { color: var(--ink-faint); margin-left: 6px; opacity: 0.7; }
-  .gown-card__ask { font-style: italic; color: var(--ink-faint); }
-
   /* ==========================================================================
      Responsive — el numero de columnas es una sola variable, que es tambien
      la que lee Masonry para calcular el ancho de columna.
@@ -430,8 +396,18 @@
     .collection-header { padding: var(--space-sm) var(--space-xs); }
     .collection-toolbar { justify-content: center; }
 
-    /* Sin hover en tactil: el velo y el boton solo estorban */
-    .gown-card__overlay { display: none; }
+    /* En tactil no hay hover. El velo se queda visible pero suave, anclado
+       abajo, para que el nombre se lea sin tener que tocar la foto. */
+    .gown-card__overlay {
+      opacity: 1;
+      justify-content: flex-end;
+      background: linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, rgba(0,0,0,0) 75%);
+      gap: 10px;
+      padding: var(--space-xs);
+    }
+
+    .gown-card__cta { display: none; }
+    .gown-card__name { font-size: var(--fs-eyebrow); }
   }
 
   .pagination {
