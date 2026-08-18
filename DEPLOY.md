@@ -7,21 +7,25 @@ Nada se ha subido a Shopify: la V2 no ha tocado la tienda.
 
 ## 1. Subir a un tema no publicado
 
-1. En el admin: **Tienda online → Temas → ⋯ del tema activo → Duplicar**.
-   Renombra la copia a `V2 — dev`. **No la publiques.**
-2. Sube los ficheros modificados a esa copia. Dos formas:
+**Opción A — subir el ZIP (recomendada).** `DBLA V2.zip` está en la raíz del
+proyecto, listo para subir: 22,5 MB, 164 ficheros, carpetas en la raíz del zip
+como espera Shopify.
 
-**Opción A — desde el admin (sin instalar nada).** Editar código en `V2 — dev` y
-pegar el contenido de cada fichero de la lista de abajo. Los ficheros nuevos hay
-que crearlos; los borrados, borrarlos.
+1. Admin → **Tienda online → Temas → Añadir tema → Subir archivo ZIP**.
+2. Selecciona `DBLA V2.zip`. Entra en la biblioteca de temas como **DBLA V2**,
+   sin publicar.
+3. **Previsualizar** y pasar la lista de verificación del punto 2.
 
-**Opción B — Shopify CLI** (más rápido y menos propenso a error):
+El ZIP crea un tema nuevo, no toca el activo. Los ficheros borrados de la V2 ya
+no están dentro, así que no hay que borrar nada a mano.
+
+**Opción B — Shopify CLI**, si prefieres iterar sin resubir el zip cada vez:
 
 ```bash
-shopify theme push --path theme_export__dressesbylindaandagnes --theme "V2 — dev"
+shopify theme push --path theme_export__dressesbylindaandagnes --unpublished --theme "DBLA V2"
 ```
 
-3. Previsualiza la copia y pasa la lista de verificación del punto 2.
+Para regenerar el ZIP tras nuevos cambios, ver el punto 5.
 
 ### Ficheros nuevos
 ```
@@ -208,3 +212,17 @@ Para descartar una fase concreta sin perder las demás:
 ```bash
 git revert <hash>
 ```
+
+
+---
+
+## 5. Regenerar el ZIP
+
+El ZIP se arma solo con lo que git tiene versionado dentro de la carpeta del
+tema, así que nunca cuela `.git`, temporales ni basura del sistema:
+
+```bash
+python -c "import os,zipfile,subprocess;S='theme_export__dressesbylindaandagnes';O='DBLA V2.zip';A={'assets','config','layout','locales','sections','snippets','templates'};f=[x for x in subprocess.run(['git','ls-files',S],capture_output=True,text=True).stdout.split(chr(10)) if x.strip()];os.path.exists(O) and os.remove(O);z=zipfile.ZipFile(O,'w',zipfile.ZIP_DEFLATED,compresslevel=9);[z.write(x,os.path.relpath(x,S).replace(chr(92),'/')) for x in f if os.path.relpath(x,S).replace(chr(92),'/').split('/')[0] in A];z.close();print(O,round(os.path.getsize(O)/1048576,1),'MB')"
+```
+
+El `.zip` está en `.gitignore`: es un artefacto, no código.
