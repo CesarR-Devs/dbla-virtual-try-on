@@ -1,0 +1,256 @@
+{% comment %}
+  Section: Why We Are Different - Dresses by Linda & Agnes
+  Sync: Color #84746c, Font Quicksand, GEO Optimized
+  Functionality: Support for Image, SVG, or Emoji per block.
+{% endcomment %}
+
+<section class="why-diff-luxury" id="section-{{ section.id }}">
+  <div class="page-width">
+    
+    <div class="section-header-luxury text-center">
+      {% if section.settings.subheading != blank %}
+        <span class="why-eyebrow">{{ section.settings.subheading | escape }}</span>
+      {% endif %}
+      
+      {% if section.settings.title != blank %}
+        <h2 class="why-title-premium">{{ section.settings.title | escape }}</h2>
+      {% endif %}
+      
+      <div class="why-divider-premium"></div>
+      
+      {% if section.settings.description != blank %}
+        <p class="why-subheading-premium">{{ section.settings.description | escape }}</p>
+      {% endif %}
+    </div>
+
+    <div class="why-grid-luxury">
+      {% for block in section.blocks %}
+        <div class="why-item-luxury" {{ block.shopify_attributes }}>
+          
+          <div class="why-media-container">
+            {% if block.settings.image != blank %}
+              {% comment %} Option 1: Custom Image {% endcomment %}
+              <img src="{{ block.settings.image | img_url: '200x200', crop: 'center' }}" 
+                   alt="{{ block.settings.title }}" 
+                   class="why-custom-img">
+            {% elsif block.settings.icon_svg != blank %}
+              {% comment %} Option 2: SVG Code {% endcomment %}
+              <div class="why-icon-svg">
+                {{ block.settings.icon_svg }}
+              </div>
+            {% else %}
+              {% comment %} Option 3: Emoji (Fallback) {% endcomment %}
+              <span class="why-emoji">{{ block.settings.icon_emoji }}</span>
+            {% endif %}
+          </div>
+          
+          <h3 class="why-item-title">{{ block.settings.title | escape }}</h3>
+          <p class="why-item-description">{{ block.settings.description | escape }}</p>
+        </div>
+      {% endfor %}
+    </div>
+
+  </div>
+</section>
+
+<style>
+  .why-diff-luxury {
+    padding: 120px 0;
+    background-color: #ffffff;
+  }
+
+  .why-eyebrow {
+    display: block;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 13px;
+    letter-spacing: 4px;
+    color: #84746c;
+    margin-bottom: 15px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .why-title-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: clamp(30px, 4vw, 48px);
+    font-weight: 300;
+    color: #1a1a18;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+  }
+
+  .why-divider-premium {
+    width: 40px;
+    height: 1px;
+    background-color: #84746c;
+    margin: 0 auto 30px;
+  }
+
+  .why-subheading-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 18px;
+    color: #666;
+    max-width: 700px;
+    margin: 0 auto 80px;
+    padding-bottom: 30px;
+    font-weight: 300;
+    line-height: 1.6;
+  }
+
+  /* Differentials Grid */
+  .why-grid-luxury {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 50px;
+  }
+
+  .why-item-luxury {
+    text-align: center;
+    padding: 0 15px;
+  }
+
+  /* Media Container (Image or Icon) */
+  .why-media-container {
+    height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 35px;
+  }
+
+  .why-custom-img {
+    max-height: 100%;
+    width: auto;
+    object-fit: contain;
+  }
+
+  .why-icon-svg {
+    width: 50px;
+    height: 50px;
+    color: #84746c;
+  }
+  
+  .why-icon-svg svg {
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+  }
+
+  .why-emoji {
+    font-size: 45px;
+    line-height: 1;
+  }
+
+  .why-item-title {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 17px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #1a1a18;
+    margin-bottom: 20px;
+  }
+
+  .why-item-description {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 15px;
+    line-height: 1.8;
+    color: #555;
+    font-weight: 300;
+  }
+
+  /* Responsive Design */
+  @media (max-width: 991px) {
+    .why-grid-luxury {
+      grid-template-columns: 1fr;
+      gap: 60px;
+    }
+    .why-diff-luxury {
+      padding: 80px 20px;
+    }
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Why We Are Different",
+  "settings": [
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading (Eyebrow)",
+      "default": "UNCOMPROMISING EXCELLENCE"
+    },
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Main Title",
+      "default": "Why We Are Different"
+    },
+    {
+      "type": "textarea",
+      "id": "description",
+      "label": "Section Description",
+      "default": "Beyond the dress, we offer a legacy of craftsmanship and a deeply personal bridal experience."
+    }
+  ],
+  "blocks": [
+    {
+      "type": "trust_item",
+      "name": "Differentiation Point",
+      "settings": [
+        {
+          "type": "header",
+          "content": "Media (Choose ONE)"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Custom Image (Recommended)",
+          "info": "Upload a photo of fabrics or details."
+        },
+        {
+          "type": "html",
+          "id": "icon_svg",
+          "label": "SVG Icon Code",
+          "info": "Paste SVG code here for a minimalist look."
+        },
+        {
+          "type": "text",
+          "id": "icon_emoji",
+          "label": "Emoji (Fallback)",
+          "default": "✨"
+        },
+        {
+          "type": "header",
+          "content": "Text Content"
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Title",
+          "default": "Master Craftsmanship"
+        },
+        {
+          "type": "textarea",
+          "id": "description",
+          "label": "Description",
+          "default": "Every gown is a work of art, hand-finished in our atelier with meticulous attention to detail."
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Why We Are Different",
+      "blocks": [
+        { "type": "trust_item", "settings": { "title": "MASTER CRAFTSMANSHIP", "icon_emoji": "🧵" } },
+        { "type": "trust_item", "settings": { "title": "TRUE CUSTOMIZATION", "icon_emoji": "✍️" } },
+        { "type": "trust_item", "settings": { "title": "ETHICAL LUXURY", "icon_emoji": "🌿" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

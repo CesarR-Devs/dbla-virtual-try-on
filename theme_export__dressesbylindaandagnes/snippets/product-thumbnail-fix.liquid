@@ -1,0 +1,29 @@
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    // Force thumbnails to load properly
+    var thumbnailImages = document.querySelectorAll('.thumbnail-image');
+    
+    thumbnailImages.forEach(function(img) {
+      // Force the image to load with the correct dimensions
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'cover';
+      img.style.display = 'block';
+      
+      // If the image fails to load properly, try reloading it
+      if (img.complete && (img.naturalWidth === 0 || img.naturalHeight === 0)) {
+        var originalSrc = img.src;
+        img.src = originalSrc + '?v=' + new Date().getTime();
+      }
+      
+      // Add error handling
+      img.onerror = function() {
+        // Try loading a different size if the original fails
+        var newSrc = img.src.replace('300x300', '400x400');
+        if (newSrc !== img.src) {
+          img.src = newSrc;
+        }
+      };
+    });
+  });
+</script>

@@ -1,0 +1,223 @@
+{% comment %}
+  Section: Premium Random Reviews - Dresses by Linda & Agnes
+  Sync: Color #84746c, Font Quicksand, Editorial Design
+  Functionality: Dynamic blocks with JS-based randomization.
+{% endcomment %}
+
+<section class="reviews-luxury" id="section-{{ section.id }}">
+  <div class="page-width">
+    
+    <div class="section-header-luxury text-center">
+      {% if section.settings.title != blank %}
+        <h2 class="reviews-title-premium">{{ section.settings.title | escape }}</h2>
+      {% endif %}
+      <div class="reviews-divider-premium"></div>
+    </div>
+
+    {% comment %} 
+      We render all blocks but hide them. 
+      JavaScript will pick 3 random ones to display in the grid.
+    {% endcomment %}
+    <div class="reviews-data-source" style="display: none;">
+      {% for block in section.blocks %}
+        <div class="review-entry" 
+             data-author="{{ block.settings.author | escape }}" 
+             data-text="{{ block.settings.text | escape }}"
+             {{ block.shopify_attributes }}>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="reviews-grid-luxury" id="reviews-container-{{ section.id }}">
+      {% comment %} Content injected via JavaScript {% endcomment %}
+      <div class="review-placeholder"></div>
+      <div class="review-placeholder"></div>
+      <div class="review-placeholder"></div>
+    </div>
+
+    {% if section.settings.button_text != blank %}
+      <div class="text-center reviews-footer-luxury">
+        <a href="{{ section.settings.button_link }}" class="btn-luxury-outline">
+          {{ section.settings.button_text | escape }}
+        </a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<style>
+  .reviews-luxury {
+    padding: 100px 0;
+    background-color: #ffffff;
+    overflow: hidden;
+  }
+
+  .reviews-title-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: clamp(26px, 3.5vw, 42px);
+    font-weight: 300;
+    color: #1a1a18;
+    letter-spacing: -0.5px;
+    margin-bottom: 20px;
+  }
+
+  .reviews-divider-premium {
+    width: 40px;
+    height: 1px;
+    background-color: #84746c;
+    margin: 0 auto 60px;
+  }
+
+  .reviews-grid-luxury {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    flex-wrap: wrap;
+  }
+
+  .review-card-premium {
+    flex: 1;
+    min-width: 300px;
+    max-width: 380px;
+    text-align: center;
+    padding: 40px 30px;
+    background: #fdfdfd;
+    position: relative;
+    transition: all 0.4s ease;
+    border: 1px solid rgba(132, 116, 108, 0.05);
+  }
+
+  .review-card-premium:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 30px rgba(132, 116, 108, 0.08);
+  }
+
+  .review-card-premium::before {
+    content: '"';
+    font-family: serif;
+    font-size: 60px;
+    color: #84746c;
+    opacity: 0.2;
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    line-height: 1;
+  }
+
+  .review-quote-text {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 16px;
+    line-height: 1.8;
+    color: #4a4a4a;
+    font-style: italic;
+    margin-bottom: 25px;
+    font-weight: 300;
+  }
+
+  .review-author-name {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #84746c;
+  }
+
+  .reviews-footer-luxury { margin-top: 60px; }
+
+  @media (max-width: 768px) {
+    .reviews-luxury { padding: 60px 20px; }
+    .reviews-grid-luxury { gap: 30px; }
+    .review-card-premium { padding: 30px 20px; }
+  }
+</style>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const sectionContainer = document.getElementById('reviews-container-{{ section.id }}');
+    const dataSource = document.querySelectorAll('#section-{{ section.id }} .review-entry');
+    
+    if (!sectionContainer || dataSource.length === 0) return;
+
+    const allReviews = Array.from(dataSource).map(el => ({
+      author: el.dataset.author,
+      text: el.dataset.text
+    }));
+
+    function renderRandomReviews() {
+      // Shuffle and pick 3 (or less if there aren't enough)
+      const displayCount = Math.min(3, allReviews.length);
+      const shuffled = allReviews.sort(() => 0.5 - Math.random()).slice(0, displayCount);
+      
+      sectionContainer.innerHTML = ''; 
+
+      shuffled.forEach(review => {
+        const card = document.createElement('div');
+        card.className = 'review-card-premium';
+        card.innerHTML = `
+          <p class="review-quote-text">${review.text}</p>
+          <span class="review-author-name">— ${review.author}</span>
+        `;
+        sectionContainer.appendChild(card);
+      });
+    }
+
+    renderRandomReviews();
+  });
+</script>
+
+{% schema %}
+{
+  "name": "Random Reviews",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Section Title",
+      "default": "What Our Brides Say"
+    },
+    {
+      "type": "text",
+      "id": "button_text",
+      "label": "Button Text",
+      "default": "Read More Reviews"
+    },
+    {
+      "type": "url",
+      "id": "button_link",
+      "label": "Button Link"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "review",
+      "name": "Review",
+      "settings": [
+        {
+          "type": "text",
+          "id": "author",
+          "label": "Author Name",
+          "default": "Sarah M."
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Review Text",
+          "default": "The attention to detail is beyond words. My dress felt like a second skin."
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Premium Random Reviews",
+      "blocks": [
+        { "type": "review", "settings": { "author": "Sarah M.", "text": "The attention to detail is beyond words. My dress felt like a second skin and perfectly captured the essence of our wedding." } },
+        { "type": "review", "settings": { "author": "Emily R.", "text": "Linda and Agnes made the whole process so stress-free. From the first sketch to the final fitting, it was pure magic." } },
+        { "type": "review", "settings": { "author": "Jessica W.", "text": "I couldn't find anything that fit my style until I came here. A truly bespoke experience that I will cherish forever." } }
+      ]
+    }
+  ]
+}
+{% endschema %}

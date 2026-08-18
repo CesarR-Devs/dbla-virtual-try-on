@@ -1,0 +1,24 @@
+{% comment %}
+  Snippet: product-card-luxury.liquid
+  Aesthetic: Minimalist, Typography focus, Brand Color #84746c
+{% endcomment %}
+
+<div class="product-item-luxury">
+  <a href="{{ product.url }}" class="product-link-luxury">
+    <div class="product-image-wrapper-luxury">
+      {% if product.featured_image != blank %}
+        <img src="{{ product.featured_image | img_url: '800x1100', crop: 'center' }}" 
+             alt="{{ product.featured_image.alt | escape }}" 
+             loading="lazy" 
+             class="product-img-luxury">
+      {% else %}
+        {{ 'product-1' | placeholder_svg_tag: 'placeholder-svg' }}
+      {% endif %}
+    </div>
+    
+    <div class="product-info-luxury">
+      <h3 class="product-title-luxury">{{ product.title | escape }}</h3>
+      <span class="product-price-luxury">{{ product.price | money }}</span>
+    </div>
+  </a>
+</div>

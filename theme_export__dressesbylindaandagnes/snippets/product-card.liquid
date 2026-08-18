@@ -1,0 +1,41 @@
+<!-- /snippets/product-card.liquid -->
+
+{% comment %}
+  The product card snippet is passed a liquid object, used in this file
+  as "product". The object is either "product" or "item", the latter if
+  it is from search results.
+{% endcomment %}
+
+<a href="{{ product.url | within: collection }}" class="product-card">
+  <div
+    class="product-card__image-wrapper"
+    style="position: relative; padding-bottom: 150%; overflow: hidden;"
+  >
+    <img
+      src="{{ product.featured_image.src | img_url: '640x960', crop: 'center' }}"
+      srcset="{{ product.featured_image.src | img_url: '320x480', crop: 'center' }} 320w,
+              {{ product.featured_image.src | img_url: '640x960', crop: 'center' }} 640w,
+              {{ product.featured_image.src | img_url: '960x1440', crop: 'center' }} 960w"
+      sizes="(max-width: 768px) 100vw, 33vw"
+      alt="{{ product.featured_image.alt | escape }}"
+      class="product-card__image"
+      width="640" 
+      height="960"
+      loading="lazy"
+      style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover;"
+    >
+  </div>
+
+  {% if product.compare_at_price > product.price %}
+    <div class="product-tag product-tag--absolute" aria-hidden="true">
+      {{ 'products.product.on_sale' | t }}
+    </div>
+  {% endif %}
+  
+  <div class="product-card__overlay">
+    {% assign view_string_length = 'products.product.view' | t | size %}
+    <span class="btn product-card__overlay-btn {% if view_string_length > 8 %} btn--narrow{% endif %}">
+      {{- 'products.product.view' | t -}}
+    </span>
+  </div>
+</a>

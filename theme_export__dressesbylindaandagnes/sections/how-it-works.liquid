@@ -1,0 +1,187 @@
+{% comment %}
+  Section: How It Works - Dresses by Linda & Agnes
+  Sync: Color #84746c, Font Quicksand, Minimalist Aesthetic
+{% endcomment %}
+
+<section class="how-it-works-luxury" id="section-{{ section.id }}">
+  <div class="page-width">
+    
+    <div class="section-header-luxury text-center">
+      {% if section.settings.heading != blank %}
+        <h2 class="how-title-premium">{{ section.settings.heading | escape }}</h2>
+      {% endif %}
+      <div class="how-divider-premium"></div>
+      {% if section.settings.subheading != blank %}
+        <p class="how-subheading-premium">{{ section.settings.subheading | escape }}</p>
+      {% endif %}
+    </div>
+
+    <div class="how-grid-luxury">
+      {% for block in section.blocks %}
+        <div class="how-step-item" {{ block.shopify_attributes }}>
+          <div class="step-visual">
+            {% if block.settings.icon != blank %}
+              <div class="step-icon-wrapper">
+                {{ block.settings.icon }}
+              </div>
+            {% else %}
+              <span class="step-number-minimal">{{ forloop.index | prepend: '0' }}</span>
+            {% endif %}
+          </div>
+          
+          <div class="step-content-luxury">
+            <h3 class="step-title-premium">{{ block.settings.title | escape }}</h3>
+            <p class="step-description-premium">{{ block.settings.description | escape }}</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+  </div>
+</section>
+
+<style>
+  .how-it-works-luxury {
+    padding: 120px 0;
+    background-color: #fdfdfd;
+  }
+
+  .how-title-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: clamp(28px, 4vw, 42px);
+    font-weight: 300;
+    color: #1a1a18;
+    margin-bottom: 20px;
+    letter-spacing: -0.5px;
+  }
+
+  .how-divider-premium {
+    width: 40px;
+    height: 1px;
+    background-color: #84746c;
+    margin: 0 auto 30px;
+  }
+
+  .how-subheading-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 18px;
+    color: #666;
+    max-width: 600px;
+    margin: 0 auto 80px;
+    padding-bottom: 30px;
+    font-weight: 300;
+  }
+
+  .how-grid-luxury {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 60px;
+  }
+
+  .how-step-item {
+    text-align: center;
+    position: relative;
+  }
+
+  .step-visual {
+    margin-bottom: 35px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .step-icon-wrapper svg {
+    width: 50px;
+    height: 50px;
+    stroke: #84746c;
+    stroke-width: 1.2;
+    fill: none;
+  }
+
+  .step-number-minimal {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 48px;
+    color: rgba(132, 116, 108, 0.2);
+    font-weight: 300;
+  }
+
+  .step-title-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #1a1a18;
+    margin-bottom: 15px;
+  }
+
+  .step-description-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 15px;
+    line-height: 1.8;
+    color: #555;
+    font-weight: 300;
+  }
+
+  @media (max-width: 991px) {
+    .how-grid-luxury { grid-template-columns: 1fr; gap: 60px; }
+    .how-it-works-luxury { padding: 80px 20px; }
+  }
+</style>
+
+{% schema %}
+{
+  "name": "How It Works",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Section Heading",
+      "default": "The Bespoke Journey"
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading",
+      "default": "From dream to reality in three simple steps"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "step",
+      "name": "Process Step",
+      "settings": [
+        {
+          "type": "text",
+          "id": "icon",
+          "label": "Icon (SVG or Emoji)",
+          "info": "Leave empty to use step numbering (01, 02...)"
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Step Title",
+          "default": "Consultation"
+        },
+        {
+          "type": "textarea",
+          "id": "description",
+          "label": "Description",
+          "default": "Share your vision and ideas with our experienced design team."
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Premium How It Works",
+      "blocks": [
+        { "type": "step", "settings": { "title": "Vision", "description": "We begin with a conversation about your dreams, silhouette, and fabrics." } },
+        { "type": "step", "settings": { "title": "Design", "description": "Our artisans craft a unique pattern tailored exclusively to your measurements." } },
+        { "type": "step", "settings": { "title": "Reality", "description": "Experience the magic as your custom gown comes to life for your special day." } }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,1190 @@
+<style>
+.site-header {
+    box-shadow: 0px 2px 10px 0px rgba(0, 0, 0, 0.25);
+}
+
+.dresses-header-container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 15px 0;
+    gap: 15px;
+/* Reduced gap to fit all elements */
+}
+
+.dresses-logo-column {
+    flex-shrink: 0;
+}
+
+.dresses-menu-column {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+}
+
+.dresses-search-column {
+    flex-shrink: 0;
+    width: 200px;
+}
+
+.dresses-icons-column {
+    flex-shrink: 0;
+    width: auto;
+}
+
+.header-icons {
+    margin-top: 40px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: 0; /* Removed margin since it's now in its own column */
+}
+
+.site-header__search {
+    position: relative;
+    width: 100%;
+}
+
+.site-header__search-inner {
+    position: relative;
+}
+
+.site-header__search-input {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 200px;
+    font-size: .8125em;
+    color: #1c1d1d !important;
+    background-color: #F5F5F7;
+    border: 1px solid #84746c;
+    padding: 10px 40px 10px 10px;
+    border-radius: 30px;
+    box-shadow: 0px 2px 10px 0px rgba(0,0,0,0.2);
+    outline: none;
+}
+
+.site-header__search-submit {
+    position: absolute;
+    right: 15px;
+    top: 22px;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #84746c;
+    padding: 5px;
+}
+
+.site-header__link {
+    color: #222;
+}
+
+input[type=search]::placeholder {
+  color: #222222;
+}
+
+.dresses-menu-list {
+    position: relative;
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px; /* Reduced gap for tighter spacing */
+}
+
+.dresses-menu-list li {
+    position: relative;
+}
+
+.dresses-menu-list a {
+    display: block;
+    padding: 8px 12px;
+    /* Reduced padding for tighter spacing */
+    text-decoration: none;
+    color: #222;
+    transition: color 0.3s ease;
+    white-space: nowrap;
+    font-size: 0.95em; /* Slightly smaller font for better fit */
+}
+
+.dresses-menu-list a:hover {
+    color: #84746c;
+}
+
+.dropdown {
+    position: relative;
+}
+
+.dropdown-content {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    /* Right-aligned dropdown for better positioning */
+    background-color: white;
+    min-width: 180px;
+    box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2);
+    border-radius: 5px;
+    z-index: 1000;
+    padding: 8px 0;
+}
+
+.dropdown-content a {
+    padding: 8px 16px;
+    display: block;
+    color: #222;
+    text-decoration: none;
+    transition: background-color 0.3s ease;
+    font-size: 0.9em;
+}
+
+.dropdown-content a:hover {
+    background-color: #f5f5f5;
+    color: #84746c;
+}
+
+.dropdown:hover .dropdown-content {
+    display: block;
+}
+
+.dropdown > a::after {
+    content: ' ›';
+    font-size: 0.8em;
+    margin-left: 2px;
+    transform: rotate(90deg);
+    display: inline-block;
+    transition: transform 0.2s ease;
+}
+
+.dropdown:hover > a::after {
+    transform: rotate(90deg) scale(1.1);
+}
+
+/* === INICIO: CÓDIGO CORREGIDO PARA SUBMENÚ ANIDADO (Versión Final Escritorio) === */
+/* 1. Estilos base del nuevo contenedor del elemento anidado */
+.dropdown-content .dropdown-item-wrapper.dropdown {
+    position: relative;
+}
+
+/* 2. Oculta el sub-menú (clase sub-menu-level-2) por defecto */
+.sub-menu-level-2 {
+    display: none !important;
+    position: absolute; 
+}
+
+/* 3. Posicionamiento y visualización del sub-menú al hacer HOVER */
+.dropdown-content .dropdown-item-wrapper.dropdown:hover > .sub-menu-level-2 {
+    display: block !important;
+    position: absolute; 
+    top: -8px;          
+    left: 100%;         
+    right: auto !important; 
+    margin-left: 1px;  
+    box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.2); 
+    z-index: 1001; 
+}
+
+/* 4. Estilo de la flecha para indicar sub-menú en "Wedding Dresses" */
+.dropdown-content .dropdown-item-wrapper.dropdown > a::after {
+    content: '›';
+    transform: rotate(0deg);
+    float: right;
+    margin-right: 5px;
+    font-size: 1.2em; 
+}
+/* === FIN: CÓDIGO CORREGIDO PARA SUBMENÚ ANIDADO (Versión Final Escritorio) === */
+
+
+@media only screen and (min-width: 990px) {
+    .dresses-logo-column {
+      padding-top: 18px;
+    }
+    .dresses-search-column {
+      width: 200px;
+      padding-top: 10px;
+    }
+    .dresses-button-column {
+      width: 140px;
+      padding-top: 35px;
+    }
+    .dresses-menu-list {
+        padding-top: 15px;
+    }
+}
+
+/* Enhanced tablet responsive design with better layout and spacing */
+@media only screen and (max-width: 989px) and (min-width: 769px) {
+    .dresses-header-container {
+        gap: 8px;
+        padding: 12px 0;
+    }
+    
+    .dresses-logo-column {
+        flex-shrink: 0;
+    }
+    
+    .dresses-menu-column {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        margin: 0 5px;
+    }
+    
+    .dresses-search-column {
+        width: 160px;
+        flex-shrink: 0;
+    }
+    
+    .dresses-icons-column {
+        width: auto;
+        flex-shrink: 0;
+    }
+    
+    .dresses-button-column {
+        width: 100px;
+        flex-shrink: 0;
+    }
+    
+    .site-header__search-input {
+        width: 140px;
+        font-size: 0.75em;
+        padding: 8px 35px 8px 8px;
+    }
+    
+    .site-header__search-submit {
+        right: 12px;
+    }
+    
+    .dresses-get-started-button {
+        padding: 8px 12px;
+        font-size: 0.8em;
+        white-space: nowrap;
+    }
+    
+    .dresses-menu-list {
+        gap: 4px;
+        justify-content: center;
+    }
+    
+    .dresses-menu-list a {
+        padding: 8px 8px;
+        font-size: 0.85em;
+        touch-action: manipulation;
+    }
+    
+    .dropdown-content {
+        min-width: 140px;
+        font-size: 0.9em;
+    }
+    
+    .dropdown-content a {
+        padding: 8px 12px;
+        font-size: 0.85em;
+    }
+    
+    /* Better touch targets for tablet */
+    .dropdown > a::after {
+        margin-left: 3px;
+    }
+    
+    /* Ensure dropdowns don't go off screen on tablet */
+    .dropdown:last-child .dropdown-content {
+        right: 0;
+        left: auto;
+    }
+    
+    .dropdown:first-child .dropdown-content {
+        left: 0;
+        right: auto;
+    }
+}
+
+/* Improved medium tablet layout for better balance */
+@media only screen and (max-width: 900px) and (min-width: 769px) { 
+  .dresses-header-container {
+        gap: 8px;
+    }
+    
+    .dresses-search-column {
+        width: 200px;
+    }
+    
+    .site-header__search-input {
+        width: 140px;
+        font-size: 0.7em;
+    }
+    
+    .dresses-button-column {
+        width: 90px;
+    }
+    
+    .dresses-get-started-button {
+        font-size: 0.75em;
+        padding: 6px 8px;
+    }
+    
+    .dresses-menu-list a {
+        padding: 6px 6px;
+        font-size: 0.8em;
+    }
+    
+    .account-icon {
+      position: absolute !important;
+      top: 30px;
+      left: 30px;
+    }
+
+    .cart-icon {
+      position: absolute !important;
+      top: 30px;
+      right: 30px;
+    }
+}
+
+/* Completely redesigned tablet layout with proper 3x3 grid structure */
+@media only screen and (max-width: 768px) {
+    .site-header {
+        height: auto;
+        min-height: 140px;
+    }
+    
+    .dresses-header-logo {
+        margin-top: 10px;
+        margin-left: 10px;
+        height: auto !important;
+        max-width: 140px;
+    } 
+    
+    .dresses-header-container {
+        display: grid;
+        grid-template-rows: auto auto auto; /* 3 rows as requested */
+        grid-template-columns: 1fr 1fr 1fr;
+        /* 3 equal columns */
+        gap: 15px;
+        padding: 15px 20px;
+        align-items: center;
+    }
+    
+    /* Row 1 Left: Account Icon */
+    .header-icons .account-link {
+        grid-column: 1;
+        grid-row: 1;
+        justify-self: start;
+        order: 1;
+    }
+    
+    /* Row 1 Middle: Logo */
+    .dresses-logo-column {
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: center;
+        order: 2;
+    }
+    
+    .dresses-header-logo {
+        max-width: 140px;
+        height: auto;
+    }
+    
+    /* Row 1 Right: Cart Icon */
+    .header-icons .cart-link {
+        grid-column: 3;
+        grid-row: 1;
+        justify-self: end;
+        order: 3;
+    }
+    
+    /* Row 2: Full width search */
+    .dresses-search-column {
+        grid-column: 1 / -1;
+        /* Span all 3 columns */
+        grid-row: 2;
+        justify-self: stretch;
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        order: 4;
+    }
+    
+    .site-header__search-inner {
+        width: 100%;
+    }
+    
+    .site-header__search-input {
+        width: 100%;
+        font-size: 0.9em;
+        padding: 12px 45px 12px 15px;
+        border-radius: 25px;
+    }
+    
+    .site-header__search-submit {
+        right: 15px;
+        top: 25px;
+        transform: translateY(-50%);
+    }
+    
+    /* Row 3 Left: Menu toggle */
+    .dresses-menu-column {
+        grid-column: 1;
+        grid-row: 3;
+        justify-self: start;
+        justify-content: left;
+        order: 5;
+        margin-top: 15px; /* Adjusted margin */
+        padding-left: 20px;
+    }
+    
+    /* Row 3 Right: Get Started button */
+    .dresses-button-column {
+        grid-column: 3;
+        grid-row: 3;
+        padding-right: 20px;
+        justify-content: right;
+        order: 6;
+        margin-top: 15px; /* Adjusted margin */
+    }
+    
+    .dresses-get-started-button {
+        padding: 10px 20px;
+        font-size: 0.85em;
+        border: 1px solid #84746c;
+        border-radius: 5px;
+        background-color: #ffffff;
+        color: #84746c;
+        text-decoration: none;
+        transition: all 0.3s ease;
+        white-space: nowrap;
+    }
+    
+    .dresses-get-started-button:hover {
+        background-color: #84746c;
+        color: white;
+    }
+    
+    /* Hide regular menu list on tablet */
+    .dresses-menu-list {
+        display: none;
+    }
+
+    /* Show mobile menu toggle on tablet */
+    .mobile-menu-toggle {
+        display: block !important;
+        background: none;
+        border: 1px solid #84746c;
+        font-size: 0.9em;
+        padding: 8px 15px;
+        cursor: pointer;
+        color: #84746c;
+        border-radius: 5px;
+        transition: all 0.3s ease;
+        white-space: nowrap;
+    }
+
+    .mobile-menu-toggle:hover {
+        background-color: #84746c;
+        color: white;
+    }
+
+    /* Reorganize header icons for tablet layout */
+    .header-icons {
+        display: contents;
+        /* This allows children to participate in grid */
+        gap: 0;
+    }
+
+    .header-icons .account-link,
+    .header-icons .cart-link {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        transition: background-color 0.3s ease;
+    }
+
+    .header-icons .account-link:hover,
+    .header-icons .cart-link:hover {
+        background-color: #f5f5f5;
+    }
+
+    /* Mobile menu dropdown styling for tablet */
+    .dresses-menu-list.active {
+        display: block;
+        position: absolute;
+        top: 100%;
+        left: 20px;
+        background: white;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 1000;
+        min-width: 200px;
+        padding: 10px 0;
+        margin-top: 5px;
+    }
+
+    .dresses-menu-list.active li {
+        display: block;
+        margin: 0;
+        border-bottom: 1px solid #f0f0f0;
+    }
+
+    .dresses-menu-list.active li:last-child {
+        border-bottom: none;
+    }
+
+    .dresses-menu-list.active a {
+        display: block;
+        padding: 12px 20px;
+        color: #84746c;
+        text-decoration: none;
+        transition: background-color 0.3s ease;
+    }
+
+    .dresses-menu-list.active a:hover {
+        background-color: #f8f8f8;
+    }
+
+    /* Submenu styling for tablet dropdown */
+    .dresses-menu-list.active .submenu {
+        position: static;
+        display: none;
+        background: #f8f8f8;
+        box-shadow: none;
+        border: none;
+        padding-left: 20px;
+    }
+
+    .dresses-menu-list.active .has-submenu.active .submenu {
+        display: block;
+    }
+
+    .account-icon {
+      position: absolute !important; 
+      top: 30px;
+      left: 35px;
+    }
+
+    .cart-icon {
+      position: absolute !important;
+      top: 30px;
+      right: 35px;
+    }
+    
+    /* === INICIO: CORRECCIÓN ESPECÍFICA PARA SUBMENÚ ANIDADO EN MÓVIL/TABLET === */
+    .dropdown-content .dropdown-item-wrapper.dropdown {
+        padding: 0;
+    }
+
+    .dropdown-content .dropdown-item-wrapper.dropdown > a {
+        padding: 12px 16px; 
+    }
+
+    .dropdown-content .dropdown-item-wrapper.dropdown > a::after {
+        content: ' ›';
+        display: inline-block;
+        float: right;
+        margin-right: 0;
+        transform: rotate(0deg);
+        transition: transform 0.2s ease;
+    }
+    
+    .dropdown-content .dropdown-item-wrapper.dropdown.active > a::after {
+        transform: rotate(90deg);
+    }
+
+    .dropdown-content .dropdown-item-wrapper.dropdown .sub-menu-level-2 {
+        position: static !important; 
+        box-shadow: none; 
+        padding: 0;
+        min-width: 100%;
+        background-color: #f8f8f8;
+        padding-left: 15px; /* Indentación para segundo nivel */
+    }
+
+    .dropdown-content .dropdown-item-wrapper.dropdown .sub-menu-level-2 a {
+        padding: 10px 15px; 
+        background-color: #f8f8f8;
+        border-left: none;
+    }
+
+    .dropdown-content .dropdown-item-wrapper.dropdown.active .sub-menu-level-2 {
+        display: block !important;
+    }
+    /* === FIN: CORRECCIÓN ESPECÍFICA PARA SUBMENÚ ANIDADO EN MÓVIL/TABLET === */
+
+}
+
+/* Updated mobile layout to start below tablet breakpoint */
+@media only screen and (max-width: 480px) {
+    .site-header {
+        min-height: 140px;
+    }
+    
+    .dresses-header-container {
+        display: grid;
+        /* Changed to grid for better control */
+        grid-template-rows: auto auto auto;
+        /* 3 rows as requested */
+        grid-template-columns: 1fr 1fr 1fr;
+        /* Changed to 3 columns for icons */
+        gap: 15px;
+        padding: 15px 10px;
+    }
+    
+    /* Row 1: Logo centered */
+    .dresses-logo-column {
+        grid-column: 1 / -1;
+        /* Span full width */
+        grid-row: 1;
+        justify-self: center;
+        /* Center the logo */
+        width: 100%;
+        text-align: center;
+    }
+    
+    .dresses-header-logo {
+        max-width: 180px;
+        height: auto;
+    }
+    
+    /* Row 2 Left: Search */
+    .dresses-search-column {
+        grid-column: 1 / -1;
+        /* Span full width */
+        grid-row: 2;
+        justify-self: center;
+        /* Center the search */
+        width: 100%;
+        max-width: none;
+        margin: 0;
+    }
+
+    .site-header__search-inner {
+      width: 100%;
+    }
+    
+    .site-header__search-input {
+        width: 100%;
+        font-size: 0.85em;
+        padding: 10px 40px 10px 12px;
+    }
+    
+    /* Row 3 Left: Icons and Menu Toggle */
+    .dresses-icons-column {
+        grid-column: 1;
+        grid-row: 3;
+        justify-self: start;
+        margin-right: 15px;
+    }
+    
+    .dresses-menu-column {
+        grid-column: 1;
+        grid-row: 3;
+        margin-top: 40px;
+        justify-content: center;
+        width: 100%;
+        position: relative;
+    }
+
+    /* Row 3 Right: Get Started button */
+    .dresses-button-column {
+        grid-column: 3;
+        grid-row: 3;
+        margin-top: 40px;
+        width: 100%;
+        max-width: 140px;
+        margin-left: 0px;
+    }
+    
+    .dresses-get-started-button {
+        width: 100%;
+        padding: 10px 16px;
+        font-size: 0.85em;
+        text-align: center;
+        display: block;
+        border: 1px solid #84746c;
+        border-radius: 5px;
+        background-color: #ffffff;
+        color: #84746c;
+        text-decoration: none;
+        transition: background-color 0.3s ease;
+    }
+    
+    .dresses-get-started-button:hover {
+        background-color: #6d5f56;
+        color: white;
+    }
+
+    /* Mobile menu dropdown styling */
+    .dresses-menu-list.active {
+        min-width: 180px; /* Increased size for mobile */
+    }
+
+    .mobile-menu-toggle {
+        font-size: 0.9em;
+        padding: 8px 12px;
+        width: 100px;
+    }
+}
+
+/* Added styles for account and cart icons */
+.header-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #84746c;
+    text-decoration: none;
+    padding: 8px;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+    position: relative;
+}
+
+.header-icon:hover {
+    background-color: #f5f5f5;
+    color: #6d5f56;
+}
+
+.header-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.cart-count {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    background-color: #84746c;
+    color: white;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    font-size: 0.7em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+.cart-count.hide {
+    display: none;
+}
+
+.icon__fallback-text {
+    position: absolute;
+    left: -9999px;
+}
+
+/* Added notification styles for cart success and error messages */
+.notification {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 9999;
+    padding: 15px 0;
+    display: none;
+    animation: slideDown 0.3s ease-out;
+}
+
+.notification--success {
+    background-color: #d4edda;
+    border-bottom: 1px solid #c3e6cb;
+    color: #155724;
+}
+
+.notification--error {
+    background-color: #f8d7da;
+    border-bottom: 1px solid #f5c6cb;
+    color: #721c24;
+}
+
+.notification__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+.notification__inner--has-link {
+    justify-content: center;
+}
+
+.notification__link {
+    color: inherit;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.notification__link:hover {
+    text-decoration: underline;
+}
+
+.notification__message {
+    margin: 0;
+}
+
+.notification__close {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    padding: 5px;
+    margin-left: 15px;
+    display: flex;
+    align-items: center;
+    opacity: 0.7;
+    transition: opacity 0.3s ease;
+}
+
+.notification__close:hover {
+    opacity: 1;
+}
+
+@keyframes slideDown {
+    from {
+        transform: translateY(-100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+/* Responsive notification styles */
+@media only screen and (max-width: 768px) {
+    .notification__inner {
+        padding: 0 15px;
+        flex-direction: column;
+        text-align: center;
+        gap: 10px;
+    }
+    
+    .notification__inner--has-link {
+        flex-direction: row;
+        justify-content: space-between;
+    }
+    
+    .notification__close {
+        margin-left: 10px;
+    }
+}
+</style>
+
+<div class="header-home">
+  <div class="dresses-header-wrapper page-width home">
+    <div class="dresses-header-container">
+      <div class="dresses-logo-column">
+        <img src="{{ 'logo-name.png' | asset_url }}" alt="Dresses by Linda and Agnes" class="dresses-header-logo">
+      </div>
+
+      <div class="dresses-menu-column">
+        <button class="mobile-menu-toggle" onclick="toggleMobileMenu()" style="display: none;">
+          ☰ Menu
+        </button>
+     
+        <ul class="dresses-menu-list">
+          <li><a href="https://dressesbylindaandagnes.com/">Home</a></li>
+          
+          <li class="dropdown">
+            <a href="#" onclick="return false;">Shop</a>
+            <div class="dropdown-content">
+              
+              <div class="dropdown-item-wrapper dropdown"> 
+                <a href="https://dressesbylindaandagnes.com/collections/all">Wedding Dresses</a>
+                
+                <div class="dropdown-content sub-menu-level-2">
+                  <a href="https://dressesbylindaandagnes.com/collections/all">Dresses by Linda and Agnes</a>
+                  <a href="https://dressesbylindaandagnes.com/collections/ready-to-ship">Ready to Ship</a>
+                  <a href="https://dressesbylindaandagnes.com/collections/ricca-sposa">Ricca Sposa</a>
+                </div>
+              </div>
+              <a href="https://dressesbylindaandagnes.com/collections/mother-of-the-bride">Mother of the Bride</a>
+              <a href="https://dressesbylindaandagnes.com/collections/formal-prom-dresses">Formal & Prom Dresses</a>
+              <a href="https://dressesbylindaandagnes.com/collections/quinceanera">Quinceañera</a>
+            </div>
+          </li>
+          
+          <li><a href="https://dressesbylindaandagnes.com/pages/the-3-cs-of-custom">Bespoke Bridal Gowns</a></li>
+          
+          <li class="dropdown">
+            <a href="#" onclick="return false;">About</a>
+            <div class="dropdown-content">
+           
+              <a href="https://dressesbylindaandagnes.com/pages/about-us">About Us</a>
+              <a href="https://dressesbylindaandagnes.com/pages/lace">Lace Selection</a>
+              <a href="https://dressesbylindaandagnes.com/pages/faq">FAQ</a>
+              <a href="https://dressesbylindaandagnes.com/pages/reviews-and-community-mentions">Our Reviews</a>
+              <a href="https://dressesbylindaandagnes.com/pages/terms-of-service">Terms of Service</a>
+            </div>
+          </li>
+          
+          <li><a href="https://dressesbylindaandagnes.com/pages/contact-us">Contact Us</a></li>
+        </ul>
+      </div>
+
+      
+      <div class="dresses-search-column">
+        <div id="SiteNavSearchCart">
+          <form action="/search" method="get" class="site-header__search" role="search">
+            <div class="site-header__search-inner">
+              <label for="SiteNavSearch" class="visually-hidden">{{ 'general.search.placeholder' | t }}</label>
+              <input
+                type="search"
+                name="q"
+                id="SiteNavSearch"
+                placeholder="{{ 'general.search.placeholder' | t }}"
+                aria-label="{{ 'general.search.placeholder' | t }}"
+                class="site-header__search-input"
+              >
+              <button type="submit" class="site-header__search-submit">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.35-4.35"></path>
+                </svg>
+                <span class="icon__fallback-text">{{ 'general.search.submit' | t }}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="dresses-icons-column">
+        <div class="header-icons">
+          {% if shop.customer_accounts_enabled %}
+            <a href="{% if customer %}/account{% else %}#{% endif %}" class="header-icon account-icon account-link" {% unless customer %}onclick="window.location.href='/account/login'; return false;"{% endunless %}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+    
+              <span class="icon__fallback-text">{% if customer %}{{ 'layout.customer.account' | t }}{% else %}{{ 'layout.customer.log_in' | t }}{% endif %}</span>
+            </a>
+          {% endif %}
+          
+          <a href="/cart" class="header-icon cart-icon cart-link">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="21" r="1"></circle>
+              <circle cx="20" cy="21" r="1"></circle>
+              <path d="m1 1 4 4 2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+            </svg>
+            <span class="cart-count {% if cart.item_count == 0 %}hide{% endif %}">{{ cart.item_count }}</span>
+            <span class="icon__fallback-text">{{ 'layout.cart.title' | t }}</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="dresses-button-column">
+        <a href="https://dressesbylindaandagnes.com/pages/the-3-cs-of-custom/#get-started" class="dresses-get-started-button">Get Started</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="NotificationSuccess" class="notification notification--success" aria-hidden="true">
+  <div class="page-width notification__inner notification__inner--has-link">
+    <a href="/cart" class="notification__link">
+      <span class="notification__message">{{ 'products.product.product_added_to_cart_html' | t }}</span>
+    </a>
+    <button type="button" class="text-link notification__close" onclick="hideNotification('NotificationSuccess')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+      <span class="icon__fallback-text">{{ 'cart.general.close_notification' | t }}</span>
+    </button>
+  </div>
+</div>
+
+<div id="NotificationError" class="notification notification--error" aria-hidden="true">
+  <div class="page-width notification__inner">
+    <span class="notification__message notification__message--error" aria-live="assertive" aria-atomic="true"></span>
+    <button type="button" class="text-link notification__close" onclick="hideNotification('NotificationError')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+      <span class="icon__fallback-text">{{ 'cart.general.close_notification' | t }}</span>
+    </button>
+  </div>
+</div>
+
+<script>
+function toggleMobileMenu() {
+    const menuList = document.querySelector('.dresses-menu-list');
+    menuList.classList.toggle('active');
+    
+    // Cierra cualquier submenú activo al cerrar el menú principal
+    if (!menuList.classList.contains('active')) {
+        document.querySelectorAll('.dropdown.active').forEach(d => d.classList.remove('active'));
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    function handleDropdowns() {
+        // Selecciona TODOS los enlaces que abren un menú desplegable (principal o anidado)
+        const allDropdownLinks = document.querySelectorAll(
+            '.dresses-menu-list > .dropdown > a, ' +             
+            '.dropdown-item-wrapper.dropdown > a'               
+        );
+        
+        // Remove and re-add event listeners to handle resize
+        allDropdownLinks.forEach(function(link) {
+            link.replaceWith(link.cloneNode(true));
+        });
+        
+        if (window.innerWidth <= 768) {
+            // Re-select the new links
+            const newDropdownLinks = document.querySelectorAll(
+                '.dresses-menu-list > .dropdown > a, ' +
+                '.dropdown-item-wrapper.dropdown > a'
+            );
+            
+            newDropdownLinks.forEach(function(link) {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    
+                    // El elemento padre que tiene la clase .dropdown es el que alternamos
+                    const parent = this.closest('.dropdown');
+                    
+                    if (parent) {
+                        // Cierra otros menús del MISMO nivel
+                        const currentLevelContainer = parent.parentElement;
+                        const siblingDropdowns = currentLevelContainer.querySelectorAll('.dropdown.active');
+
+                        siblingDropdowns.forEach(function(activeDropdown) {
+                            if (activeDropdown !== parent) {
+                                activeDropdown.classList.remove('active');
+                            }
+                        });
+                        
+                        parent.classList.toggle('active');
+                    }
+                });
+            });
+        }
+    }
+    
+    // Ejecuta al cargar y al cambiar de tamaño (resize)
+    handleDropdowns();
+    window.addEventListener('resize', handleDropdowns);
+    
+    function handleMobileMenuToggle() {
+        const toggle = document.querySelector('.mobile-menu-toggle');
+        const menuList = document.querySelector('.dresses-menu-list');
+        
+        if (window.innerWidth <= 768) {
+            toggle.style.display = 'block';
+            menuList.classList.remove('active');
+        } else {
+            toggle.style.display = 'none';
+            menuList.classList.remove('active');
+            // Asegura que los submenús se cierren en desktop si se abrieron en móvil
+            document.querySelectorAll('.dropdown.active').forEach(d => d.classList.remove('active'));
+        }
+    }
+
+    handleMobileMenuToggle();
+    window.addEventListener('resize', handleMobileMenuToggle);
+    
+    window.hideNotification = function(notificationId) {
+        const notification = document.getElementById(notificationId);
+        if (notification) {
+            notification.setAttribute('aria-hidden', 'true');
+            notification.style.display = 'none';
+        }
+    };
+
+    // Listen for cart updates from Shopify
+    document.addEventListener('cart:updated', function(event) {
+        updateCartCount(event.detail.cart.item_count);
+        showNotification('NotificationSuccess');
+    });
+
+    // Function to update cart count
+    function updateCartCount(count) {
+        const cartCountElements = document.querySelectorAll('.cart-count');
+        cartCountElements.forEach(function(element) {
+            element.textContent = count;
+            if (count === 0) {
+                element.classList.add('hide');
+            } else {
+                element.classList.remove('hide');
+            }
+        });
+    }
+
+    // Function to show notifications
+    function showNotification(notificationId) {
+        const notification = document.getElementById(notificationId);
+        if (notification) {
+            notification.setAttribute('aria-hidden', 'false');
+            notification.style.display = 'block';
+            // Auto-hide success notifications after 5 seconds
+            if (notificationId === 'NotificationSuccess') {
+                setTimeout(function() {
+                    hideNotification(notificationId);
+                }, 5000);
+            }
+        }
+    }
+
+    // AJAX cart functionality for better user experience
+    if (typeof fetch !== 'undefined') {
+        // Override form submissions for add to cart forms
+        document.addEventListener('submit', function(event) {
+            if (event.target.matches('form[action*="/cart/add"]')) {
+                event.preventDefault();
+            
+                const form = event.target;
+                const formData = new FormData(form);
+                
+                fetch('/cart/add.js', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    // Fetch updated cart
+                    return fetch('/cart.js');
+                })
+                .then(response => response.json())
+                .then(cart => {
+                    updateCartCount(cart.item_count);
+                    showNotification('NotificationSuccess');
+                    
+                    // Dispatch custom event for other scripts
+                    document.dispatchEvent(new CustomEvent('cart:updated', {
+                        detail: { 
+                            cart: cart 
+                        }
+                    }));
+                })
+                .catch(error => {
+                    console.error('Cart error:', error);
+                    const errorNotification = document.getElementById('NotificationError');
+                    const errorMessage = errorNotification.querySelector('.notification__message--error');
+                    errorMessage.textContent = 'Sorry, there was an error adding this item to your cart.';
+                    showNotification('NotificationError');
+                });
+            }
+        });
+    }
+});
+</script>
+
+{% schema %}
+{
+  "name": "Header - Shop",
+  "settings": []
+}
+{% endschema %}

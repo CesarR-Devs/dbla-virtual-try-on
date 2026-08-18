@@ -1,0 +1,331 @@
+{% paginate collection.products by 50 %}
+<div id="masonry-container" class="pinterest-masonry">
+  {% for product in collection.products %}
+    {% if product.featured_image %}
+      <div class="masonry-item">
+        <div class="image-container">
+          <img src="{{ product.featured_image | img_url: '1000x' }}" 
+               alt="{{ product.featured_image.alt | escape }}"
+               class="masonry-image">
+          
+          <!-- Color variations overlay for Quinceanera collection -->
+          {% if collection.handle == 'quinceanera' and product.options_with_values.size > 0 %}
+            {% assign color_option = product.options_with_values | where: 'name', 'Color' | first %}
+            {% if color_option and color_option.values.size > 1 %}
+              <div class="color-overlay">
+                <span class="color-text">More colors available</span>
+              </div>
+            {% endif %}
+          {% endif %}
+          
+          <div class="hover-overlay">
+            <a href="{{ product.url }}" class="view-button">VIEW</a>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    {% comment %}Default products for onboarding{% endcomment %}
+    {% unless onboardingLoaded %}
+      {{ 'theme-onboarding.css' | global_asset_url | stylesheet_tag }}
+      {% assign onboardingLoaded = true %}
+    {% endunless %}
+    <div class="grid__item">
+      <div class="helper-section">
+        <div class="helper-note">
+          <span class="helper-icon"></span>
+          <h3>{{ 'collections.onboarding.modal_title' | t }}</h3>
+          <p>{{ 'collections.onboarding.no_products_html' | t }}</p>
+          <p>
+            <a href="/admin/products/new" class="admin-btn-primary">
+              {{- 'collections.onboarding.add_product' | t -}}
+            </a>
+          </p>
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<style>
+/* Container - optimized for 3 columns with Masonry.js */
+.pinterest-masonry {
+  max-width: 1200px !important;
+  margin: 0 auto !important;
+  padding: 15px !important;
+}
+
+/* Masonry items */
+.masonry-item {
+  width: 350px !important;
+  margin-bottom: 20px !important;
+}
+
+/* Image container - square corners */
+.image-container {
+  position: relative !important;
+  overflow: hidden !important;
+  border-radius: 0 !important; /* Square corners */
+  box-shadow: 0 6px 20px rgba(0,0,0,0.12) !important;
+  transition: transform 0.3s ease, box-shadow 0.3s ease !important;
+  cursor: pointer !important;
+  background: #f8f8f8 !important;
+}
+
+.image-container:hover {
+  transform: translateY(-6px) !important;
+  box-shadow: 0 12px 35px rgba(0,0,0,0.18) !important;
+}
+
+/* Images - use natural height, fixed width */
+.masonry-image {
+  width: 100% !important;
+  height: auto !important;
+  display: block !important;
+  transition: transform 0.3s ease !important;
+}
+
+.image-container:hover .masonry-image {
+  transform: scale(1.02) !important;
+}
+
+/* Color overlay - bottom text for color variations */
+.color-overlay {
+  position: absolute !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  background: rgba(132, 116, 108, 0.5);
+  padding: 8px 10px 10px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  pointer-events: none !important;
+  border-radius: 0 !important;
+}
+
+.color-text {
+  color: white !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.5px !important;
+  text-transform: capitalize !important;
+}
+
+/* Hover overlay - square corners */
+.hover-overlay {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  background: rgba(0, 0, 0, 0.4) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  opacity: 0 !important;
+  transition: opacity 0.3s ease !important;
+  border-radius: 0 !important; /* Square corners */
+}
+
+.image-container:hover .hover-overlay {
+  opacity: 1 !important;
+}
+
+/* VIEW button */
+.view-button {
+  background: #84746c !important;
+  color: white !important;
+  padding: 16px 40px !important;
+  border-radius: 4px !important;
+  text-decoration: none !important;
+  font-weight: 600 !important;
+  font-size: 16px !important;
+  letter-spacing: 1px !important;
+  text-transform: uppercase !important;
+  transition: all 0.3s ease !important;
+  box-shadow: 0 4px 15px rgba(132, 116, 108, 0.3) !important;
+}
+
+.view-button:hover {
+  background: #84746c !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 20px rgba(132, 116, 108, 0.4) !important;
+}
+
+/* Responsive design - Masonry with consistent spacing */
+@media (min-width: 1200px) {
+  /* Large desktop - 3 columns */
+  .masonry-item {
+    width: 350px !important;
+  }
+  
+  .pinterest-masonry {
+    max-width: 1200px !important;
+  }
+}
+
+@media (max-width: 1199px) and (min-width: 900px) {
+  /* Medium desktop - 3 columns, smaller width */
+  .masonry-item {
+    width: 280px !important;
+  }
+  
+  .pinterest-masonry {
+    max-width: 900px !important;
+  }
+}
+
+@media (max-width: 899px) and (min-width: 600px) {
+  /* Tablet - 2 columns */
+  .masonry-item {
+    width: calc(50% - 15px) !important;
+  }
+  
+  .pinterest-masonry {
+    padding: 10px !important;
+  }
+  
+  .view-button {
+    padding: 14px 32px !important;
+    font-size: 15px !important;
+  }
+}
+
+@media (max-width: 599px) {
+  /* Mobile - 1 column */
+  .masonry-item {
+    width: calc(100% - 22px) !important;
+  }
+  
+  .pinterest-masonry {
+    padding: 10px !important;
+  }
+  
+  .view-button {
+    padding: 12px 28px !important;
+    font-size: 14px !important;
+  }
+  
+  .color-text {
+    font-size: 12px !important;
+  }
+}
+
+/* Loading states */
+.pinterest-masonry.loading .masonry-item {
+  opacity: 0;
+}
+
+.pinterest-masonry.loaded .masonry-item {
+  opacity: 1;
+  transition: opacity 0.5s ease;
+}
+
+/* Clear floats */
+.pinterest-masonry::after {
+  content: '';
+  display: table;
+  clear: both;
+}
+</style>
+
+<script src="https://unpkg.com/masonry-layout@4/dist/masonry.pkgd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var masonryContainer = document.getElementById('masonry-container');
+  if (!masonryContainer) return;
+
+  masonryContainer.classList.add('loading');
+
+  function initMasonry() {
+    var screenWidth = window.innerWidth;
+    var columnWidth;
+    
+    if (screenWidth >= 1200) {
+      columnWidth = 350;
+    } else if (screenWidth >= 900) {
+      columnWidth = 280;
+    } else {
+      columnWidth = '.masonry-item';
+    }
+
+    var msnry = new Masonry(masonryContainer, {
+      itemSelector: '.masonry-item',
+      columnWidth: columnWidth,
+      gutter: 15,
+      fitWidth: true,
+      horizontalOrder: true,
+      transitionDuration: '0.3s'
+    });
+
+    setTimeout(function() {
+      masonryContainer.classList.remove('loading');
+      masonryContainer.classList.add('loaded');
+    }, 200);
+
+    var resizeTimeout;
+    window.addEventListener('resize', function() {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(function() {
+        var newScreenWidth = window.innerWidth;
+        var newColumnWidth;
+        
+        if (newScreenWidth >= 1200) {
+          newColumnWidth = 350;
+        } else if (newScreenWidth >= 900) {
+          newColumnWidth = 280;
+        } else {
+          newColumnWidth = '.masonry-item';
+        }
+        
+        if (newColumnWidth !== columnWidth) {
+          columnWidth = newColumnWidth;
+          msnry.destroy();
+          initMasonry();
+        } else {
+          msnry.layout();
+        }
+      }, 250);
+    });
+  }
+
+  var images = masonryContainer.querySelectorAll('.masonry-image');
+  var loadedImages = 0;
+  var totalImages = images.length;
+
+  if (totalImages === 0) {
+    initMasonry();
+    return;
+  }
+
+  function imageLoaded() {
+    loadedImages++;
+    if (loadedImages === totalImages) {
+      setTimeout(initMasonry, 100);
+    }
+  }
+
+  images.forEach(function(img) {
+    if (img.complete && img.naturalHeight !== 0) {
+      imageLoaded();
+    } else {
+      img.addEventListener('load', imageLoaded);
+      img.addEventListener('error', imageLoaded);
+    }
+  });
+
+  setTimeout(function() {
+    if (masonryContainer.classList.contains('loading')) {
+      initMasonry();
+    }
+  }, 3000);
+});
+</script>
+
+{% if paginate.pages > 1 %}
+  <div class="pagination">
+    {{ paginate | default_pagination | replace: '&laquo; Previous', '&larr;' | replace: 'Next &raquo;', '&rarr;' }}
+  </div>
+{% endif %}
+{% endpaginate %}

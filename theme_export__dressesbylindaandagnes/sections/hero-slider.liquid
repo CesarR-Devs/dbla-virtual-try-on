@@ -1,0 +1,379 @@
+{% comment %}
+  Section: Full Width Hero Slider (Responsive & Content Alignment)
+  Brand: Dresses by Linda & Agnes
+  Sync: Color #84746c, Font Quicksand, Full Width, Mobile Image
+{% endcomment %}
+
+<section class="hero-slider-fullwidth" id="hero-{{ section.id }}" aria-label="Main Showcase">
+  
+  {% comment %} 1. Fixed Watermark Logo Layer {% endcomment %}
+  {% if section.settings.watermark_logo != blank %}
+    <div class="slider-watermark-fixed">
+      <img src="{{ section.settings.watermark_logo | img_url: '300x' }}" alt="{{ shop.name }} Logo">
+    </div>
+  {% endif %}
+
+  <div class="slider-wrapper-premium">
+    {% for block in section.blocks %}
+      <div class="slide-item-premium {% if forloop.first %}is-active{% endif %}" 
+           {{ block.shopify_attributes }} 
+           data-index="{{ forloop.index0 }}"
+           style="align-items: {{ block.settings.vertical_align }};">
+        
+        {% comment %} 2. Responsive Image Container {% endcomment %}
+        <div class="slide-image-container">
+          <picture>
+            {% comment %} Mobile Image (max-width: 767px) {% endcomment %}
+            {% if block.settings.image_mobile != blank %}
+              <source media="(max-width: 767px)" 
+                      srcset="{{ block.settings.image_mobile | img_url: '800x1200', crop: 'center' }}">
+            {% endif %}
+            
+            {% comment %} Desktop Image {% endcomment %}
+            {% if block.settings.image != blank %}
+              <img src="{{ block.settings.image | img_url: '2200x' }}" 
+                   alt="{{ block.settings.title | escape }}"
+                   class="slide-img-luxury"
+                   style="object-position: {{ block.settings.image_position }};">
+            {% else %}
+              {{ 'lifestyle-1' | placeholder_svg_tag: 'placeholder-svg' }}
+            {% endif %}
+          </picture>
+          <div class="slide-overlay-luxury" style="background: rgba(0,0,0,{{ block.settings.overlay_opacity }});"></div>
+        </div>
+
+        {% comment %} 3. Floating Content Overlay {% endcomment %}
+        <div class="page-width content-alignment-wrapper" style="justify-content: {{ block.settings.horizontal_align }};">
+          <div class="slide-content-premium text-{{ block.settings.horizontal_align }}">
+            {% if block.settings.subheading != blank %}
+              <span class="slide-subheading-premium animate-item">{{ block.settings.subheading | escape }}</span>
+            {% endif %}
+            
+            {% if block.settings.title != blank %}
+              <h2 class="slide-title-premium animate-item">{{ block.settings.title | escape }}</h2>
+            {% endif %}
+
+            {% if block.settings.button_label != blank %}
+              <div class="slide-cta-premium animate-item">
+                <a href="{{ block.settings.button_link }}" class="btn-luxury-solid">
+                  {{ block.settings.button_label | escape }}
+                </a>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+      </div>
+    {% endfor %}
+  </div>
+
+  {% comment %} 4. Fixed Navigation Controls {% endcomment %}
+  <div class="slider-controls-fixed">
+    <div class="page-width controls-flex">
+      <div class="slider-arrows">
+        <button class="prev-slide" aria-label="Previous slide">
+          <svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="1" fill="none"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+        </button>
+        <button class="next-slide" aria-label="Next slide">
+          <svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="1" fill="none"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+        </button>
+      </div>
+      
+      <div class="slider-dots">
+        {% for block in section.blocks %}
+          <span class="dot-item {% if forloop.first %}is-active{% endif %}" data-index="{{ forloop.index0 }}"></span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Force Full Width on Hero Slider */
+  .hero-slider-fullwidth {
+    width: 100vw !important;
+    position: relative;
+    left: 50% !important;
+    right: 50% !important;
+    margin-left: -50vw !important;
+    margin-right: -50vw !important;
+    overflow: hidden;
+  }
+
+  /* Ensure images cover the entire area */
+  .slide-image-container, 
+  .slide-img-luxury {
+    width: 100vw !important;
+    height: 100vh !important;
+    object-fit: cover;
+  }
+
+  /* Maintain content within the safe area */
+  .hero-slider-fullwidth .page-width {
+    max-width: 1200px; /* O el ancho de tu tema */
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  /* Base Layout */
+  .hero-slider-fullwidth {
+    position: relative;
+    height: 100vh;
+    min-height: 600px;
+    background: #000;
+    overflow: hidden;
+  }
+
+  .slider-wrapper-premium { height: 100%; width: 100%; position: relative; }
+
+  .slide-item-premium {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    opacity: 0;
+    display: flex;
+    transition: opacity 1s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1;
+  }
+
+  .slide-item-premium.is-active { opacity: 1; z-index: 2; }
+
+  /* Background Media */
+  .slide-image-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+  .slide-img-luxury { width: 100%; height: 100%; object-fit: cover; }
+  .slide-overlay-luxury { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+  /* Content Overlay */
+  .content-alignment-wrapper { display: flex; width: 100%; position: relative; z-index: 10; }
+
+  .slide-content-premium { max-width: 650px; color: #fff; padding: 40px; }
+
+  .slide-subheading-premium {
+    display: block;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 14px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    font-weight: 500;
+  }
+
+  .slide-title-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: clamp(40px, 6vw, 85px);
+    line-height: 1.1;
+    font-weight: 300;
+    margin-bottom: 40px;
+    letter-spacing: -2px;
+  }
+
+  .btn-luxury-solid {
+    display: inline-block;
+    padding: 18px 50px;
+    background: #fff;
+    color: #1a1a1a;
+    text-decoration: none;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    transition: all 0.3s ease;
+  }
+
+  .btn-luxury-solid:hover { background: #84746c; color: #fff; }
+
+  /* Navigation & Watermark */
+  .slider-watermark-fixed {
+    position: absolute;
+    top: 40px; left: 40px;
+    z-index: 19;
+    width: 120px;
+    opacity: 0.8;
+  }
+
+  .slider-controls-fixed {
+    position: absolute;
+    bottom: 50px; left: 0; width: 100%;
+    z-index: 100;
+  }
+
+  .controls-flex { display: flex; align-items: center; justify-content: space-between; }
+  .slider-arrows { display: flex; gap: 20px; color: #fff; }
+  .slider-arrows button { background: none; border: none; color: inherit; cursor: pointer; padding: 0; transition: opacity 0.3s; }
+  .slider-arrows button:hover { color: #84746c; }
+
+  .slider-dots { display: flex; gap: 15px; }
+  .dot-item { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3); cursor: pointer; transition: 0.3s; }
+  .dot-item.is-active { background: #fff; transform: scale(1.5); }
+
+  @media (max-width: 767px) {
+    .hero-slider-fullwidth { height: 80vh; }
+    .slide-content-premium { padding: 20px; text-align: center !important; }
+    .content-alignment-wrapper { justify-content: center !important; }
+    .slider-watermark-fixed { top: 20px; left: 20px; width: 80px; }
+    .slider-dots { display: none; }
+  }
+</style>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const slides = document.querySelectorAll('#hero-{{ section.id }} .slide-item-premium');
+    const dots = document.querySelectorAll('#hero-{{ section.id }} .dot-item');
+    const nextBtn = document.querySelector('#hero-{{ section.id }} .next-slide');
+    const prevBtn = document.querySelector('#hero-{{ section.id }} .prev-slide');
+    let currentSlide = 0;
+
+    function showSlide(index) {
+      slides.forEach(s => s.classList.remove('is-active'));
+      dots.forEach(d => d.classList.remove('is-active'));
+      
+      slides[index].classList.add('is-active');
+      dots[index].classList.add('is-active');
+      currentSlide = index;
+    }
+
+    nextBtn.addEventListener('click', () => {
+      let next = (currentSlide + 1) % slides.length;
+      showSlide(next);
+    });
+
+    prevBtn.addEventListener('click', () => {
+      let prev = (currentSlide - 1 + slides.length) % slides.length;
+      showSlide(prev);
+    });
+
+    dots.forEach((dot, idx) => {
+      dot.addEventListener('click', () => showSlide(idx));
+    });
+
+    // Optional: Auto-rotation
+    setInterval(() => {
+      let next = (currentSlide + 1) % slides.length;
+      showSlide(next);
+    }, 8000);
+  });
+</script>
+
+{% schema %}
+{
+  "name": "Full Width Hero Slider",
+  "max_blocks": 5,
+  "settings": [
+    {
+      "type": "image_picker",
+      "id": "watermark_logo",
+      "label": "Watermark Logo Overlay",
+      "info": "Transparent PNG recommended."
+    }
+  ],
+  "blocks": [
+    {
+      "type": "slide",
+      "name": "Slide Item",
+      "settings": [
+        {
+          "type": "header",
+          "content": "Media Configuration"
+        },
+        {
+          "type": "image_picker",
+          "id": "image",
+          "label": "Desktop Image"
+        },
+        {
+          "type": "image_picker",
+          "id": "image_mobile",
+          "label": "Mobile Image (Optional)",
+          "info": "Portrait aspect ratio (9:16) recommended."
+        },
+        {
+          "type": "select",
+          "id": "image_position",
+          "label": "Image Alignment",
+          "default": "center center",
+          "options": [
+            { "value": "top center", "label": "Top" },
+            { "value": "center center", "label": "Center" },
+            { "value": "bottom center", "label": "Bottom" }
+          ]
+        },
+        {
+          "type": "range",
+          "id": "overlay_opacity",
+          "label": "Overlay Darkness",
+          "min": 0,
+          "max": 0.8,
+          "step": 0.1,
+          "default": 0.3
+        },
+        {
+          "type": "header",
+          "content": "Text Content"
+        },
+        {
+          "type": "text",
+          "id": "subheading",
+          "label": "Subheading",
+          "default": "Bespoke Bridal Couture"
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Main Title",
+          "default": "Elegance Handcrafted"
+        },
+        {
+          "type": "header",
+          "content": "Alignment (Desktop)"
+        },
+        {
+          "type": "select",
+          "id": "horizontal_align",
+          "label": "Horizontal Content Alignment",
+          "default": "center",
+          "options": [
+            { "value": "left", "label": "Left" },
+            { "value": "center", "label": "Center" },
+            { "value": "right", "label": "Right" }
+          ]
+        },
+        {
+          "type": "select",
+          "id": "vertical_align",
+          "label": "Vertical Content Alignment",
+          "default": "center",
+          "options": [
+            { "value": "flex-start", "label": "Top" },
+            { "value": "center", "label": "Middle" },
+            { "value": "flex-end", "label": "Bottom" }
+          ]
+        },
+        {
+          "type": "header",
+          "content": "Call to Action"
+        },
+        {
+          "type": "text",
+          "id": "button_label",
+          "label": "Button Label",
+          "default": "Explore Collection"
+        },
+        {
+          "type": "url",
+          "id": "button_link",
+          "label": "Button Link"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Full Width Hero Slider",
+      "blocks": [
+        { "type": "slide" },
+        { "type": "slide" }
+      ]
+    }
+  ]
+}
+{% endschema %}

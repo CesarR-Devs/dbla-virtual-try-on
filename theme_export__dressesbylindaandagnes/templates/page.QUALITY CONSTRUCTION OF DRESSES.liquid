@@ -1,0 +1,63 @@
+{{'modaal.css' | asset_url | stylesheet_tag}}
+{{'modaal.js' | asset_url | script_tag}}
+
+
+<h1 class="small--text-center">{{ page.title }}</h1>
+
+<div class="grid">
+  <div class="grid__item medium-up--three-quarters large-up--one-whole">
+    <div class="content-block content-block--large">
+      <div class="rte_three_page">
+        <a class="image" href="{{'3_1pages.jpg' | asset_url}}">
+          <img src="{{'3_1pages.jpg' | asset_url}}" style="max-height:510px;max-width:510px;box-shadow:0 10px 16px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19) !important;">
+        </a>
+        <p>All of our dresses are fully lined and made with 8-20 bones, depending on the size and design of the dress. A well structured dress will stay in place when worn and lay smoothly and perfectly on the body. Our dresses also have bust cups and a built in bra if the dress design allows for them </p>
+      </div>
+      <div class="rte_three_page">
+        <a class="image" href="{{'Ykk-zipper.jpg' | asset_url}}">
+          <img src="{{'Ykk-zipper.jpg' | asset_url}}" style="max-width:510px;box-shadow:0 10px 16px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19) !important;">
+        </a>
+        <p>The YKK zippers used on our dresses are the best quality zippers that glide smoothly and don't have to be tugged on. Lower quality zippers could get stuck or break on the big day. </p>
+      </div>
+      <div class="rte_three_page">
+        <a class="image" href="{{'horsehair.jpg' | asset_url}}">
+          <img src="{{'horsehair.jpg' | asset_url}}" style="max-height:510px;max-width:510px;box-shadow:0 10px 16px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19) !important;">
+        </a>
+        <p>We use horsehair trim at the hem of our dresses if possible, which helps to keep the bottom of the dress laying in place properly. </p>
+      </div>
+      <div class="rte_three_page">
+        <a class="image" href="{{'4_3_page.jpg' | asset_url}}">
+          <img src="{{'4_3_page.jpg' | asset_url}}" style="max-height:510px;max-width:510px;box-shadow:0 10px 16px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19) !important;">
+        </a>
+        <p>We use the same high quality fabrics as most mid-range designers such as Maggie Sottero and Mori Lee. </p>
+      </div>
+      
+      <h4 style="text-align: -webkit-center;">The beads on our dresses are real crystals and small glass beads, which are sewn on by hand.Beads sewn on by machine cost less but when a thread comes loose all of the beads on that thread which could be up to 100 beads will fall off. This is not the case when beads are sewn on by hand</h4>
+      <div class="row-fluid" style="display: inline-flex;">
+        <div class="small--one-whole medium-up--one-half" style="margin-left:45px;"> <img src="{{'bead_picture_1.JPG' | asset_url}}" /></div>
+        <div class="small--one-whole medium-up--one-half" style="margin-left:45px;"><img src="{{'bead_picture_2.JPG' | asset_url}}"/></div>
+      </div>
+      <div class="row-fluid" style="display: inline-flex;">
+        <div class="small--one-whole medium-up--one-half" style="margin-left:45px;"> <img style="max-width:92.4%;"src="{{'bead_picture_3.JPG' | asset_url}}" /></div>
+        <div class="small--one-whole medium-up--one-half" style="margin-left:5px;"><img style="max-width:92%;" src="{{'bead_picture_4.JPG' | asset_url}}"/></div>
+      </div>
+      
+     
+  <div class="grid__item medium-up--one-quarter large-up--one-fifth small--hide">
+    {% include 'featured-products' %}
+  </div>
+ 
+
+<script>
+  $('.image').modaal({
+    type: 'image'
+  });
+</script>
+<script>
+  $(document).ready(function(){
+    $(".lace .medium-up--two-tenths").each(function(){
+      $(this).css('margin-bottom','15px');
+     
+    });
+  });
+</script>

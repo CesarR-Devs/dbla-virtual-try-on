@@ -1,0 +1,173 @@
+{% comment %}
+  Section: Premium Brand Introduction - Dresses by Linda & Agnes
+  Aesthetics: Minimalist, High Couture, Visual Sync
+{% endcomment %}
+
+<section class="intro-brand-luxury" id="section-{{ section.id }}" style="background-color: {{ section.settings.bg_color }};">
+  <div class="page-width">
+    <div class="intro-luxury-wrapper text-{{ section.settings.align_text }}">
+      
+      {% if section.settings.subheading != blank %}
+        <span class="intro-eyebrow-premium">{{ section.settings.subheading | escape }}</span>
+      {% endif %}
+
+      {% if section.settings.title != blank %}
+        <h2 class="intro-title-premium">{{ section.settings.title | escape }}</h2>
+      {% endif %}
+
+      <div class="intro-divider-premium"></div>
+
+      {% if section.settings.text != blank %}
+        <div class="intro-body-premium rte">
+          {{ section.settings.text }}
+        </div>
+      {% endif %}
+
+      {% if section.settings.button_label != blank and section.settings.button_link != blank %}
+        <div class="intro-cta-premium">
+          <a href="{{ section.settings.button_link }}" class="btn-luxury-outline">
+            {{ section.settings.button_label | escape }}
+          </a>
+        </div>
+      {% endif %}
+      
+    </div>
+  </div>
+</section>
+
+<style>
+  .intro-brand-luxury {
+    padding: 100px 0;
+    border-bottom: 1px solid rgba(132, 116, 108, 0.1);
+  }
+
+  .intro-luxury-wrapper {
+    max-width: 850px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  .intro-eyebrow-premium {
+    display: block;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: #84746c;
+    margin-bottom: 20px;
+    font-weight: 500;
+  }
+
+  .intro-title-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: clamp(28px, 4vw, 48px);
+    font-weight: 300;
+    color: #1a1a18;
+    line-height: 1.2;
+    margin-bottom: 25px;
+    letter-spacing: -0.5px;
+  }
+
+  .intro-divider-premium {
+    width: 60px;
+    height: 1px;
+    background-color: #84746c;
+    margin: 30px auto;
+  }
+  .text-left .intro-divider-premium { margin-left: 0; }
+  .text-right .intro-divider-premium { margin-right: 0; }
+
+  .intro-body-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 18px;
+    line-height: 1.8;
+    color: #4a4a4a;
+    margin-bottom: 40px;
+    font-weight: 300;
+  }
+
+  .btn-luxury-outline {
+    display: inline-block;
+    padding: 16px 45px;
+    border: 1px solid #84746c;
+    color: #84746c;
+    background: transparent;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-decoration: none;
+    transition: all 0.4s ease;
+  }
+
+  .btn-luxury-outline:hover {
+    background-color: #84746c;
+    color: #ffffff;
+  }
+
+  @media (max-width: 767px) {
+    .intro-brand-luxury { padding: 60px 0; }
+    .intro-title-premium { font-size: 30px; }
+    .intro-body-premium { font-size: 16px; }
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Premium Introduction",
+  "settings": [
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Background Color",
+      "default": "#ffffff"
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading (Eyebrow)",
+      "default": "Handcrafted in Hawaii"
+    },
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Main Title",
+      "default": "Bespoke Bridal Couture"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Introduction Text",
+      "default": "<p>Founded in 2012, Dresses by Linda & Agnes is an independent design studio specializing in custom-made bridal gowns.</p>"
+    },
+    {
+      "type": "select",
+      "id": "align_text",
+      "label": "Text Alignment",
+      "default": "center",
+      "options": [
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" },
+        { "value": "right", "label": "Right" }
+      ]
+    },
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button Label",
+      "default": "Our Story"
+    },
+    {
+      "type": "url",
+      "id": "button_link",
+      "label": "Button Link"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Premium Introduction"
+    }
+  ]
+}
+{% endschema %}

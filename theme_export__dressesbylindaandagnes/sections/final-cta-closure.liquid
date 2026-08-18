@@ -1,0 +1,205 @@
+{% comment %}
+  Section: Final Brand Closure & Lead Gen (White Minimalist)
+  Sync: Color #84746c, Font Quicksand, High-End Aesthetic
+{% endcomment %}
+
+<section class="final-closure-minimal" id="section-{{ section.id }}">
+  <div class="page-width">
+    <div class="closure-wrapper-minimal text-center">
+      
+      <div class="closure-content-inner">
+        {% if section.settings.subheading != blank %}
+          <span class="closure-eyebrow-minimal">{{ section.settings.subheading | escape }}</span>
+        {% endif %}
+        
+        <h2 class="closure-title-minimal">{{ section.settings.title | escape }}</h2>
+        
+        <div class="closure-accent-line"></div>
+        
+        <div class="closure-description-minimal">
+          {{ section.settings.text }}
+        </div>
+
+        <div class="closure-buttons-group">
+          {% if section.settings.btn_1_link != blank %}
+            <a href="{{ section.settings.btn_1_link }}" class="btn-minimal-brand">
+              {{ section.settings.btn_1_label | escape }}
+            </a>
+          {% endif %}
+
+          {% if section.settings.btn_2_link != blank %}
+            <a href="{{ section.settings.btn_2_link }}" class="btn-minimal-outline">
+              {{ section.settings.btn_2_label | escape }}
+            </a>
+          {% endif %}
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<style>
+  .final-closure-minimal {
+    padding: 140px 0;
+    background-color: #ffffff;
+    border-top: 1px solid rgba(132, 116, 108, 0.1);
+  }
+
+  .closure-wrapper-minimal {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  .closure-eyebrow-minimal {
+    display: block;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 13px;
+    letter-spacing: 5px;
+    color: #84746c;
+    text-transform: uppercase;
+    margin-bottom: 25px;
+    font-weight: 600;
+  }
+
+  .closure-title-minimal {
+    font-family: 'Quicksand', sans-serif;
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 300;
+    line-height: 1.2;
+    color: #1a1a18;
+    margin-bottom: 30px;
+    letter-spacing: -1px;
+  }
+
+  .closure-accent-line {
+    width: 50px;
+    height: 1px;
+    background-color: #84746c;
+    margin: 0 auto 40px;
+  }
+
+  .closure-description-minimal {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 19px;
+    line-height: 1.8;
+    color: #555;
+    margin-bottom: 50px;
+    font-weight: 300;
+  }
+
+  .closure-buttons-group {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+  }
+
+  /* Buttons Styling */
+  .btn-minimal-brand {
+    display: inline-block;
+    padding: 18px 45px;
+    background-color: #84746c;
+    color: #ffffff;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-decoration: none;
+    transition: all 0.4s ease;
+  }
+
+  .btn-minimal-brand:hover {
+    background-color: #1a1a18;
+    color: #ffffff;
+  }
+
+  .btn-minimal-outline {
+    display: inline-block;
+    padding: 18px 45px;
+    border: 1px solid #84746c;
+    color: #84746c;
+    background: transparent;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-decoration: none;
+    transition: all 0.4s ease;
+  }
+
+  .btn-minimal-outline:hover {
+    border-color: #1a1a18;
+    color: #1a1a18;
+  }
+
+  @media (max-width: 768px) {
+    .final-closure-minimal { padding: 90px 20px; }
+    .closure-description-minimal { font-size: 17px; }
+    .closure-buttons-group { flex-direction: column; }
+    .btn-minimal-brand, .btn-minimal-outline { width: 100%; text-align: center; }
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Final Closure Minimal",
+  "settings": [
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading",
+      "default": "The Beginning of Forever"
+    },
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Main Title",
+      "default": "Let’s craft a silhouette as unique as your love story."
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Body Text",
+      "default": "<p>Whether you have a clear vision or need guidance, our bespoke process ensures your wedding day is wrapped in perfection and artistry.</p>"
+    },
+    {
+      "type": "header",
+      "content": "Button 1: Collection"
+    },
+    {
+      "type": "text",
+      "id": "btn_1_label",
+      "label": "Button 1 Label",
+      "default": "Browse Gowns"
+    },
+    {
+      "type": "url",
+      "id": "btn_1_link",
+      "label": "Button 1 Link"
+    },
+    {
+      "type": "header",
+      "content": "Button 2: Booking"
+    },
+    {
+      "type": "text",
+      "id": "btn_2_label",
+      "label": "Button 2 Label",
+      "default": "Book a Consultation"
+    },
+    {
+      "type": "url",
+      "id": "btn_2_link",
+      "label": "Button 2 Link"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Final Closure Minimal"
+    }
+  ]
+}
+{% endschema %}

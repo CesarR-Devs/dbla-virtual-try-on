@@ -1,0 +1,172 @@
+{% comment %}
+  Section: Refund Guarantee - Dresses by Linda & Agnes
+  Sync: Color #84746c, Font Quicksand, Minimalist Design
+  Purpose: Build trust with a 100% refund policy.
+{% endcomment %}
+
+<section class="refund-guarantee-luxury" id="section-{{ section.id }}" style="background-color: {{ section.settings.bg_color }};">
+  <div class="page-width">
+    <div class="guarantee-wrapper-premium text-center">
+      
+      <div class="guarantee-icon-container">
+        {% if section.settings.icon_svg != blank %}
+          {{ section.settings.icon_svg }}
+        {% else %}
+          {% comment %} Default Elegant Seal Icon {% endcomment %}
+          <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#84746c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        {% endif %}
+      </div>
+
+      {% if section.settings.subheading != blank %}
+        <span class="guarantee-eyebrow">{{ section.settings.subheading | escape }}</span>
+      {% endif %}
+
+      {% if section.settings.title != blank %}
+        <h2 class="guarantee-title-premium">{{ section.settings.title | escape }}</h2>
+      {% endif %}
+
+      <div class="guarantee-divider-premium"></div>
+
+      {% if section.settings.text != blank %}
+        <div class="guarantee-body-premium">
+          {{ section.settings.text }}
+        </div>
+      {% endif %}
+
+      <div class="guarantee-badges">
+        <span class="badge-item">NO SHIPPING CHARGES</span>
+        <span class="badge-separator">•</span>
+        <span class="badge-item">NO RESTOCKING FEES</span>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<style>
+  .refund-guarantee-luxury {
+    padding: 120px 0;
+    border-top: 1px solid rgba(132, 116, 108, 0.1);
+  }
+
+  .guarantee-wrapper-premium {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 60px 40px;
+    background-color: #ffffff;
+    border: 1px solid rgba(132, 116, 108, 0.05);
+    box-shadow: 0 15px 40px rgba(132, 116, 108, 0.03);
+  }
+
+  .guarantee-icon-container {
+    margin-bottom: 30px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .guarantee-eyebrow {
+    display: block;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 13px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: #84746c;
+    margin-bottom: 20px;
+    font-weight: 600;
+  }
+
+  .guarantee-title-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: clamp(26px, 3.5vw, 42px);
+    font-weight: 300;
+    color: #1a1a18;
+    line-height: 1.2;
+    margin-bottom: 25px;
+    letter-spacing: -0.5px;
+  }
+
+  .guarantee-divider-premium {
+    width: 40px;
+    height: 1px;
+    background-color: #84746c;
+    margin: 30px auto;
+  }
+
+  .guarantee-body-premium {
+    font-family: 'Quicksand', sans-serif;
+    font-size: 17px;
+    line-height: 1.8;
+    color: #555;
+    margin-bottom: 40px;
+    font-weight: 300;
+  }
+
+  .guarantee-badges {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    align-items: center;
+    font-family: 'Quicksand', sans-serif;
+    font-size: 11px;
+    letter-spacing: 2px;
+    font-weight: 700;
+    color: #84746c;
+  }
+
+  .badge-separator {
+    opacity: 0.3;
+  }
+
+  @media (max-width: 767px) {
+    .refund-guarantee-luxury { padding: 80px 20px; }
+    .guarantee-wrapper-premium { padding: 40px 20px; }
+    .guarantee-badges { flex-direction: column; gap: 5px; }
+    .badge-separator { display: none; }
+  }
+</style>
+
+{% schema %}
+{
+  "name": "Refund Guarantee",
+  "settings": [
+    {
+      "type": "color",
+      "id": "bg_color",
+      "label": "Section Background",
+      "default": "#fdfcfb"
+    },
+    {
+      "type": "html",
+      "id": "icon_svg",
+      "label": "Custom Icon SVG",
+      "info": "Leave blank to use the default security seal."
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading",
+      "default": "OUR PROMISE"
+    },
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Main Title",
+      "default": "100% Peace of Mind Guarantee"
+    },
+    {
+      "type": "richtext",
+      "id": "text",
+      "label": "Description Text",
+      "default": "<p>We believe your journey to the altar should be flawless. If your gown isn't everything you dreamed of, we offer a full 100% refund.</p>"
+    }
+  ],
+  "presets": [
+    {
+      "name": "Refund Guarantee"
+    }
+  ]
+}
+{% endschema %}

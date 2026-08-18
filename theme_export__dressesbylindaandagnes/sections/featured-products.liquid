@@ -1,0 +1,209 @@
+{% comment %}
+  Section: Featured Collection Pro - Dresses by Linda & Agnes
+  Sync: Color #84746c, Font Quicksand, Manual/Auto Selection
+{% endcomment %}
+
+<section class="featured-products-luxury" id="section-{{ section.id }}">
+  <div class="page-width">
+    
+    <div class="section-header-luxury text-center">
+      {% if section.settings.heading != blank %}
+        <h2 class="featured-title-premium">{{ section.settings.heading | escape }}</h2>
+      {% endif %}
+      <div class="featured-divider-premium"></div>
+      {% if section.settings.subheading != blank %}
+        <p class="featured-subheading-premium">{{ section.settings.subheading | escape }}</p>
+      {% endif %}
+    </div>
+
+    <div class="products-grid-luxury" style="--grid-desktop: {{ section.settings.grid_desktop }};">
+      {% if section.settings.enable_manual_selection %}
+        
+        {% comment %} --- MANUAL MODE --- {% endcomment %}
+        {% for block in section.blocks %}
+          {%- assign product = all_products[block.settings.product_handle] -%}\
+          {% if product != blank %}
+            <div class="product-item-luxury" {{ block.shopify_attributes }}>
+              <a href="{{ product.url }}" class="product-link-luxury">
+                <div class="product-image-wrapper-luxury">
+                  <img src="{{ product.featured_image | img_url: '800x1100', crop: 'center' }}" 
+                       alt="{{ product.featured_image.alt | escape }}" 
+                       loading="lazy" 
+                       class="product-img-luxury">
+                </div>
+                <div class="product-info-luxury">
+                  {% if section.settings.show_product_title %}
+                    <h3 class="product-title-luxury">{{ product.title | escape }}</h3>
+                  {% endif %}
+                  
+                  {% if section.settings.show_product_price %}
+                    <span class="product-price-luxury">{{ product.price | money }}</span>
+                  {% endif %}
+                </div>
+              </a>
+            </div>
+          {% endif %}
+        {% endfor %}
+
+      {% else %}
+        
+        {% comment %} --- AUTOMATIC MODE --- {% endcomment %}
+        {%- assign collection = collections[section.settings.collection] -%}
+        {% for product in collection.products limit: section.settings.product_limit %}
+          <div class="product-item-luxury">
+            <a href="{{ product.url }}" class="product-link-luxury">
+              <div class="product-image-wrapper-luxury">
+                <img src="{{ product.featured_image | img_url: '800x1100', crop: 'center' }}" 
+                     alt="{{ product.featured_image.alt | escape }}" 
+                     loading="lazy" 
+                     class="product-img-luxury">
+              </div>
+              <div class="product-info-luxury">
+                {% if section.settings.show_product_title %}
+                  <h3 class="product-title-luxury">{{ product.title | escape }}</h3>
+                {% endif %}
+                
+                {% if section.settings.show_product_price %}
+                  <span class="product-price-luxury">{{ product.price | money }}</span>
+                {% endif %}
+              </div>
+            </a>
+          </div>
+        {% endfor %}
+
+      {% endif %}
+    </div>
+
+    {% if section.settings.show_view_all and section.settings.collection != blank %}
+      <div class="view-all-container-luxury text-center">
+        <a href="{{ collections[section.settings.collection].url }}" class="btn-luxury-outline">
+          {{ section.settings.view_all_label | escape }}
+        </a>
+      </div>
+    {% endif %}
+
+  </div>
+</section>
+
+<style>
+  /* Se mantienen los estilos anteriores */
+  .featured-products-luxury { padding: 100px 0; background-color: #ffffff; }
+  .featured-title-premium { font-family: 'Quicksand', sans-serif; font-size: clamp(28px, 4vw, 42px); font-weight: 300; color: #1a1a18; margin-bottom: 20px; }
+  .featured-divider-premium { width: 40px; height: 1px; background-color: #84746c; margin: 0 auto 30px; }
+  .featured-subheading-premium { font-family: 'Quicksand', sans-serif; font-size: 16px; color: #84746c; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 60px !important; }
+  .products-grid-luxury { display: grid; grid-template-columns: repeat(var(--grid-desktop), 1fr); gap: 30px; }
+  .product-image-wrapper-luxury { position: relative; aspect-ratio: 3 / 4; overflow: hidden; margin-bottom: 20px; background: #f9f9f9; }
+  .product-img-luxury { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s ease; }
+  .product-item-luxury:hover .product-img-luxury { transform: scale(1.05); }
+  .product-title-luxury { font-family: 'Quicksand', sans-serif; font-size: 14px; font-weight: 600; color: #1a1a18; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+  .product-price-luxury { font-family: 'Quicksand', sans-serif; font-size: 14px; color: #84746c; font-weight: 300; }
+  .view-all-container-luxury { margin-top: 60px; }
+  @media (max-width: 991px) { .products-grid-luxury { grid-template-columns: repeat(2, 1fr); gap: 20px; } }
+</style>
+
+{% schema %}
+{
+  "name": "Featured Collection",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "The Collection"
+    },
+    {
+      "type": "text",
+      "id": "subheading",
+      "label": "Subheading",
+      "default": "Curated Couture Pieces"
+    },
+    {
+      "type": "header",
+      "content": "Selection Method"
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_manual_selection",
+      "label": "Enable Manual Selection",
+      "default": false
+    },
+    {
+      "id": "collection",
+      "type": "collection",
+      "label": "Collection (Automatic Mode)"
+    },
+    {
+      "type": "range",
+      "id": "product_limit",
+      "min": 2,
+      "max": 12,
+      "step": 1,
+      "label": "Product Limit",
+      "default": 4
+    },
+    {
+      "type": "header",
+      "content": "Product Card Display"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_product_title",
+      "label": "Show Product Title",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "show_product_price",
+      "label": "Show Product Price",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "Grid Layout"
+    },
+    {
+      "type": "range",
+      "id": "grid_desktop",
+      "min": 2,
+      "max": 5,
+      "step": 1,
+      "label": "Products per row (Desktop)",
+      "default": 4
+    },
+    {
+      "type": "header",
+      "content": "Footer Button"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_view_all",
+      "label": "Show 'View All' Button",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "view_all_label",
+      "label": "Button Label",
+      "default": "View Full Collection"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "product",
+      "name": "Manual Product",
+      "settings": [
+        {
+          "type": "product",
+          "id": "product_handle",
+          "label": "Select Product"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Featured Collection Pro"
+    }
+  ]
+}
+{% endschema %}
