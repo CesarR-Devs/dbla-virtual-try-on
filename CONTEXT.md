@@ -1,5 +1,16 @@
 # Dresses by Linda and Agnes — Contexto técnico del proyecto
 
+> **Estado: este documento describe el tema V1**, tal y como estaba en producción
+> el 2026-08-17, y se conserva como registro de la auditoría de partida.
+>
+> La V2 ya está implementada en local. Para el estado actual del código:
+> - [CHANGELOG-V2.md](CHANGELOG-V2.md) — qué cambió y por qué
+> - [DEPLOY.md](DEPLOY.md) — cómo subirlo y verificarlo
+> - [BASELINE.md](BASELINE.md) — métricas del V1, para comparar
+> - [PLAN-V2.md](PLAN-V2.md) — el plan que se siguió
+>
+> Los puntos del apartado 6 están resueltos salvo donde se indica lo contrario.
+
 Documento de referencia generado tras auditar `theme_export__dressesbylindaandagnes/`
 y explorar el sitio en producción (https://dressesbylindaandagnes.com/).
 Fecha de análisis: 2026-08-17.
@@ -39,7 +50,13 @@ Fecha de análisis: 2026-08-17.
 - **Export incompleto:** `templates/page.new-static.liquid` (81 KB, 1391 líneas) referencia
   ~189 imágenes (`1.jpg`, `chiffon_1.jpg`, …) que **no están** en `assets/` (solo hay 41 ficheros).
   Ese template además **no se usa**: `/pages/lace` renderiza con el template `page` normal.
-  Es código muerto.
+  Es código muerto. *(Eliminado en V2.)*
+
+  **Corrección posterior:** la auditoría dio por muerto también
+  `page.QUALITY CONSTRUCTION OF DRESSES.liquid`. Al verificarlo antes de borrarlo
+  resultó que lo usa `/pages/quality-construction-of-dresses`, así que se conserva.
+  Ese template referencia 8 imágenes que **están rotas en producción ahora mismo**
+  (404 en `t/22`, `t/20` y `t/18`), igual que las 15 de `/pages/new-contact`.
 
 ### Layout
 
