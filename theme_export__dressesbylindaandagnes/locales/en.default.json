@@ -2,7 +2,9 @@
   "general": {
     "accessibility": {
       "skip_to_content": "Skip to content",
-      "close_modal": "Close (esc)"
+      "close_modal": "Close (esc)",
+      "previous": "Previous slide",
+      "next": "Next slide"
     },
     "meta": {
       "tags": "Tagged \"{{ tags }}\"",
@@ -110,7 +112,7 @@
       "no_matches": "Sorry, there are no products in this collection",
       "link_title": "Browse our {{ title }} collection"
     },
-     "onboarding": {
+    "onboarding": {
       "modal_title": "This page will show all of your store's products",
       "no_products_html": "There are no products yet, but once you begin adding them they will show up here regardless if they are in a collection.",
       "add_product": "Add Product"
@@ -264,7 +266,8 @@
     "customer": {
       "account": "Account",
       "log_out": "Log out",
-      "create_account": "Create account"
+      "create_account": "Create account",
+      "log_in": "Log in"
     },
     "sidebar": {
       "featured_products": "Featured Products"
@@ -305,7 +308,7 @@
       "add_to_apple_wallet": "Add to Apple Wallet"
     }
   },
-  "date_formats":{
+  "date_formats": {
     "month_day_year": "%B %d, %Y"
   }
 }

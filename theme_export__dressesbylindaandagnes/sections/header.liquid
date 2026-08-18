@@ -250,25 +250,31 @@
      ========================================================================== */
   .site-header { box-shadow: var(--shadow-header); }
 
+  /* V2.1 — todas las columnas eran flex-shrink:0 y la suma se salia del
+     contenedor: a 1280px median 1288px dentro de 1140 y el boton Get Started
+     quedaba cortado. Quicksand es mas ancha que Karla, asi que el menu crecio
+     al cambiar la tipografia. Ahora el menu cede espacio y, si aun asi no
+     cabe, la fila envuelve en vez de desbordarse. */
   .dresses-header-container {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     width: 100%;
-    padding: var(--space-xs) 0;
-    gap: var(--space-xs);
+    padding: var(--space-sm) 0;
+    gap: 10px;
   }
 
   .dresses-logo-column { flex-shrink: 0; }
   .dresses-logo-link { display: block; }
   .dresses-header-logo { display: block; height: auto; }
 
-  .dresses-menu-column { flex: 1; display: flex; justify-content: center; }
-  .dresses-search-column { flex-shrink: 0; width: 200px; }
+  .dresses-menu-column { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
+  .dresses-search-column { flex: 0 1 190px; min-width: 130px; }
   .dresses-icons-column { flex-shrink: 0; width: auto; }
 
+  /* V2.1 — el margin-top de 40px era otro apano del header fixed. */
   .header-icons {
-    margin-top: var(--space-lg);
     display: flex;
     align-items: center;
     gap: 12px;
@@ -278,13 +284,15 @@
      Buscador
      ========================================================================== */
   .site-header__search { position: relative; width: 100%; }
-  .site-header__search-inner { position: relative; }
+  .site-header__search-inner { position: relative; display: block; }
 
+  /* V2.1 — el input era position:absolute, asi que su columna no tenia altura
+     y no habia nada que centrar: de ahi que logo, menu, buscador, iconos y
+     boton quedaran a cinco alturas distintas. Ahora el input esta en flujo y
+     solo la lupa va absoluta dentro de el. */
   .site-header__search-input {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 200px;
+    position: static;
+    width: 100%;
     font-size: .8125em;
     color: #1c1d1d;
     background-color: #F5F5F7;
@@ -297,8 +305,8 @@
 
   .site-header__search-submit {
     position: absolute;
-    right: var(--space-xs);
-    top: 22px;
+    right: 8px;
+    top: 50%;
     transform: translateY(-50%);
     background: none;
     border: none;
@@ -320,12 +328,13 @@
   .dresses-menu-list {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
     list-style: none;
     margin: 0;
     padding: 0;
-    justify-content: flex-end;
+    justify-content: center;
     align-items: center;
-    gap: var(--space-2xs);
+    gap: 2px;
   }
 
   .dresses-menu-list li { position: relative; }
@@ -384,19 +393,27 @@
   .dropdown:hover > .dropdown-content,
   .dropdown.is-open > .dropdown-content { display: block; }
 
-  /* Flecha del desplegable */
+  /* Flecha del desplegable, dibujada con bordes.
+     El V1 usaba el caracter tipografico rotado 90 grados y, segun la fuente,
+     se leia como un guion suelto: "Shop-", "About-". */
   .dropdown > a::after,
   .dropdown > .dropdown-trigger::after {
-    content: ' \203A';
-    font-size: 0.8em;
-    margin-left: 2px;
-    transform: rotate(90deg);
+    content: '';
     display: inline-block;
+    width: 0;
+    height: 0;
+    margin-left: 5px;
+    vertical-align: middle;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 4px solid currentColor;
     transition: transform var(--dur-fast) ease;
   }
 
   .dropdown:hover > a::after,
-  .dropdown:hover > .dropdown-trigger::after { transform: rotate(90deg) scale(1.1); }
+  .dropdown:hover > .dropdown-trigger::after,
+  .dropdown.is-open > a::after,
+  .dropdown.is-open > .dropdown-trigger::after { transform: rotate(180deg); }
 
   /* El boton de apertura solo existe cuando el padre ademas es enlace.
      En desktop es invisible pero focusable: da acceso por teclado sin
@@ -481,7 +498,7 @@
   /* ==========================================================================
      CTA
      ========================================================================== */
-  .dresses-button-column { flex-shrink: 0; width: 140px; }
+  .dresses-button-column { flex-shrink: 0; width: auto; }
 
   .dresses-get-started-button {
     display: inline-block;
@@ -530,11 +547,23 @@
   /* ==========================================================================
      Desktop grande
      ========================================================================== */
+  /* V2.1 — el V1 alineaba a ojo con padding-top de 18/10/35/15px, calibrados
+     para el header fixed de 120px de alto. Con el header en flujo sobran:
+     align-items:center hace el trabajo. */
   @media only screen and (min-width: 992px) {
-    .dresses-logo-column { padding-top: 18px; }
-    .dresses-search-column { width: 200px; padding-top: 10px; }
-    .dresses-button-column { width: 140px; padding-top: 35px; }
-    .dresses-menu-list { padding-top: var(--space-xs); }
+    .dresses-logo-column,
+    .dresses-search-column,
+    .dresses-button-column { padding-top: 0; }
+    .dresses-menu-list { padding-top: 0; }
+    .header-icons { margin-top: 0; }
+  }
+
+  /* Escritorio estrecho: es donde se desbordaba. El menu se aprieta lo justo
+     para que las cinco columnas quepan en una sola fila. */
+  @media only screen and (min-width: 992px) and (max-width: 1399px) {
+    .dresses-menu-list a,
+    .dresses-menu-list .dropdown-trigger { padding: 8px 7px; font-size: 0.85em; }
+    .dresses-search-column { flex-basis: 160px; }
   }
 
   /* ==========================================================================

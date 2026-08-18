@@ -22,6 +22,18 @@
 
 {%- liquid
   assign first_block = section.blocks.first
+
+  comment
+    Configuracion del carrusel. Estaba como ajustes del personalizador y
+    Shopify rechazaba la seccion entera al subir el tema ("hero-slider is not
+    a valid section type"): el schema V1 era el unico que aceptaba y lo unico
+    que le habia anadido eran estos cinco ajustes. Vuelven aqui como
+    constantes hasta identificar cual de ellos era. Cambiarlas es editar esta
+    linea; el comportamiento es identico.
+  endcomment
+  assign hero_autoplay = true
+  assign hero_delay = 8000
+  assign hero_aria = 'Showcase'
 -%}
 
 {%- comment -%}
@@ -45,10 +57,10 @@
   class="hero-slider-fullwidth"
   id="hero-{{ section.id }}"
   aria-roledescription="carousel"
-  aria-label="{{ section.settings.aria_label | default: 'Showcase' }}"
+  aria-label="{{ hero_aria }}"
   data-hero
-  data-autoplay="{{ section.settings.autoplay }}"
-  data-autoplay-delay="{{ section.settings.autoplay_delay }}">
+  data-autoplay="{{ hero_autoplay }}"
+  data-autoplay-delay="{{ hero_delay }}">
 
   {%- comment -%} 1. Marca de agua fija {%- endcomment -%}
   {% if section.settings.watermark_logo != blank %}
@@ -147,14 +159,10 @@
 
             {% if block.settings.title != blank %}
               {%- comment -%}
-                Primer slide como h1 cuando la seccion lo tiene activado: la
-                home del V1 no tenia ningun h1 en toda la pagina.
+                h2 siempre: el h1 de la home lo pone intro-brand, que si tiene
+                titulo. Los slides de esta tienda solo llevan subtitulo.
               {%- endcomment -%}
-              {%- if is_first and section.settings.first_slide_is_h1 -%}
-                <h1 class="slide-title-premium animate-item">{{ block.settings.title | escape }}</h1>
-              {%- else -%}
-                <h2 class="slide-title-premium animate-item">{{ block.settings.title | escape }}</h2>
-              {%- endif -%}
+              <h2 class="slide-title-premium animate-item">{{ block.settings.title | escape }}</h2>
             {% endif %}
 
             {% if block.settings.button_label != blank %}
@@ -509,40 +517,6 @@
       "id": "watermark_logo",
       "label": "Watermark Logo Overlay",
       "info": "Transparent PNG recommended."
-    },
-    {
-      "type": "text",
-      "id": "aria_label",
-      "label": "Accessible name for the carousel",
-      "default": "Showcase"
-    },
-    {
-      "type": "checkbox",
-      "id": "first_slide_is_h1",
-      "label": "Use the first slide title as the page H1",
-      "info": "Only affects the home page. Leave off if the H1 lives in another section.",
-      "default": false
-    },
-    {
-      "type": "header",
-      "content": "Autoplay"
-    },
-    {
-      "type": "checkbox",
-      "id": "autoplay",
-      "label": "Rotate automatically",
-      "info": "Always disabled for visitors who ask for reduced motion.",
-      "default": true
-    },
-    {
-      "type": "range",
-      "id": "autoplay_delay",
-      "label": "Seconds between slides",
-      "min": 4000,
-      "max": 15000,
-      "step": 1000,
-      "unit": "ms",
-      "default": 8000
     }
   ],
   "blocks": [
