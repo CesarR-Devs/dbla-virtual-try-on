@@ -188,14 +188,19 @@ git log --oneline
 ```
 
 ```
-c4f78d4  F3c: secciones sobre tokens, breakpoints unificados, Instagram
-73eaf98  F3b: jerarquia de encabezados y pagina de colecciones
-10eac68  F2: rendimiento (hero, coleccion, producto)
-04cdcde  F3a: header unificado, accesible y editable
-a9bd696  F1c: arreglos de JavaScript
-3547aeb  F1b: eliminar codigo muerto y rutas de tema hardcodeadas
-b44f4d0  F1a: tokens de diseno + Quicksand auto-hospedada
-a69d440  Estado inicial: theme export Venture (t/22) + auditoria V1
+9a8c62e V2.1: documentacion â€” masonry, tipografia y recomendacion de GTM
+bac3ea9 V2.1: muro masonry en coleccion, conservando el orden
+554a2a9 V2.1: tipografia unificada â€” Quicksand cuerpo, Unica One titulares
+9e9773d F4: limpieza final (variable sin usar en header)
+e74af86 F4: CHANGELOG, instrucciones de publicacion y estado de CONTEXT
+c4f78d4 F3c: secciones sobre tokens, breakpoints unificados, Instagram
+73eaf98 F3b: jerarquia de encabezados y pagina de colecciones
+10eac68 F2: rendimiento (hero, coleccion, producto)
+04cdcde F3a: header unificado, accesible y editable
+a9bd696 F1c: arreglos de JavaScript
+3547aeb F1b: eliminar codigo muerto y rutas de tema hardcodeadas
+b44f4d0 F1a: tokens de diseno + Quicksand auto-hospedada
+a69d440 Estado inicial: theme export Venture (t/22) + auditoria V1
 ```
 
 Para descartar una fase concreta sin perder las demás:
