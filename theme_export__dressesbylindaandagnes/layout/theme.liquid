@@ -128,6 +128,17 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
   {% include 'social-meta-tags' %}
 
+  {%- comment -%}
+    Design tokens + Quicksand auto-hospedada.
+    Va antes que theme.scss para que las custom properties existan cuando
+    el resto de hojas de estilo las consuman.
+  {%- endcomment -%}
+  {% render 'tokens' %}
+
+  {%- comment -%} Karla / Unica One siguen viniendo de Google Fonts {%- endcomment -%}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   {{ 'theme.scss.css' | asset_url | stylesheet_tag }}
   {% include 'google-fonts' %}
 

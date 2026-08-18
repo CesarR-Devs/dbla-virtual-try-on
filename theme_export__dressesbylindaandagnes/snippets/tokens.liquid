@@ -1,0 +1,176 @@
+{% comment %}
+  ============================================================================
+  DESIGN TOKENS — Dresses by Linda and Agnes (V2)
+  ============================================================================
+  Punto unico de verdad para color, tipografia, espaciado y movimiento.
+
+  Los valores replican EXACTAMENTE los que estaban hardcodeados en las 19
+  hojas de estilo inline del tema V1, para que el refactor no cambie ni un
+  pixel. Si quieres cambiar la marca, se cambia aqui y no en 19 ficheros.
+
+  Breakpoints (no pueden vivir en custom properties, van como convencion):
+    movil      max-width: 767px
+    tablet     max-width: 991px
+    desktop-sm max-width: 1199px
+
+  Se incluye una sola vez desde layout/theme.liquid, antes de theme.scss.
+{% endcomment %}
+
+{%- comment -%}
+  Quicksand auto-hospedada. Es una fuente variable: un unico fichero cubre
+  los pesos 300-700, asi que basta 1 peticion por subset en vez de 5.
+  latin-ext solo se descarga si la pagina usa esos caracteres.
+{%- endcomment -%}
+<link rel="preload" as="font" type="font/woff2" href="{{ 'quicksand-latin.woff2' | asset_url }}" crossorigin>
+
+<style>
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 300 700;
+    font-display: swap;
+    src: url({{ 'quicksand-latin.woff2' | asset_url }}) format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+                   U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+                   U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+
+  @font-face {
+    font-family: 'Quicksand';
+    font-style: normal;
+    font-weight: 300 700;
+    font-display: swap;
+    src: url({{ 'quicksand-latin-ext.woff2' | asset_url }}) format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+                   U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF,
+                   U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+
+  :root {
+    /* ---- Color: marca ---------------------------------------------------- */
+    --brand:            #84746c;  /* taupe de marca */
+    --brand-dark:       #6d5f58;  /* hover de botones solidos */
+    --brand-10:         rgba(132, 116, 108, 0.10);
+    --brand-20:         rgba(132, 116, 108, 0.20);
+    --brand-50:         rgba(132, 116, 108, 0.50);
+
+    /* ---- Color: texto ---------------------------------------------------- */
+    --ink:              #1a1a18;  /* titulares */
+    --ink-soft:         #4a4a4a;  /* cuerpo destacado */
+    --ink-muted:        #555555;  /* cuerpo secundario */
+    --ink-faint:        #666666;  /* texto terciario */
+    --on-brand:         #ffffff;  /* texto sobre fondo de marca */
+
+    /* ---- Color: superficies ---------------------------------------------- */
+    --surface:          #ffffff;
+    --surface-alt:      #fdfdfd;  /* secciones alternas */
+    --surface-sunken:   #f9f9f9;  /* placeholder de imagen */
+    --surface-hover:    #f5f5f5;  /* hover de menu */
+    --footer-bg:        #030303;
+
+    /* ---- Color: lineas y sombras ----------------------------------------- */
+    --hairline:         rgba(132, 116, 108, 0.10);
+    --shadow-card:      0 6px 20px rgba(0, 0, 0, 0.12);
+    --shadow-card-hover:0 12px 35px rgba(0, 0, 0, 0.18);
+    --shadow-menu:      0 8px 16px 0 rgba(0, 0, 0, 0.20);
+    --shadow-header:    0 2px 10px 0 rgba(0, 0, 0, 0.25);
+    --shadow-btn:       0 4px 15px rgba(132, 116, 108, 0.30);
+    --shadow-btn-hover: 0 6px 20px rgba(132, 116, 108, 0.40);
+    --overlay-hover:    rgba(0, 0, 0, 0.40);
+
+    /* ---- Tipografia ------------------------------------------------------ */
+    --font-brand:       'Quicksand', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+    /* Escala fluida: los clamp() replican los que ya usaba cada seccion */
+    --fs-hero:          clamp(28px, 4vw, 48px);
+    --fs-section:       clamp(28px, 4vw, 42px);
+    --fs-lead:          18px;   /* entradilla e intro */
+    --fs-body:          16px;
+    --fs-small:         15px;
+    --fs-meta:          14px;   /* titulo de producto, precio */
+    --fs-eyebrow:       13px;
+    --fs-button:        12px;
+
+    --lh-tight:         1.2;
+    --lh-body:          1.8;
+
+    --fw-light:         300;
+    --fw-regular:       400;
+    --fw-medium:        500;
+    --fw-semibold:      600;
+
+    --ls-eyebrow:       4px;
+    --ls-wide:          2px;
+    --ls-tight:         1px;
+    --ls-title:         -0.5px;
+
+    /* ---- Espaciado ------------------------------------------------------- */
+    --space-2xs:        8px;
+    --space-xs:         15px;
+    --space-sm:         20px;
+    --space-md:         30px;
+    --space-lg:         40px;
+    --space-xl:         60px;
+    --space-2xl:        80px;
+
+    /* Padding vertical de seccion (desktop / movil) */
+    --section-y:        100px;
+    --section-y-tall:   120px;
+    --section-y-mobile: 60px;
+
+    --content-max:      850px;  /* ancho de lectura de bloques de texto */
+
+    /* ---- Componentes ----------------------------------------------------- */
+    --divider-w:        40px;
+    --divider-w-lg:     60px;
+    --divider-h:        1px;
+
+    --btn-py:           16px;
+    --btn-px:           45px;
+    --tap-min:          44px;   /* area tactil minima */
+
+    --radius-none:      0;
+    --radius-sm:        4px;
+    --radius-md:        5px;
+
+    /* ---- Movimiento ------------------------------------------------------ */
+    --ease:             cubic-bezier(0.4, 0, 0.2, 1);
+    --dur-fast:         0.2s;
+    --dur:              0.3s;
+    --dur-slow:         0.4s;
+    --dur-image:        0.6s;   /* zoom de imagen al hover */
+
+    /* ---- Capas ----------------------------------------------------------- */
+    --z-header:         100;
+    --z-dropdown:       1000;
+    --z-drawer:         1100;
+    --z-modal:          1200;
+  }
+
+  /* Respeta la preferencia de sistema de movimiento reducido.
+     Afecta a los sliders, zooms y transiciones de todo el tema. */
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --dur-fast: 0.01ms;
+      --dur: 0.01ms;
+      --dur-slow: 0.01ms;
+      --dur-image: 0.01ms;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Foco visible coherente en todo el tema. El V1 lo perdia en varios
+     controles, dejando la navegacion por teclado sin rastro. */
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+</style>
