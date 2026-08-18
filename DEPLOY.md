@@ -28,6 +28,8 @@ shopify theme push --path theme_export__dressesbylindaandagnes --theme "V2 — d
 assets/jquery.min.js
 assets/quicksand-latin.woff2
 assets/quicksand-latin-ext.woff2
+assets/unica-one-latin.woff2
+assets/unica-one-latin-ext.woff2
 sections/header.liquid
 snippets/tokens.liquid
 ```
@@ -51,8 +53,9 @@ templates/page.new-static.liquid
 ```
 assets/theme.js            assets/theme.js.liquid
 assets/theme.scss          assets/theme.scss.liquid
-config/settings_data.json
+config/settings_data.json          config/settings_schema.json
 layout/theme.liquid
+snippets/google-fonts.liquid
 sections/collection-carousel.liquid    sections/featured-products.liquid
 sections/final-cta-closure.liquid      sections/hero-slider.liquid
 sections/how-it-works.liquid           sections/instagram-gallery.liquid
@@ -103,6 +106,11 @@ Marca cada punto sobre la previsualización de `V2 — dev`.
 ### Aspecto
 - [ ] La home se ve en **Quicksand**, no en la fuente del sistema. Es el cambio
       más visible: si no lo notas, algo falla con la fuente.
+- [ ] Los titulares (hero, secciones de la home, nombre de colección, nombre de
+      producto) se ven en **Unica One**; el texto corrido, en Quicksand.
+- [ ] Colección: el muro sigue siendo irregular y el **orden es correcto** — la
+      primera fila son los productos 1, 2 y 3, no 1, 9 y 17.
+- [ ] Colección: la página **no salta** mientras cargan las fotos.
 - [ ] Home, colección, producto, carrito y las 15 páginas: sin desplazamiento
       horizontal en 320 / 375 / 414 / 768 / 1024 / 1440 px.
 - [ ] Hero: se ve el primer slide, las flechas cambian, el swipe funciona en
@@ -139,6 +147,23 @@ Referencia de [BASELINE.md](BASELINE.md) y objetivo:
 | Colección, KB de imagen inicial | 7 047 | ~230 |
 | Colección, imágenes diferidas | 0 de 49 | 21 de 24 |
 | `h1` por página | 0 | 1 |
+| Peticiones a fonts.googleapis.com | 2 | **0** |
+
+Comprobación rápida de tipografía y orden del muro, en `/collections/all`:
+
+```js
+const w = document.getElementById('GownWall');
+const b = [...w.querySelectorAll('.gown-wall__item')].map(el => {
+  const r = el.getBoundingClientRect();
+  return { y: Math.round(r.top), x: Math.round(r.left) };
+});
+const minY = Math.min(...b.map(i => i.y));
+JSON.stringify({
+  fuentes: [...new Set([...document.fonts].map(f => f.family))],
+  columnas: new Set(b.map(i => i.x)).size,
+  enPrimeraFila: b.filter(i => i.y <= minY + 5).length
+})
+```
 
 ---
 

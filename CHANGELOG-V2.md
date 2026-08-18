@@ -6,7 +6,9 @@ Métricas de referencia: [BASELINE.md](BASELINE.md).
 
 **38 ficheros tocados · 2 634 líneas añadidas · 4 992 eliminadas · 171 → 162 ficheros.**
 
-El diseño no cambia salvo en un punto, marcado más abajo como *cambio de maqueta*.
+La maqueta no cambia: el muro de colección sigue siendo irregular como el
+original. Lo que sí cambia por decisión tuya es la tipografía — Quicksand para
+el texto, Unica One para los titulares. Ver **V2.1** al final.
 
 ---
 
@@ -15,6 +17,8 @@ El diseño no cambia salvo en un punto, marcado más abajo como *cambio de maque
 | | V1 | V2 |
 |---|---|---|
 | Tipografía de marca (Quicksand) | **no se cargaba nunca** | auto-hospedada, 1 petición |
+| Familias tipográficas | Karla + Unica One + Quicksand (rota) | Quicksand + Unica One, **cero peticiones a Google** |
+| Muro de colección | irregular, con salto al cargar | irregular, **sin salto y con el orden intacto** |
 | Hero, carga inicial en móvil | 1 587 KB (4 slides a 2200px) | **68 KB** (1 slide a 640px) · 216 KB en pantallas 2× |
 | Colección, carga inicial en móvil | 7 047 KB (49 imágenes, 0 diferidas) | **~228 KB** (3 imágenes a 400px, resto diferido) |
 | Peso por imagen de producto en rejilla | 359 KB (1000px para mostrar a 331) | **76 KB** (400px) |
@@ -115,18 +119,10 @@ plano; respeta `prefers-reduced-motion`; swipe táctil; flechas y puntos como
 `srcset` real, `loading="lazy"` salvo las 3 primeras, `decoding="async"`,
 `width`/`height` y paginación de 50 a 24.
 
-**Masonry fuera.** Se cargaba dos veces (el asset del tema *y* una copia desde
-`unpkg.com`) y recalculaba la maqueta según iban llegando las imágenes, que es
-justo lo que provoca el salto de contenido.
-
-> **Cambio de maqueta (el único deliberado de la V2).**
-> El muro tipo Pinterest pasa a rejilla con proporción fija 2:3.
-> Se probó CSS multicolumna para conservar el aspecto irregular, pero el orden se
-> vuelve vertical: arriba saldrían los productos 1, 9 y 17 en vez de 1, 2 y 3.
-> La rejilla respeta el orden, reserva el hueco antes de cargar y no necesita
-> JavaScript. 2:3 es además la proporción nativa de las fotos (1000×1500), así que
-> no se recorta nada, y es la misma que ya usaba la sección de destacados.
-> **Si prefieres recuperar el muro irregular, dilo y lo revierto.**
+**El muro irregular se mantiene** (ver V2.1 al final del documento), pero ya no
+carga Masonry dos veces —el asset del tema *y* una copia desde `unpkg.com`— ni
+recalcula la maqueta según van llegando las imágenes, que es justo lo que
+provocaba el salto de contenido.
 
 ### Producto
 - Fuera `Shopify.Image.preload`, que descargaba **las 18 imágenes en tamaño
@@ -245,11 +241,8 @@ bead_picture_1.JPG   bead_picture_2.JPG   bead_picture_3.JPG   bead_picture_4.JP
 Ver [DEPLOY.md](DEPLOY.md).
 
 ### 3. Decisiones que te corresponden
-- ¿Mantener la rejilla 2:3 en colección o recuperar el muro irregular?
-- ¿Los dos contenedores GTM son necesarios?
-- ¿Unificar la tipografía de todo el sitio a Quicksand? Hoy las secciones custom
-  usan Quicksand y el resto (producto, carrito, páginas) sigue con Karla y Unica
-  One, que es lo que el V1 pretendía. Es un cambio de una línea en los tokens.
+Las tres decisiones que quedaban abiertas están resueltas en V2.1, al final de
+este documento.
 
 ---
 
@@ -264,3 +257,101 @@ sin JavaScript. En la práctica se ven a la vez el widget de cantidad y el botó
 No se ha tocado porque el arreglo (una línea que cambie la clase) altera el
 comportamiento de la página de carrito, y el carrito es la ruta de dinero: merece
 su propia verificación, no ir de propina en un refactor.
+
+
+---
+
+# V2.1 — Ajustes tras revisión
+
+## 1. El muro masonry vuelve, con el orden intacto
+
+La V2 había cambiado el muro irregular por una rejilla 2:3 porque no encontraba
+forma de conservar el orden. Sí la hay: **Masonry con `horizontalOrder: true`**.
+
+| | V1 | V2.1 |
+|---|---|---|
+| Aspecto | muro irregular | muro irregular (igual) |
+| Orden | correcto | correcto — 1ª fila 1, 2, 3; columnas 1-4-7-10 / 2-5-8-11 / 3-6-9-12 |
+| Salto de maqueta | sí, al cargar cada imagen | **no** |
+| Copias de Masonry | 2 (asset + `unpkg.com`) | 1, la del tema |
+| Sin JavaScript | página rota | rejilla CSS en orden, usable |
+
+La clave para que no salte: cada tarjeta declara la proporción real de su foto en
+`--ar`, tomada de `image.aspect_ratio` **en el servidor**. El hueco está
+reservado antes de que la imagen empiece a bajar, así que Masonry puede colocar
+todo en `DOMContentLoaded` sin esperar a las imágenes. El V1 esperaba a que
+cargaran las 49 y recalculaba: de ahí el baile.
+
+En móvil (1 columna) Masonry se desactiva por completo: no aporta nada y evita
+posicionar en absoluto en el caso más frecuente.
+
+**Fallo encontrado y corregido durante la verificación.** Con `padding` en el
+contenedor del muro, el elemento de referencia de ancho va en `position: absolute`
+y sus porcentajes se resuelven contra la caja de *relleno*, mientras que Masonry
+mide la de *contenido*. Resultado: 2 columnas en vez de 3 a 1280 px. El padding
+pasó a un envoltorio.
+
+Verificado en navegador sobre un banco de pruebas que replica el HTML, CSS y JS
+renderizados, a 1280 / 820 / 375 px: 3 / 2 / 1 columnas, orden correcto, cero
+solapamientos, cero desbordamiento horizontal.
+
+Se mantienen `srcset`, `loading="lazy"` y `width`/`height`: el ahorro de peso de
+la V2 no se toca.
+
+## 2. Tipografía unificada
+
+Quicksand para el texto general, Unica One para los titulares, en todo el sitio.
+
+- **Unica One auto-hospedada** (14 KB latin). Con Quicksand ya son las dos únicas
+  familias del tema, y **ninguna se pide a Google**: cero peticiones a
+  `fonts.googleapis.com` y `fonts.gstatic.com`. Karla desaparece.
+- `type_base_family` pasa de Karla a Quicksand. Quicksand se añadió a las listas
+  del personalizador para que sea una opción legítima y no se pierda si alguien
+  abre el panel de Tipografía.
+- **h2 y h3 pasan a la familia de titulares.** Venture las dejaba en la de cuerpo
+  y reservaba el acento solo para h1.
+- **h4, h5 y h6 se quedan en Quicksand a propósito**: en este tema son etiquetas
+  pequeñas (títulos de columna del footer, subapartados) y una display condensada
+  a 16-20 px se lee peor.
+- Los 12 titulares de sección pasan a Unica One: hero, intro, cómo trabajamos,
+  destacados, por qué somos diferentes, carrusel, garantía, reseñas, Instagram,
+  cierre, colección y producto.
+- **Siguen en Quicksand las etiquetas pequeñas en mayúsculas**: pasos del
+  proceso, títulos de tarjeta de producto y de colección, precios, botones y
+  navegación. Si prefieres alguna de ellas en Unica One, es un cambio de una línea.
+- `type_accent_transform` a `false`: Unica One en mayúsculas forzadas hacía
+  ilegibles los nombres largos de vestido.
+
+## 3. Los dos contenedores GTM — recomendación
+
+Descargué y desmonté los dos contenedores. **No son duplicados**: cada uno
+dispara una conversión distinta de la misma cuenta de Google Ads
+(`AW-11123714202`).
+
+| | `GTM-PS2Z6Q9V` | `GTM-PNZHGD8Q` ("Ramiro Tags") |
+|---|---|---|
+| Conversion Linker | **sí**, en todas las páginas | no |
+| Conversión de Ads | etiqueta `jLkyCL6xnI8ZEJrRmbgp` | etiqueta `1L0xCJ_nyvEbEJrRmbgp` |
+| Se dispara en | `/pages/thank-you` | `/pages/thank-you-for-sharing` |
+
+**Recomendación: consolidar en `GTM-PS2Z6Q9V` y retirar el otro, en este orden.**
+
+1. En `GTM-PS2Z6Q9V`, crear una segunda etiqueta de conversión de Google Ads con
+   el ID `11123714202` y la etiqueta `1L0xCJ_nyvEbEJrRmbgp`, con un activador de
+   URL igual a `/pages/thank-you-for-sharing`.
+2. Comprobar con Tag Assistant que dispara en esa página y **solo** en esa.
+3. Ver en Google Ads que la conversión sigue registrando durante unos días.
+4. Solo entonces, quitar el fragmento de `GTM-PNZHGD8Q` de `layout/theme.liquid`
+   (dos bloques: el `<script>` del `<head>` y el `<noscript>` del `<body>`).
+
+Por qué en ese orden y no al revés: `GTM-PNZHGD8Q` **no lleva Conversion Linker**.
+Hoy funciona porque el otro contenedor lo carga en todas las páginas y deja la
+cookie. Si se retirase primero el de PS2Z6Q9V, las conversiones del de Ramiro
+perderían la atribución sin que nada avisara.
+
+**Un tercer punto a revisar mientras tanto.** `layout/theme.liquid` carga además
+`gtag('config', 'AW-11123714202')` por su cuenta, en paralelo a GTM. Es una
+tercera vía de carga de la misma cuenta de Ads. No dispara conversiones por sí
+sola, pero duplica la página vista de remarketing y puede pisarse con el
+Conversion Linker de GTM. Consúltalo con quien lleve las campañas antes de
+tocarlo: la V2 no lo ha modificado.
