@@ -516,11 +516,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
   <div id="PageContainer" class="page-container is-moved-by-drawer">
     <header class="site-header" role="banner">
-      {% if template contains 'index' %}
-        {% section 'header-home' %}
-      {% else %}
-        {% section 'header-pages' %}
-      {% endif %}
+      {%- comment -%}
+        V1 tenia dos secciones de header casi identicas (1833 lineas entre las
+        dos) y elegia una u otra segun la plantilla. La de la home habia
+        perdido el buscador, el carrito y el acceso a cuenta.
+      {%- endcomment -%}
+      {% section 'header' %}
     </header>
 
     {% if settings.promo_bar_enable and settings.promo_bar_text != blank %}

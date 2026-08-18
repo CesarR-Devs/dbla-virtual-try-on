@@ -4967,11 +4967,18 @@ body.modal--is-active {
   }
 }
 
-#shopify-section-header-home {
+/* V2 — antes era position:fixed con tres alturas fijas (120/190/220px)
+   segun el breakpoint. Al estar fuera de flujo, el contenido se metia
+   debajo del header: en movil el header medía 130px y .main-content
+   arrancaba en 100px, asi que los primeros 30px quedaban tapados.
+   sticky ocupa su sitio en el flujo, se comporta igual al hacer scroll
+   y no necesita ninguna altura magica. */
+#shopify-section-header {
   background: rgba(255,255,255,0.6);
-  height: 120px;
+  height: auto;
   width: 100%;
-  position: fixed;
+  position: sticky;
+  top: 0;
   z-index: 20;
   box-shadow: 0px 2px 10px 2px rgba(0, 0, 0, 0.15);
   backdrop-filter: blur(12px);
@@ -5064,11 +5071,9 @@ body.modal--is-active {
   color: #a02cb7;
 }
 .page-container {
-  margin-top: -25px;
-
-  @include media-query($small) {
-    margin-top: 0px !important;
-  }
+  /* V2 — el -25px compensaba el header fixed. Con sticky ya no hace falta
+     y solo servia para volver a meter el contenido debajo del header. */
+  margin-top: 0;
 }
 
 .dress-why-different {
@@ -5148,9 +5153,7 @@ body.modal--is-active {
     padding-top: 0px;
   }
 
-  #shopify-section-header-home {
-    height: 190px;
-  }
+  /* V2 — altura automatica, ver nota en #shopify-section-header */
 
   .dresses-logo-column {
     width: 50%;            /* Ajustar el ancho del logo */
@@ -5194,9 +5197,7 @@ body.modal--is-active {
     padding-top: 0px;
   }
 
-  #shopify-section-header-home {
-    height: 220px;
-  }
+  /* V2 — altura automatica, ver nota en #shopify-section-header */
 
   .dresses-logo-column {
     width: 100%;            /* Ajustar el ancho del logo */
