@@ -368,8 +368,8 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     "@type": "Country",
     "name": "USA"
   },
-  "logo": "https://dressesbylindaandagnes.com/cdn/shop/t/18/assets/logo-name.png?v=98428722074697680261758770433",
-  "image": "https://dressesbylindaandagnes.com/cdn/shop/t/18/assets/hero_slide_1.jpg",
+  "logo": {{ 'logo-name.png' | asset_url | prepend: "https:" | json }},
+  "image": {{ 'hero_slide_1.jpg' | asset_url | prepend: "https:" | json }},
   "address": {
     "@type": "PostalAddress",
     "addressLocality": "Honolulu",
@@ -652,8 +652,23 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                       <li class="site-footer__list-item"><a href="{{ link.url }}">{{ link.title }}</a></li>
                     {% endfor %}
                   </ul>
-                  <div class="footer-info"><a href="tel:+18084618222"><img src="//dressesbylindaandagnes.com/cdn/shop/t/18/assets/mobile-phone-white.webp"/><p>+1 808 461 82 22</p></a></div>
-                  <div class="footer-info"><a href="mailto:info@dressesbylindaandagnes.com"><img src="//dressesbylindaandagnes.com/cdn/shop/t/18/assets/email-white.webp"/><p>info@dressesbylindaandagnes.com</p></a></div>
+                  {%- comment -%}
+                    V1 apuntaba a /cdn/shop/t/18/assets/ con la ruta escrita a mano:
+                    seguia respondiendo por inercia, pero se rompe en cuanto se
+                    publique otro tema. asset_url resuelve siempre al tema activo.
+                  {%- endcomment -%}
+                  <div class="footer-info">
+                    <a href="tel:+18084618222">
+                      <img src="{{ 'mobile-phone-white.webp' | asset_url }}" alt="" width="20" height="20" loading="lazy" decoding="async">
+                      <p>+1 808 461 82 22</p>
+                    </a>
+                  </div>
+                  <div class="footer-info">
+                    <a href="mailto:info@dressesbylindaandagnes.com">
+                      <img src="{{ 'email-white.webp' | asset_url }}" alt="" width="20" height="20" loading="lazy" decoding="async">
+                      <p>info@dressesbylindaandagnes.com</p>
+                    </a>
+                  </div>
                 </div>
               {% endif %}
             </div>
