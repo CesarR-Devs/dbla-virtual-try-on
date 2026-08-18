@@ -3,7 +3,12 @@
 <!--[if (gt IE 9)|!(IE)]><!--> <html class="supports-no-js" lang="{{ shop.locale }}"> <!--<![endif]-->
 <head>
   {%- render 'ecom_header' -%}
-  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  {%- comment -%}
+    V1 cargaba jQuery DOS veces: 3.6.0 aqui arriba y 1.11.0 mas abajo.
+    Ganaba la 1.11.0 (2014, sin mantenimiento), asi que los 30 KB de la
+    3.6.0 se descargaban y se tiraban. V2 carga una sola, auto-hospedada
+    (ver mas abajo, junto al resto de assets del tema).
+  {%- endcomment -%}
   <!-- Google Tag Manager -->
   <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
   new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -144,8 +149,25 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
   {{ content_for_header }}
 
-  {{ '//ajax.googleapis.com/ajax/libs/jquery/1.11.0/jquery.min.js' | script_tag }}
-  {{ 'modernizr.min.js' | asset_url | script_tag }}
+  {%- comment -%}
+    jQuery 3.7.1 auto-hospedada: mismo origen que el resto del tema, sin
+    dependencia de ajax.googleapis.com y sin necesidad del "fallback por si
+    falla el CDN" que arrastraba el V1.
+    Sigue siendo sincrona a proposito: hay <script> inline en plantillas y
+    en apps que usan $ nada mas parsearse. No pongas defer aqui sin migrarlos.
+    Slick venia con .error() y .load(), APIs eliminadas en jQuery 3.0;
+    estan parcheadas a .on("error"/"load") en assets/theme.js.
+  {%- endcomment -%}
+  <script src="{{ 'jquery.min.js' | asset_url }}"></script>
+
+  {%- comment -%}
+    Modernizr eliminado en V2: detectaba features de 2013 (canvas, flexbox,
+    svg...) que hoy soporta cualquier navegador con cuota real. Eran 5 KB
+    bloqueantes en la ruta critica.
+    Verificado antes de quitarlo: ni theme.js ni theme.scss consumen ninguna
+    clase generada por Modernizr. El fichero sigue en assets/ porque
+    templates/password.liquid lo carga por su cuenta.
+  {%- endcomment -%}
 
   {% if template contains 'customers' %}
     <script src="{{ 'shopify_common.js' | shopify_asset_url }}" defer></script>
@@ -825,74 +847,21 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   
   {%- render "ecom_footer"-%}
   
-  <script>
-  document.addEventListener('DOMContentLoaded', function() {
-    // Fix for hero image disappearing
-    const heroImages = document.querySelectorAll('.dresses-hero-image img');
-    if (heroImages.length > 0) {
-      heroImages.forEach(function(img) {
-        // Force the image to be visible
-        img.style.display = 'block';
-        img.style.opacity = '1';
-        img.style.visibility = 'visible';
-        
-        // Prevent any animations or transitions that might hide it
-        img.style.animation = 'none';
-        img.style.transition = 'none';
-        
-        // Monitor for 5 seconds to ensure it stays visible
-        let checkCount = 0;
-        const checkInterval = setInterval(function() {
-          if (img.style.display !== 'block' || 
-              img.style.opacity !== '1' || 
-              img.style.visibility !== 'visible') {
-            img.style.display = 'block';
-            img.style.opacity = '1';
-            img.style.visibility = 'visible';
-          }
-          
-          checkCount++;
-          if (checkCount >= 50) { // Check for 5 seconds (50 * 100ms)
-            clearInterval(checkInterval);
-          }
-        }, 100);
-      });
-    }
-  });
-  </script>
-  <script>
-  // jQuery fallback in case the CDN fails
-  window.addEventListener('DOMContentLoaded', function() {
-    if (typeof jQuery === 'undefined') {
-      console.log('jQuery not loaded, loading fallback...');
-      var script = document.createElement('script');
-      script.src = 'https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js';
-      script.onload = function() {
-        console.log('jQuery fallback loaded successfully');
-        if (typeof theme !== 'undefined' && typeof theme.init === 'function') {
-          theme.init();
-        }
-      };
-      document.head.appendChild(script);
-    }
-  });
-  
-  // Fix for hero image
-  window.addEventListener('load', function() {
-    var heroImage = document.getElementById('heroImage');
-    if (heroImage) {
-      // Force the image to be visible again after everything has loaded
-      heroImage.style.display = 'block';
-      heroImage.style.opacity = '1';
-      heroImage.style.visibility = 'visible';
-      
-      // If the image is still not showing, try reloading it
-      if (heroImage.complete && (heroImage.naturalWidth === 0 || heroImage.naturalHeight === 0)) {
-        heroImage.src = heroImage.src + '?v=' + new Date().getTime();
-      }
-    }
-  });
-  </script>
+  {%- comment -%}
+    V2 — aqui vivian tres parches que se han eliminado:
+
+    1) Watchdog del hero: recorria .dresses-hero-image img forzando
+       display/opacity/visibility y volvia a comprobarlo con un setInterval
+       cada 100 ms durante 5 segundos. El selector apuntaba a una seccion
+       (dresses-hero-banner) que ya no existe, asi que ademas no hacia nada.
+    2) Fallback de jQuery: reinyectaba jQuery desde el CDN si no estaba
+       definida. Innecesario desde que jQuery se sirve auto-hospedada.
+    3) Segundo watchdog en window.load que recargaba #heroImage anadiendole
+       un timestamp a la URL. Ese id no existe en ninguna plantilla del tema.
+
+    Los tres eran sintomas, no causas. Si el hero vuelve a parpadear, se
+    diagnostica; no se le pone otro setInterval encima.
+  {%- endcomment -%}
   {% if page.handle == 'about-us' %}
 <script type="application/ld+json">
 {
