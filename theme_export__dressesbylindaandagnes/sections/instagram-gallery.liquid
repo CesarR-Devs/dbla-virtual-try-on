@@ -1,6 +1,6 @@
 {% comment %}
   Section: Premium Instagram Gallery - Dresses by Linda & Agnes
-  Sync: Color #84746c, Font Quicksand, Direct Social Link
+  Estilos via snippets/tokens.liquid (color, tipografia, espaciado).
 {% endcomment %}
 
 <section class="insta-gallery-luxury" id="section-{{ section.id }}">
@@ -64,19 +64,19 @@
 
   .insta-eyebrow {
     display: block;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 13px;
     letter-spacing: 3px;
-    color: #84746c;
+    color: var(--brand);
     margin-bottom: 15px;
     font-weight: 600;
   }
 
   .insta-title-premium {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: clamp(24px, 3.5vw, 42px);
     font-weight: 300;
-    color: #1a1a18;
+    color: var(--ink);
     letter-spacing: -0.5px;
     margin-bottom: 20px;
   }
@@ -84,7 +84,7 @@
   .insta-divider-premium {
     width: 40px;
     height: 1px;
-    background-color: #84746c;
+    background-color: var(--brand);
     margin: 0 auto 50px;
   }
 
@@ -103,7 +103,7 @@
     position: relative;
     aspect-ratio: 1 / 1;
     overflow: hidden;
-    background-color: #f9f9f9;
+    background-color: var(--surface-sunken);
   }
 
   .insta-img {
@@ -121,7 +121,7 @@
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: opacity 0.4s ease;
+    transition: opacity var(--dur-slow) ease;
   }
 
   .insta-item-luxury:hover .insta-overlay-luxury { opacity: 1; }
@@ -130,13 +130,13 @@
   .insta-icon {
     color: #ffffff;
     transform: translateY(10px);
-    transition: transform 0.4s ease;
+    transition: transform var(--dur-slow) ease;
   }
 
   .insta-item-luxury:hover .insta-icon { transform: translateY(0); }
   .insta-footer-luxury { margin-top: 50px; }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .insta-grid-luxury {
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;

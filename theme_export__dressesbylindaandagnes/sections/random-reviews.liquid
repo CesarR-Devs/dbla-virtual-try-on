@@ -1,6 +1,6 @@
 {% comment %}
   Section: Premium Random Reviews - Dresses by Linda & Agnes
-  Sync: Color #84746c, Font Quicksand, Editorial Design
+  Estilos via snippets/tokens.liquid (color, tipografia, espaciado).
   Functionality: Dynamic blocks with JS-based randomization.
 {% endcomment %}
 
@@ -53,10 +53,10 @@
   }
 
   .reviews-title-premium {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: clamp(26px, 3.5vw, 42px);
     font-weight: 300;
-    color: #1a1a18;
+    color: var(--ink);
     letter-spacing: -0.5px;
     margin-bottom: 20px;
   }
@@ -64,7 +64,7 @@
   .reviews-divider-premium {
     width: 40px;
     height: 1px;
-    background-color: #84746c;
+    background-color: var(--brand);
     margin: 0 auto 60px;
   }
 
@@ -81,9 +81,9 @@
     max-width: 380px;
     text-align: center;
     padding: 40px 30px;
-    background: #fdfdfd;
+    background: var(--surface-alt);
     position: relative;
-    transition: all 0.4s ease;
+    transition: all var(--dur-slow) ease;
     border: 1px solid rgba(132, 116, 108, 0.05);
   }
 
@@ -96,7 +96,7 @@
     content: '"';
     font-family: serif;
     font-size: 60px;
-    color: #84746c;
+    color: var(--brand);
     opacity: 0.2;
     position: absolute;
     top: 10px;
@@ -106,27 +106,27 @@
   }
 
   .review-quote-text {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 16px;
     line-height: 1.8;
-    color: #4a4a4a;
+    color: var(--ink-soft);
     font-style: italic;
     margin-bottom: 25px;
     font-weight: 300;
   }
 
   .review-author-name {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 13px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 2px;
-    color: #84746c;
+    color: var(--brand);
   }
 
   .reviews-footer-luxury { margin-top: 60px; }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .reviews-luxury { padding: 60px 20px; }
     .reviews-grid-luxury { gap: 30px; }
     .review-card-premium { padding: 30px 20px; }

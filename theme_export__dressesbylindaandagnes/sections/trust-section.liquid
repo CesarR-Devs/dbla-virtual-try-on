@@ -1,6 +1,6 @@
 {% comment %}
   Section: Why We Are Different - Dresses by Linda & Agnes
-  Sync: Color #84746c, Font Quicksand, GEO Optimized
+  Estilos via snippets/tokens.liquid (color, tipografia, espaciado).
   Functionality: Support for Image, SVG, or Emoji per block.
 {% endcomment %}
 
@@ -67,20 +67,20 @@
 
   .why-eyebrow {
     display: block;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 13px;
     letter-spacing: 4px;
-    color: #84746c;
+    color: var(--brand);
     margin-bottom: 15px;
     text-transform: uppercase;
     font-weight: 600;
   }
 
   .why-title-premium {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: clamp(30px, 4vw, 48px);
     font-weight: 300;
-    color: #1a1a18;
+    color: var(--ink);
     margin-bottom: 20px;
     letter-spacing: -0.5px;
   }
@@ -88,14 +88,14 @@
   .why-divider-premium {
     width: 40px;
     height: 1px;
-    background-color: #84746c;
+    background-color: var(--brand);
     margin: 0 auto 30px;
   }
 
   .why-subheading-premium {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 18px;
-    color: #666;
+    color: var(--ink-faint);
     max-width: 700px;
     margin: 0 auto 80px;
     padding-bottom: 30px;
@@ -133,7 +133,7 @@
   .why-icon-svg {
     width: 50px;
     height: 50px;
-    color: #84746c;
+    color: var(--brand);
   }
   
   .why-icon-svg svg {
@@ -150,20 +150,20 @@
   }
 
   .why-item-title {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 17px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 2px;
-    color: #1a1a18;
+    color: var(--ink);
     margin-bottom: 20px;
   }
 
   .why-item-description {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 15px;
     line-height: 1.8;
-    color: #555;
+    color: var(--ink-muted);
     font-weight: 300;
   }
 

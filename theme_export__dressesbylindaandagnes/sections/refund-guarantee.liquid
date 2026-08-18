@@ -1,6 +1,6 @@
 {% comment %}
   Section: Refund Guarantee - Dresses by Linda & Agnes
-  Sync: Color #84746c, Font Quicksand, Minimalist Design
+  Estilos via snippets/tokens.liquid (color, tipografia, espaciado).
   Purpose: Build trust with a 100% refund policy.
 {% endcomment %}
 
@@ -13,7 +13,7 @@
           {{ section.settings.icon_svg }}
         {% else %}
           {% comment %} Default Elegant Seal Icon {% endcomment %}
-          <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#84746c" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="var(--brand)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
             <path d="M9 12l2 2 4-4"></path>
           </svg>
@@ -49,7 +49,7 @@
 <style>
   .refund-guarantee-luxury {
     padding: 120px 0;
-    border-top: 1px solid rgba(132, 116, 108, 0.1);
+    border-top: 1px solid var(--brand-10);
   }
 
   .guarantee-wrapper-premium {
@@ -69,20 +69,20 @@
 
   .guarantee-eyebrow {
     display: block;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 13px;
     letter-spacing: 4px;
     text-transform: uppercase;
-    color: #84746c;
+    color: var(--brand);
     margin-bottom: 20px;
     font-weight: 600;
   }
 
   .guarantee-title-premium {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: clamp(26px, 3.5vw, 42px);
     font-weight: 300;
-    color: #1a1a18;
+    color: var(--ink);
     line-height: 1.2;
     margin-bottom: 25px;
     letter-spacing: -0.5px;
@@ -91,15 +91,15 @@
   .guarantee-divider-premium {
     width: 40px;
     height: 1px;
-    background-color: #84746c;
+    background-color: var(--brand);
     margin: 30px auto;
   }
 
   .guarantee-body-premium {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 17px;
     line-height: 1.8;
-    color: #555;
+    color: var(--ink-muted);
     margin-bottom: 40px;
     font-weight: 300;
   }
@@ -109,11 +109,11 @@
     justify-content: center;
     gap: 15px;
     align-items: center;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 11px;
     letter-spacing: 2px;
     font-weight: 700;
-    color: #84746c;
+    color: var(--brand);
   }
 
   .badge-separator {

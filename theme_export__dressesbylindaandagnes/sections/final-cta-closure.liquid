@@ -1,6 +1,6 @@
 {% comment %}
   Section: Final Brand Closure & Lead Gen (White Minimalist)
-  Sync: Color #84746c, Font Quicksand, High-End Aesthetic
+  Estilos via snippets/tokens.liquid (color, tipografia, espaciado).
 {% endcomment %}
 
 <section class="final-closure-minimal" id="section-{{ section.id }}">
@@ -43,7 +43,7 @@
   .final-closure-minimal {
     padding: 140px 0;
     background-color: #ffffff;
-    border-top: 1px solid rgba(132, 116, 108, 0.1);
+    border-top: 1px solid var(--brand-10);
   }
 
   .closure-wrapper-minimal {
@@ -54,21 +54,21 @@
 
   .closure-eyebrow-minimal {
     display: block;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 13px;
     letter-spacing: 5px;
-    color: #84746c;
+    color: var(--brand);
     text-transform: uppercase;
     margin-bottom: 25px;
     font-weight: 600;
   }
 
   .closure-title-minimal {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: clamp(32px, 5vw, 52px);
     font-weight: 300;
     line-height: 1.2;
-    color: #1a1a18;
+    color: var(--ink);
     margin-bottom: 30px;
     letter-spacing: -1px;
   }
@@ -76,15 +76,15 @@
   .closure-accent-line {
     width: 50px;
     height: 1px;
-    background-color: #84746c;
+    background-color: var(--brand);
     margin: 0 auto 40px;
   }
 
   .closure-description-minimal {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 19px;
     line-height: 1.8;
-    color: #555;
+    color: var(--ink-muted);
     margin-bottom: 50px;
     font-weight: 300;
   }
@@ -99,43 +99,43 @@
   .btn-minimal-brand {
     display: inline-block;
     padding: 18px 45px;
-    background-color: #84746c;
+    background-color: var(--brand);
     color: #ffffff;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 2px;
     text-decoration: none;
-    transition: all 0.4s ease;
+    transition: all var(--dur-slow) ease;
   }
 
   .btn-minimal-brand:hover {
-    background-color: #1a1a18;
+    background-color: var(--ink);
     color: #ffffff;
   }
 
   .btn-minimal-outline {
     display: inline-block;
     padding: 18px 45px;
-    border: 1px solid #84746c;
-    color: #84746c;
+    border: 1px solid var(--brand);
+    color: var(--brand);
     background: transparent;
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 2px;
     text-decoration: none;
-    transition: all 0.4s ease;
+    transition: all var(--dur-slow) ease;
   }
 
   .btn-minimal-outline:hover {
-    border-color: #1a1a18;
-    color: #1a1a18;
+    border-color: var(--ink);
+    color: var(--ink);
   }
 
-  @media (max-width: 768px) {
+  @media (max-width: 767px) {
     .final-closure-minimal { padding: 90px 20px; }
     .closure-description-minimal { font-size: 17px; }
     .closure-buttons-group { flex-direction: column; }

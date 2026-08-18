@@ -1,6 +1,6 @@
 {% comment %}
   Section: Featured Collection Pro - Dresses by Linda & Agnes
-  Sync: Color #84746c, Font Quicksand, Manual/Auto Selection
+  Estilos via snippets/tokens.liquid (color, tipografia, espaciado).
 {% endcomment %}
 
 <section class="featured-products-luxury" id="section-{{ section.id }}">
@@ -100,15 +100,15 @@
 <style>
   /* Se mantienen los estilos anteriores */
   .featured-products-luxury { padding: 100px 0; background-color: #ffffff; }
-  .featured-title-premium { font-family: 'Quicksand', sans-serif; font-size: clamp(28px, 4vw, 42px); font-weight: 300; color: #1a1a18; margin-bottom: 20px; }
-  .featured-divider-premium { width: 40px; height: 1px; background-color: #84746c; margin: 0 auto 30px; }
-  .featured-subheading-premium { font-family: 'Quicksand', sans-serif; font-size: 16px; color: #84746c; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 60px !important; }
+  .featured-title-premium { font-family: var(--font-brand); font-size: clamp(28px, 4vw, 42px); font-weight: 300; color: var(--ink); margin-bottom: 20px; }
+  .featured-divider-premium { width: 40px; height: 1px; background-color: var(--brand); margin: 0 auto 30px; }
+  .featured-subheading-premium { font-family: var(--font-brand); font-size: 16px; color: var(--brand); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 60px !important; }
   .products-grid-luxury { display: grid; grid-template-columns: repeat(var(--grid-desktop), 1fr); gap: 30px; }
-  .product-image-wrapper-luxury { position: relative; aspect-ratio: 3 / 4; overflow: hidden; margin-bottom: 20px; background: #f9f9f9; }
-  .product-img-luxury { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s ease; }
+  .product-image-wrapper-luxury { position: relative; aspect-ratio: 3 / 4; overflow: hidden; margin-bottom: 20px; background: var(--surface-sunken); }
+  .product-img-luxury { width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-image) ease; }
   .product-item-luxury:hover .product-img-luxury { transform: scale(1.05); }
-  .product-title-luxury { font-family: 'Quicksand', sans-serif; font-size: 14px; font-weight: 600; color: #1a1a18; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
-  .product-price-luxury { font-family: 'Quicksand', sans-serif; font-size: 14px; color: #84746c; font-weight: 300; }
+  .product-title-luxury { font-family: var(--font-brand); font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+  .product-price-luxury { font-family: var(--font-brand); font-size: 14px; color: var(--brand); font-weight: 300; }
   .view-all-container-luxury { margin-top: 60px; }
   @media (max-width: 991px) { .products-grid-luxury { grid-template-columns: repeat(2, 1fr); gap: 20px; } }
 </style>
