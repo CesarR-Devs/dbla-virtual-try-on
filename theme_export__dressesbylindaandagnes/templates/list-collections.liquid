@@ -1,28 +1,160 @@
-{% for collection in collections %}
-  {% unless collection.handle == 'frontpage' %}
-  <div class="grid grid--no-gutters grid--uniform collection">
-    <div class="grid__item small--one-half medium-up--one-fifth">
-      {% if collection.image %}
-        {% assign collection_image = collection | img_url: 'large' %}
-      {% else %}
-        {% assign collection_image = collection.products.first | img_url: 'large' %}
-      {% endif %}
-      <a href="{{ collection.url }}" class="collection-card" style="background-image: url({{ collection_image }});">
-        <div class="collection-card__meta">
-          <p class="h1 collection-card__title">{{ collection.title }}</p>
-          <p class="collection-card__subtext">{{ 'collections.general.view_all' | t }}</p>
-        </div>
-      </a>
-    </div>
-    {% for product in collection.products limit: 8 %}
-      {% comment %}
-        Hide the last product for a better mobile view
-      {% endcomment %}
-      <div class="grid__item small--one-half medium-up--one-fifth{% if forloop.index == 4 %} small--hide{% endif %}">
-        {% include 'product-card', product: product %}
-      </div>
-    {% endfor %}
-  </div>
+{% comment %}
+  ============================================================================
+  LISTA DE COLECCIONES — Dresses by Linda and Agnes (V2)
+  ============================================================================
+  El V1 pintaba, por cada coleccion, la tarjeta MAS 8 productos: 51 imagenes
+  en una pagina que solo sirve para elegir categoria. Tampoco tenia <h1>, y
+  el <title> salia vacio ("| Dresses By Linda and Agnes") porque la cadena de
+  ifs de theme.liquid no contempla list-collections.
 
-  {% endunless %}
-{% endfor %}
+  Aqui es lo que deberia ser: una tarjeta por coleccion. De 51 imagenes a 6.
+{% endcomment %}
+
+<div class="collection-header">
+  <h1 class="collection-title">{{ page_title | default: 'Collections' }}</h1>
+</div>
+
+<div class="collection-grid collection-grid--categories">
+  {% for collection in collections %}
+    {% unless collection.handle == 'frontpage' %}
+      {%- liquid
+        assign img = collection.image | default: collection.products.first.featured_image
+      -%}
+
+      <div class="collection-card">
+        <a href="{{ collection.url }}" class="collection-card__link">
+          <div class="collection-card__media collection-card__media--square">
+            {%- if img != blank -%}
+              <img
+                src="{{ img | img_url: '600x600', crop: 'center' }}"
+                srcset="{{ img | img_url: '400x400', crop: 'center' }} 400w,
+                        {{ img | img_url: '600x600', crop: 'center' }} 600w,
+                        {{ img | img_url: '900x900', crop: 'center' }} 900w"
+                sizes="(min-width: 992px) 32vw, (min-width: 600px) 48vw, 92vw"
+                width="600"
+                height="600"
+                alt="{{ img.alt | default: collection.title | escape }}"
+                class="collection-card__image"
+                {% if forloop.index <= 2 %}loading="eager"{% else %}loading="lazy"{% endif %}
+                decoding="async">
+            {%- else -%}
+              {{ 'collection-1' | placeholder_svg_tag: 'placeholder-svg' }}
+            {%- endif -%}
+
+            <div class="collection-card__overlay" aria-hidden="true">
+              <span class="collection-card__cta">{{ 'collections.general.view_all' | t }}</span>
+            </div>
+          </div>
+
+          <div class="collection-card__info">
+            <h2 class="collection-card__title">{{ collection.title }}</h2>
+            <p class="collection-card__price">
+              {{ collection.products_count }}
+              {%- if collection.products_count == 1 %} dress{% else %} dresses{% endif -%}
+            </p>
+          </div>
+        </a>
+      </div>
+    {% endunless %}
+  {% endfor %}
+</div>
+
+<style>
+  /* Reutiliza el lenguaje visual de la pagina de coleccion. Los estilos base
+     de .collection-card viven en templates/collection.liquid; aqui solo va
+     lo propio de esta pagina, que se sirve sola. */
+  .collection-header {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-xs) var(--space-sm);
+    text-align: center;
+  }
+
+  .collection-title {
+    font-family: var(--font-brand);
+    font-size: var(--fs-section);
+    font-weight: var(--fw-light);
+    color: var(--ink);
+    letter-spacing: var(--ls-title);
+    margin: 0;
+  }
+
+  .collection-grid--categories {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-sm);
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-xs);
+  }
+
+  .collection-card__link { display: block; text-decoration: none; color: inherit; }
+
+  .collection-card__media--square {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    background: var(--surface-sunken);
+    box-shadow: var(--shadow-card);
+    transition: transform var(--dur) ease, box-shadow var(--dur) ease;
+  }
+
+  .collection-card__image { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--dur-image) ease; }
+  .collection-card__link:hover .collection-card__media--square { transform: translateY(-6px); box-shadow: var(--shadow-card-hover); }
+  .collection-card__link:hover .collection-card__image { transform: scale(1.03); }
+
+  .collection-card__overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--overlay-hover);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity var(--dur) ease;
+  }
+
+  .collection-card__link:hover .collection-card__overlay,
+  .collection-card__link:focus-visible .collection-card__overlay { opacity: 1; }
+
+  .collection-card__cta {
+    background: var(--brand);
+    color: #fff;
+    padding: var(--btn-py) var(--space-lg);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-brand);
+    font-weight: var(--fw-semibold);
+    font-size: var(--fs-body);
+    letter-spacing: var(--ls-tight);
+    text-transform: uppercase;
+  }
+
+  .collection-card__info { padding: var(--space-xs) 4px var(--space-2xs); text-align: center; }
+
+  .collection-card__title {
+    font-family: var(--font-brand);
+    font-size: var(--fs-meta);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-tight);
+    color: var(--ink);
+    margin: 0 0 6px;
+  }
+
+  .collection-card__price {
+    font-family: var(--font-brand);
+    font-size: var(--fs-meta);
+    font-weight: var(--fw-light);
+    color: var(--brand);
+    margin: 0;
+  }
+
+  @media (max-width: 991px) {
+    .collection-grid--categories { grid-template-columns: repeat(2, 1fr); gap: var(--space-xs); }
+  }
+
+  @media (max-width: 599px) {
+    .collection-grid--categories { grid-template-columns: 1fr; }
+    .collection-card__overlay { display: none; }
+  }
+</style>

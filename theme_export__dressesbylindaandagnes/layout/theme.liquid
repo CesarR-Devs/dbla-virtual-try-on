@@ -52,6 +52,14 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
       {{ shop.name }} - Bespoke Bridal Gowns
     {% elsif template contains 'product' %}
       {{ product.title }} | {{ shop.name }}
+    {%- comment -%}
+      list-collections tiene que ir ANTES que 'collection', porque
+      "list-collections" tambien contiene la subcadena "collection". En el V1
+      no existia esta rama, caia en el else final y /collections salia con el
+      titulo vacio: "| Dresses By Linda and Agnes".
+    {%- endcomment -%}
+    {% elsif template contains 'list-collections' %}
+      Collections | {{ shop.name }}
     {% elsif template contains 'collection' %}
       {{ collection.title }} | {{ shop.name }}{% if current_page != 1 %} - Page {{ current_page }}{% endif %}
     {% elsif template contains 'blog' %}
@@ -71,6 +79,12 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {% if template contains 'product' %}
     <meta name="description" content="Exclusively Tailored {{ product.title }} - {{ product.price | money_without_currency }} - {{ product.description | strip_html | truncatewords: 25 }}">
     <meta name="keywords" content="{{ product.type }}, {{ product.vendor }}, {{ product.tags | join: ', ' }}, wedding dress">
+  {% elsif template contains 'list-collections' %}
+    {%- comment -%}
+      Igual que en el <title>: sin esta rama, list-collections entraba por la
+      de 'collection' y generaba "Shop our  collection (0 products)".
+    {%- endcomment -%}
+    <meta name="description" content="Browse every collection from {{ shop.name }} — bespoke bridal gowns, ready to ship, mother of the bride, formal and quinceanera dresses.">
   {% elsif template contains 'collection' %}
     <meta name="description" content="Shop our {{ collection.title }} collection ({{ collection.products_count }} products) - {{ collection.description | strip_html | truncatewords: 25 }}">
     <meta name="keywords" content="{{ collection.title }}, {{ collection.all_tags | join: ', ' }}, wedding dresses">
