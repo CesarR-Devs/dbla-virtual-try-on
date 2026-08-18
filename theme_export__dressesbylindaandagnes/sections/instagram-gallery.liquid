@@ -20,9 +20,15 @@
           <a href="https://www.instagram.com/gownsbylindaandagnes/" target="_blank" rel="noopener" class="insta-link">
             <div class="insta-image-wrapper">
               {% if block.settings.image != blank %}
-                <img src="{{ block.settings.image | img_url: '600x600', crop: 'center' }}" 
-                     alt="Instagram Gowns by Linda & Agnes" 
-                     loading="lazy" 
+                <img src="{{ block.settings.image | img_url: '400x400', crop: 'center' }}"
+                     srcset="{{ block.settings.image | img_url: '300x300', crop: 'center' }} 300w,
+                             {{ block.settings.image | img_url: '400x400', crop: 'center' }} 400w,
+                             {{ block.settings.image | img_url: '600x600', crop: 'center' }} 600w"
+                     sizes="(min-width: 992px) 24vw, (min-width: 600px) 48vw, 92vw"
+                     width="400" height="400"
+                     alt="Instagram — Gowns by Linda &amp; Agnes"
+                     loading="lazy"
+                     decoding="async"
                      class="insta-img">
               {% else %}
                 {{ 'image' | placeholder_svg_tag: 'placeholder-svg' }}

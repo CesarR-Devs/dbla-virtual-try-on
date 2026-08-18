@@ -21,14 +21,20 @@
         
         {% comment %} --- MANUAL MODE --- {% endcomment %}
         {% for block in section.blocks %}
-          {%- assign product = all_products[block.settings.product_handle] -%}\
+          {%- assign product = all_products[block.settings.product_handle] -%}
           {% if product != blank %}
             <div class="product-item-luxury" {{ block.shopify_attributes }}>
               <a href="{{ product.url }}" class="product-link-luxury">
                 <div class="product-image-wrapper-luxury">
-                  <img src="{{ product.featured_image | img_url: '800x1100', crop: 'center' }}" 
-                       alt="{{ product.featured_image.alt | escape }}" 
-                       loading="lazy" 
+                  <img src="{{ product.featured_image | img_url: '600x825', crop: 'center' }}"
+                       srcset="{{ product.featured_image | img_url: '400x550', crop: 'center' }} 400w,
+                               {{ product.featured_image | img_url: '600x825', crop: 'center' }} 600w,
+                               {{ product.featured_image | img_url: '800x1100', crop: 'center' }} 800w"
+                       sizes="(min-width: 992px) 33vw, (min-width: 600px) 50vw, 92vw"
+                       width="600" height="825"
+                       alt="{{ product.featured_image.alt | default: product.title | escape }}"
+                       loading="lazy"
+                       decoding="async"
                        class="product-img-luxury">
                 </div>
                 <div class="product-info-luxury">
@@ -53,9 +59,15 @@
           <div class="product-item-luxury">
             <a href="{{ product.url }}" class="product-link-luxury">
               <div class="product-image-wrapper-luxury">
-                <img src="{{ product.featured_image | img_url: '800x1100', crop: 'center' }}" 
-                     alt="{{ product.featured_image.alt | escape }}" 
-                     loading="lazy" 
+                <img src="{{ product.featured_image | img_url: '600x825', crop: 'center' }}"
+                     srcset="{{ product.featured_image | img_url: '400x550', crop: 'center' }} 400w,
+                             {{ product.featured_image | img_url: '600x825', crop: 'center' }} 600w,
+                             {{ product.featured_image | img_url: '800x1100', crop: 'center' }} 800w"
+                     sizes="(min-width: 992px) 33vw, (min-width: 600px) 50vw, 92vw"
+                     width="600" height="825"
+                     alt="{{ product.featured_image.alt | default: product.title | escape }}"
+                     loading="lazy"
+                     decoding="async"
                      class="product-img-luxury">
               </div>
               <div class="product-info-luxury">

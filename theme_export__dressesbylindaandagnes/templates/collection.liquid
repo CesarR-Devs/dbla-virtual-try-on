@@ -1,331 +1,408 @@
-{% paginate collection.products by 50 %}
-<div id="masonry-container" class="pinterest-masonry">
-  {% for product in collection.products %}
-    {% if product.featured_image %}
-      <div class="masonry-item">
-        <div class="image-container">
-          <img src="{{ product.featured_image | img_url: '1000x' }}" 
-               alt="{{ product.featured_image.alt | escape }}"
-               class="masonry-image">
-          
-          <!-- Color variations overlay for Quinceanera collection -->
-          {% if collection.handle == 'quinceanera' and product.options_with_values.size > 0 %}
-            {% assign color_option = product.options_with_values | where: 'name', 'Color' | first %}
-            {% if color_option and color_option.values.size > 1 %}
-              <div class="color-overlay">
-                <span class="color-text">More colors available</span>
+{% comment %}
+  ============================================================================
+  COLECCION — Dresses by Linda and Agnes (V2)
+  ============================================================================
+  El V1 era un muro de imagenes y nada mas: sin H1, sin nombre de vestido,
+  sin precio, sin ordenacion y sin contador. El unico texto de la pagina era
+  el boton "VIEW" que aparecia al pasar el raton (invisible en movil).
+
+  Rendimiento medido en el V1 en /collections/all a 375px:
+    49 imagenes a 1000x1500 mostradas a 331px, ninguna con loading="lazy",
+    7 047 KB de imagenes, mas Masonry descargado de unpkg.com aunque el tema
+    ya trae masonry.pkgd.min.js.
+
+  CAMBIO DE MAQUETA (el unico deliberado de la V2, ver CHANGELOG):
+  el muro tipo Pinterest pasa a rejilla de proporcion fija 2:3.
+  Motivo: con CSS multicolumna el orden se vuelve vertical (arriba saldrian
+  los productos 1, 9 y 17 en vez de 1, 2 y 3), y mantener Masonry obliga a
+  recalcular la maqueta segun cargan las imagenes, que es justo lo que
+  provoca el salto de contenido. La rejilla respeta el orden, reserva el
+  hueco antes de cargar y no necesita JavaScript.
+  2:3 es ademas la proporcion nativa de las fotos (1000x1500), asi que no
+  se recorta nada, y es la misma que ya usa la seccion de destacados.
+{% endcomment %}
+
+{% paginate collection.products by 24 %}
+
+  <div class="collection-header">
+    <h1 class="collection-title">{{ collection.title }}</h1>
+
+    {%- if collection.description != blank -%}
+      <div class="collection-description rte">{{ collection.description }}</div>
+    {%- endif -%}
+
+    <div class="collection-toolbar">
+      <p class="collection-count">
+        {{ collection.products_count }}
+        {%- if collection.products_count == 1 %} dress{% else %} dresses{% endif -%}
+      </p>
+
+      {%- if settings.product_sorting_enable -%}
+        <form class="collection-sort" id="CollectionSortForm">
+          <label for="SortBy" class="collection-sort__label">Sort by</label>
+          <select name="sort_by" id="SortBy" class="collection-sort__select">
+            {%- assign sort_by = collection.sort_by | default: collection.default_sort_by -%}
+            {%- for option in collection.sort_options -%}
+              <option value="{{ option.value }}" {% if option.value == sort_by %}selected="selected"{% endif %}>
+                {{ option.name }}
+              </option>
+            {%- endfor -%}
+          </select>
+        </form>
+      {%- endif -%}
+    </div>
+  </div>
+
+  <div class="collection-grid">
+    {% for product in collection.products %}
+      {%- if product.featured_image == blank -%}{% continue %}{%- endif -%}
+
+      {%- liquid
+        assign img = product.featured_image
+        assign show_colors = false
+        if collection.handle == 'quinceanera'
+          assign color_option = product.options_with_values | where: 'name', 'Color' | first
+          if color_option and color_option.values.size > 1
+            assign show_colors = true
+          endif
+        endif
+      -%}
+
+      <div class="collection-card">
+        {%- comment -%}
+          Toda la tarjeta es el enlace: en movil no hay hover, asi que el
+          boton "VIEW" del V1 era inalcanzable hasta tocar la imagen.
+        {%- endcomment -%}
+        <a href="{{ product.url | within: collection }}" class="collection-card__link">
+          <div class="collection-card__media">
+            <img
+              src="{{ img | img_url: '500x' }}"
+              srcset="{{ img | img_url: '300x' }} 300w,
+                      {{ img | img_url: '400x' }} 400w,
+                      {{ img | img_url: '500x' }} 500w,
+                      {{ img | img_url: '700x' }} 700w,
+                      {{ img | img_url: '900x' }} 900w"
+              sizes="(min-width: 1200px) 380px, (min-width: 900px) 30vw, (min-width: 600px) 45vw, 92vw"
+              width="{{ img.width }}"
+              height="{{ img.height }}"
+              alt="{{ img.alt | default: product.title | escape }}"
+              class="collection-card__image"
+              {% if forloop.index <= 3 %}
+                loading="eager" fetchpriority="{% if forloop.first %}high{% else %}auto{% endif %}"
+              {% else %}
+                loading="lazy"
+              {% endif %}
+              decoding="async">
+
+            {%- if show_colors -%}
+              <div class="collection-card__colors">
+                <span>More colors available</span>
               </div>
-            {% endif %}
-          {% endif %}
-          
-          <div class="hover-overlay">
-            <a href="{{ product.url }}" class="view-button">VIEW</a>
+            {%- endif -%}
+
+            <div class="collection-card__overlay" aria-hidden="true">
+              <span class="collection-card__cta">View</span>
+            </div>
+          </div>
+
+          <div class="collection-card__info">
+            <h2 class="collection-card__title">{{ product.title }}</h2>
+
+            {%- comment -%}
+              Los vestidos de Ricca Sposa se venden bajo consulta y en la
+              ficha se oculta el precio. Aqui se hace lo mismo para no
+              anunciar una cifra que luego no aparece.
+            {%- endcomment -%}
+            {%- assign ask_for_price = false -%}
+            {%- for c in product.collections -%}
+              {%- if c.handle == 'ricca-sposa' -%}
+                {%- assign ask_for_price = true -%}
+                {%- break -%}
+              {%- endif -%}
+            {%- endfor -%}
+
+            <p class="collection-card__price">
+              {%- if ask_for_price -%}
+                <span class="collection-card__ask">Ask for price</span>
+              {%- elsif product.compare_at_price > product.price -%}
+                <span class="collection-card__price--sale">{{ product.price | money_without_trailing_zeros }}</span>
+                <s class="collection-card__price--was">{{ product.compare_at_price | money_without_trailing_zeros }}</s>
+              {%- else -%}
+                {{ product.price | money_without_trailing_zeros }}
+              {%- endif -%}
+            </p>
+          </div>
+        </a>
+      </div>
+    {% else %}
+      {% unless onboardingLoaded %}
+        {{ 'theme-onboarding.css' | global_asset_url | stylesheet_tag }}
+        {% assign onboardingLoaded = true %}
+      {% endunless %}
+      <div class="grid__item">
+        <div class="helper-section">
+          <div class="helper-note">
+            <span class="helper-icon"></span>
+            <h3>{{ 'collections.onboarding.modal_title' | t }}</h3>
+            <p>{{ 'collections.onboarding.no_products_html' | t }}</p>
+            <p>
+              <a href="/admin/products/new" class="admin-btn-primary">
+                {{- 'collections.onboarding.add_product' | t -}}
+              </a>
+            </p>
           </div>
         </div>
       </div>
-    {% endif %}
-  {% else %}
-    {% comment %}Default products for onboarding{% endcomment %}
-    {% unless onboardingLoaded %}
-      {{ 'theme-onboarding.css' | global_asset_url | stylesheet_tag }}
-      {% assign onboardingLoaded = true %}
-    {% endunless %}
-    <div class="grid__item">
-      <div class="helper-section">
-        <div class="helper-note">
-          <span class="helper-icon"></span>
-          <h3>{{ 'collections.onboarding.modal_title' | t }}</h3>
-          <p>{{ 'collections.onboarding.no_products_html' | t }}</p>
-          <p>
-            <a href="/admin/products/new" class="admin-btn-primary">
-              {{- 'collections.onboarding.add_product' | t -}}
-            </a>
-          </p>
-        </div>
-      </div>
-    </div>
-  {% endfor %}
-</div>
+    {% endfor %}
+  </div>
+
+  {% if paginate.pages > 1 %}
+    <nav class="pagination" role="navigation" aria-label="Pagination">
+      {{ paginate | default_pagination | replace: '&laquo; Previous', '&larr;' | replace: 'Next &raquo;', '&rarr;' }}
+    </nav>
+  {% endif %}
 
 <style>
-/* Container - optimized for 3 columns with Masonry.js */
-.pinterest-masonry {
-  max-width: 1200px !important;
-  margin: 0 auto !important;
-  padding: 15px !important;
-}
-
-/* Masonry items */
-.masonry-item {
-  width: 350px !important;
-  margin-bottom: 20px !important;
-}
-
-/* Image container - square corners */
-.image-container {
-  position: relative !important;
-  overflow: hidden !important;
-  border-radius: 0 !important; /* Square corners */
-  box-shadow: 0 6px 20px rgba(0,0,0,0.12) !important;
-  transition: transform 0.3s ease, box-shadow 0.3s ease !important;
-  cursor: pointer !important;
-  background: #f8f8f8 !important;
-}
-
-.image-container:hover {
-  transform: translateY(-6px) !important;
-  box-shadow: 0 12px 35px rgba(0,0,0,0.18) !important;
-}
-
-/* Images - use natural height, fixed width */
-.masonry-image {
-  width: 100% !important;
-  height: auto !important;
-  display: block !important;
-  transition: transform 0.3s ease !important;
-}
-
-.image-container:hover .masonry-image {
-  transform: scale(1.02) !important;
-}
-
-/* Color overlay - bottom text for color variations */
-.color-overlay {
-  position: absolute !important;
-  bottom: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  background: rgba(132, 116, 108, 0.5);
-  padding: 8px 10px 10px !important;
-  display: flex !important;
-  align-items: flex-end !important;
-  justify-content: center !important;
-  pointer-events: none !important;
-  border-radius: 0 !important;
-}
-
-.color-text {
-  color: white !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.5px !important;
-  text-transform: capitalize !important;
-}
-
-/* Hover overlay - square corners */
-.hover-overlay {
-  position: absolute !important;
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  background: rgba(0, 0, 0, 0.4) !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  opacity: 0 !important;
-  transition: opacity 0.3s ease !important;
-  border-radius: 0 !important; /* Square corners */
-}
-
-.image-container:hover .hover-overlay {
-  opacity: 1 !important;
-}
-
-/* VIEW button */
-.view-button {
-  background: #84746c !important;
-  color: white !important;
-  padding: 16px 40px !important;
-  border-radius: 4px !important;
-  text-decoration: none !important;
-  font-weight: 600 !important;
-  font-size: 16px !important;
-  letter-spacing: 1px !important;
-  text-transform: uppercase !important;
-  transition: all 0.3s ease !important;
-  box-shadow: 0 4px 15px rgba(132, 116, 108, 0.3) !important;
-}
-
-.view-button:hover {
-  background: #84746c !important;
-  transform: translateY(-2px) !important;
-  box-shadow: 0 6px 20px rgba(132, 116, 108, 0.4) !important;
-}
-
-/* Responsive design - Masonry with consistent spacing */
-@media (min-width: 1200px) {
-  /* Large desktop - 3 columns */
-  .masonry-item {
-    width: 350px !important;
+  /* ==========================================================================
+     Cabecera de coleccion — no existia en el V1
+     ========================================================================== */
+  .collection-header {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-xs) var(--space-sm);
+    text-align: center;
   }
-  
-  .pinterest-masonry {
-    max-width: 1200px !important;
-  }
-}
 
-@media (max-width: 1199px) and (min-width: 900px) {
-  /* Medium desktop - 3 columns, smaller width */
-  .masonry-item {
-    width: 280px !important;
+  .collection-title {
+    font-family: var(--font-brand);
+    font-size: var(--fs-section);
+    font-weight: var(--fw-light);
+    color: var(--ink);
+    letter-spacing: var(--ls-title);
+    margin: 0 0 var(--space-xs);
   }
-  
-  .pinterest-masonry {
-    max-width: 900px !important;
-  }
-}
 
-@media (max-width: 899px) and (min-width: 600px) {
-  /* Tablet - 2 columns */
-  .masonry-item {
-    width: calc(50% - 15px) !important;
+  .collection-description {
+    font-family: var(--font-brand);
+    font-size: var(--fs-body);
+    font-weight: var(--fw-light);
+    color: var(--ink-soft);
+    line-height: var(--lh-body);
+    max-width: var(--content-max);
+    margin: 0 auto var(--space-sm);
   }
-  
-  .pinterest-masonry {
-    padding: 10px !important;
-  }
-  
-  .view-button {
-    padding: 14px 32px !important;
-    font-size: 15px !important;
-  }
-}
 
-@media (max-width: 599px) {
-  /* Mobile - 1 column */
-  .masonry-item {
-    width: calc(100% - 22px) !important;
+  .collection-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    flex-wrap: wrap;
+    border-top: 1px solid var(--hairline);
+    padding-top: var(--space-xs);
+    margin-top: var(--space-sm);
   }
-  
-  .pinterest-masonry {
-    padding: 10px !important;
-  }
-  
-  .view-button {
-    padding: 12px 28px !important;
-    font-size: 14px !important;
-  }
-  
-  .color-text {
-    font-size: 12px !important;
-  }
-}
 
-/* Loading states */
-.pinterest-masonry.loading .masonry-item {
-  opacity: 0;
-}
+  .collection-count {
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+    color: var(--brand);
+    margin: 0;
+  }
 
-.pinterest-masonry.loaded .masonry-item {
-  opacity: 1;
-  transition: opacity 0.5s ease;
-}
+  .collection-sort {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+  }
 
-/* Clear floats */
-.pinterest-masonry::after {
-  content: '';
-  display: table;
-  clear: both;
-}
+  .collection-sort__label {
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--ls-tight);
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .collection-sort__select {
+    font-family: var(--font-brand);
+    font-size: var(--fs-meta);
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    min-height: var(--tap-min);
+    cursor: pointer;
+  }
+
+  /* ==========================================================================
+     Rejilla
+     ========================================================================== */
+  .collection-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-sm);
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: var(--space-xs);
+  }
+
+  .collection-card__link {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  .collection-card__media {
+    position: relative;
+    /* Reserva el hueco antes de que cargue la imagen: sin esto la pagina
+       salta segun van llegando. 2:3 es la proporcion nativa de las fotos. */
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    background: var(--surface-sunken);
+    box-shadow: var(--shadow-card);
+    transition: transform var(--dur) ease, box-shadow var(--dur) ease;
+  }
+
+  .collection-card__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform var(--dur-image) ease;
+  }
+
+  .collection-card__link:hover .collection-card__media {
+    transform: translateY(-6px);
+    box-shadow: var(--shadow-card-hover);
+  }
+
+  .collection-card__link:hover .collection-card__image { transform: scale(1.03); }
+
+  .collection-card__colors {
+    position: absolute;
+    inset: auto 0 0 0;
+    background: var(--brand-50);
+    padding: 8px 10px 10px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .collection-card__colors span {
+    color: #fff;
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    font-weight: var(--fw-medium);
+    letter-spacing: 0.5px;
+  }
+
+  .collection-card__overlay {
+    position: absolute;
+    inset: 0;
+    background: var(--overlay-hover);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity var(--dur) ease;
+  }
+
+  .collection-card__link:hover .collection-card__overlay,
+  .collection-card__link:focus-visible .collection-card__overlay { opacity: 1; }
+
+  .collection-card__cta {
+    background: var(--brand);
+    color: #fff;
+    padding: var(--btn-py) var(--space-lg);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-brand);
+    font-weight: var(--fw-semibold);
+    font-size: var(--fs-body);
+    letter-spacing: var(--ls-tight);
+    text-transform: uppercase;
+    box-shadow: var(--shadow-btn);
+  }
+
+  /* ==========================================================================
+     Nombre y precio — el V1 no los mostraba
+     ========================================================================== */
+  .collection-card__info {
+    padding: var(--space-xs) 4px var(--space-2xs);
+    text-align: center;
+  }
+
+  .collection-card__title {
+    font-family: var(--font-brand);
+    font-size: var(--fs-meta);
+    font-weight: var(--fw-semibold);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-tight);
+    color: var(--ink);
+    margin: 0 0 6px;
+    line-height: 1.4;
+  }
+
+  .collection-card__price {
+    font-family: var(--font-brand);
+    font-size: var(--fs-meta);
+    font-weight: var(--fw-light);
+    color: var(--brand);
+    margin: 0;
+  }
+
+  .collection-card__price--was {
+    color: var(--ink-faint);
+    margin-left: 6px;
+    opacity: 0.7;
+  }
+
+  .collection-card__ask {
+    font-style: italic;
+    color: var(--ink-faint);
+  }
+
+  /* ==========================================================================
+     Responsive — un solo juego de breakpoints, alineado con los tokens
+     ========================================================================== */
+  @media (max-width: 991px) {
+    .collection-grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-xs); }
+  }
+
+  @media (max-width: 599px) {
+    .collection-grid { grid-template-columns: 1fr; gap: var(--space-sm); }
+    .collection-header { padding: var(--space-sm) var(--space-xs); }
+    .collection-toolbar { justify-content: center; }
+
+    /* Sin hover en tactil: el velo y el boton solo estorban */
+    .collection-card__overlay { display: none; }
+  }
+
+  .pagination {
+    max-width: 1200px;
+    margin: var(--space-lg) auto;
+    text-align: center;
+  }
 </style>
 
-<script src="https://unpkg.com/masonry-layout@4/dist/masonry.pkgd.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-  var masonryContainer = document.getElementById('masonry-container');
-  if (!masonryContainer) return;
+{%- if settings.product_sorting_enable -%}
+  <script>
+  (function () {
+    var select = document.getElementById('SortBy');
+    if (!select) return;
 
-  masonryContainer.classList.add('loading');
-
-  function initMasonry() {
-    var screenWidth = window.innerWidth;
-    var columnWidth;
-    
-    if (screenWidth >= 1200) {
-      columnWidth = 350;
-    } else if (screenWidth >= 900) {
-      columnWidth = 280;
-    } else {
-      columnWidth = '.masonry-item';
-    }
-
-    var msnry = new Masonry(masonryContainer, {
-      itemSelector: '.masonry-item',
-      columnWidth: columnWidth,
-      gutter: 15,
-      fitWidth: true,
-      horizontalOrder: true,
-      transitionDuration: '0.3s'
+    select.addEventListener('change', function () {
+      var url = new URL(window.location.href);
+      url.searchParams.set('sort_by', select.value);
+      url.searchParams.delete('page');
+      window.location.href = url.toString();
     });
+  })();
+  </script>
+{%- endif -%}
 
-    setTimeout(function() {
-      masonryContainer.classList.remove('loading');
-      masonryContainer.classList.add('loaded');
-    }, 200);
-
-    var resizeTimeout;
-    window.addEventListener('resize', function() {
-      clearTimeout(resizeTimeout);
-      resizeTimeout = setTimeout(function() {
-        var newScreenWidth = window.innerWidth;
-        var newColumnWidth;
-        
-        if (newScreenWidth >= 1200) {
-          newColumnWidth = 350;
-        } else if (newScreenWidth >= 900) {
-          newColumnWidth = 280;
-        } else {
-          newColumnWidth = '.masonry-item';
-        }
-        
-        if (newColumnWidth !== columnWidth) {
-          columnWidth = newColumnWidth;
-          msnry.destroy();
-          initMasonry();
-        } else {
-          msnry.layout();
-        }
-      }, 250);
-    });
-  }
-
-  var images = masonryContainer.querySelectorAll('.masonry-image');
-  var loadedImages = 0;
-  var totalImages = images.length;
-
-  if (totalImages === 0) {
-    initMasonry();
-    return;
-  }
-
-  function imageLoaded() {
-    loadedImages++;
-    if (loadedImages === totalImages) {
-      setTimeout(initMasonry, 100);
-    }
-  }
-
-  images.forEach(function(img) {
-    if (img.complete && img.naturalHeight !== 0) {
-      imageLoaded();
-    } else {
-      img.addEventListener('load', imageLoaded);
-      img.addEventListener('error', imageLoaded);
-    }
-  });
-
-  setTimeout(function() {
-    if (masonryContainer.classList.contains('loading')) {
-      initMasonry();
-    }
-  }, 3000);
-});
-</script>
-
-{% if paginate.pages > 1 %}
-  <div class="pagination">
-    {{ paginate | default_pagination | replace: '&laquo; Previous', '&larr;' | replace: 'Next &raquo;', '&rarr;' }}
-  </div>
-{% endif %}
 {% endpaginate %}

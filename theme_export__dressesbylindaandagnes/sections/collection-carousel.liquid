@@ -27,10 +27,16 @@
                   {% comment %} 
                     Removed crop: 'center' to allow object-position and manual zoom to work on the full image source.
                   {% endcomment %}
-                  <img src="{{ display_image | img_url: '1000x1000' }}" 
-                       alt="{{ block.settings.collection.title | escape }}" 
+                  <img src="{{ display_image | img_url: '600x600' }}"
+                       srcset="{{ display_image | img_url: '400x400' }} 400w,
+                               {{ display_image | img_url: '600x600' }} 600w,
+                               {{ display_image | img_url: '900x900' }} 900w"
+                       sizes="(min-width: 992px) 32vw, (min-width: 600px) 48vw, 80vw"
+                       width="600" height="600"
+                       alt="{{ block.settings.custom_title | default: block.settings.collection.title | escape }}"
                        class="coll-img-square"
                        loading="lazy"
+                       decoding="async"
                        style="
                          object-position: {{ block.settings.horizontal_alignment }}% {{ block.settings.vertical_alignment }}%; 
                          --base-zoom: {{ block.settings.image_zoom }}; 

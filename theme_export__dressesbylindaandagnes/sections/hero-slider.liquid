@@ -1,56 +1,160 @@
 {% comment %}
-  Section: Full Width Hero Slider (Responsive & Content Alignment)
-  Brand: Dresses by Linda & Agnes
-  Sync: Color #84746c, Font Quicksand, Full Width, Mobile Image
+  ============================================================================
+  HERO SLIDER — Dresses by Linda and Agnes (V2)
+  ============================================================================
+  Que cambia respecto al V1:
+
+  RENDIMIENTO. El V1 pintaba los 4 slides en el DOM y los alternaba con
+  opacity, asi que el navegador descargaba los cuatro. Cada uno salia por
+  img_url:'2200x' sin srcset y sin imagen movil, de modo que un telefono de
+  375px se bajaba 1587 KB de imagen para ensenar una.
+  Aqui solo el primer slide lleva src real (con srcset, preload y
+  fetchpriority=high, porque es el LCP). Los demas guardan las URLs en
+  data-srcset y se cargan cuando hacen falta: al mostrarse, o durante el
+  tiempo muerto tras la carga inicial.
+
+  ACCESIBILIDAD Y MOVIMIENTO. El V1 tenia un setInterval de 8s que no paraba
+  nunca: ni al pasar el raton, ni con la pestana en segundo plano, ni con
+  prefers-reduced-motion. Los puntos eran <span> no accesibles.
+
+  El diseno visual no cambia.
 {% endcomment %}
 
-<section class="hero-slider-fullwidth" id="hero-{{ section.id }}" aria-label="Main Showcase">
-  
-  {% comment %} 1. Fixed Watermark Logo Layer {% endcomment %}
+{%- liquid
+  assign first_block = section.blocks.first
+-%}
+
+{%- comment -%}
+  Preload del LCP: adelanta la descarga del primer slide al parseo del <head>.
+{%- endcomment -%}
+{%- if first_block.settings.image != blank -%}
+  <link
+    rel="preload"
+    as="image"
+    href="{{ first_block.settings.image | img_url: '1600x' }}"
+    imagesrcset="{{ first_block.settings.image | img_url: '640x' }} 640w,
+                 {{ first_block.settings.image | img_url: '960x' }} 960w,
+                 {{ first_block.settings.image | img_url: '1280x' }} 1280w,
+                 {{ first_block.settings.image | img_url: '1600x' }} 1600w,
+                 {{ first_block.settings.image | img_url: '2000x' }} 2000w,
+                 {{ first_block.settings.image | img_url: '2400x' }} 2400w"
+    imagesizes="100vw">
+{%- endif -%}
+
+<section
+  class="hero-slider-fullwidth"
+  id="hero-{{ section.id }}"
+  aria-roledescription="carousel"
+  aria-label="{{ section.settings.aria_label | default: 'Showcase' }}"
+  data-hero
+  data-autoplay="{{ section.settings.autoplay }}"
+  data-autoplay-delay="{{ section.settings.autoplay_delay }}">
+
+  {%- comment -%} 1. Marca de agua fija {%- endcomment -%}
   {% if section.settings.watermark_logo != blank %}
     <div class="slider-watermark-fixed">
-      <img src="{{ section.settings.watermark_logo | img_url: '300x' }}" alt="{{ shop.name }} Logo">
+      <img
+        src="{{ section.settings.watermark_logo | img_url: '300x' }}"
+        alt=""
+        width="120"
+        height="{{ 120 | times: section.settings.watermark_logo.height | divided_by: section.settings.watermark_logo.width }}"
+        loading="eager"
+        decoding="async">
     </div>
   {% endif %}
 
-  <div class="slider-wrapper-premium">
+  <div class="slider-wrapper-premium" aria-live="polite">
     {% for block in section.blocks %}
-      <div class="slide-item-premium {% if forloop.first %}is-active{% endif %}" 
-           {{ block.shopify_attributes }} 
-           data-index="{{ forloop.index0 }}"
-           style="align-items: {{ block.settings.vertical_align }};">
-        
-        {% comment %} 2. Responsive Image Container {% endcomment %}
+      {%- liquid
+        assign is_first = forloop.first
+        assign img = block.settings.image
+        assign img_m = block.settings.image_mobile
+      -%}
+
+      <div
+        class="slide-item-premium {% if is_first %}is-active{% endif %}"
+        {{ block.shopify_attributes }}
+        data-index="{{ forloop.index0 }}"
+        data-slide
+        role="group"
+        aria-roledescription="slide"
+        aria-label="{{ forloop.index }} / {{ section.blocks.size }}"
+        {% unless is_first %}aria-hidden="true"{% endunless %}
+        style="align-items: {{ block.settings.vertical_align }};">
+
+        {%- comment -%} 2. Imagen responsive {%- endcomment -%}
         <div class="slide-image-container">
           <picture>
-            {% comment %} Mobile Image (max-width: 767px) {% endcomment %}
-            {% if block.settings.image_mobile != blank %}
-              <source media="(max-width: 767px)" 
-                      srcset="{{ block.settings.image_mobile | img_url: '800x1200', crop: 'center' }}">
-            {% endif %}
-            
-            {% comment %} Desktop Image {% endcomment %}
-            {% if block.settings.image != blank %}
-              <img src="{{ block.settings.image | img_url: '2200x' }}" 
-                   alt="{{ block.settings.title | escape }}"
-                   class="slide-img-luxury"
-                   style="object-position: {{ block.settings.image_position }};">
-            {% else %}
+            {%- if img_m != blank -%}
+              {%- if is_first -%}
+                <source
+                  media="(max-width: 767px)"
+                  srcset="{{ img_m | img_url: '540x' }} 540w,
+                          {{ img_m | img_url: '750x' }} 750w,
+                          {{ img_m | img_url: '1080x' }} 1080w"
+                  sizes="100vw">
+              {%- else -%}
+                <source
+                  media="(max-width: 767px)"
+                  data-srcset="{{ img_m | img_url: '540x' }} 540w,
+                               {{ img_m | img_url: '750x' }} 750w,
+                               {{ img_m | img_url: '1080x' }} 1080w"
+                  sizes="100vw">
+              {%- endif -%}
+            {%- endif -%}
+
+            {%- if img != blank -%}
+              {%- capture srcset -%}
+                {{ img | img_url: '640x' }} 640w,
+                {{ img | img_url: '960x' }} 960w,
+                {{ img | img_url: '1280x' }} 1280w,
+                {{ img | img_url: '1600x' }} 1600w,
+                {{ img | img_url: '2000x' }} 2000w,
+                {{ img | img_url: '2400x' }} 2400w
+              {%- endcapture -%}
+
+              <img
+                {% if is_first %}
+                  src="{{ img | img_url: '1600x' }}"
+                  srcset="{{ srcset }}"
+                  fetchpriority="high"
+                  loading="eager"
+                {% else %}
+                  data-src="{{ img | img_url: '1600x' }}"
+                  data-srcset="{{ srcset }}"
+                  loading="lazy"
+                {% endif %}
+                sizes="100vw"
+                width="{{ img.width }}"
+                height="{{ img.height }}"
+                alt="{{ block.settings.title | default: block.settings.subheading | escape }}"
+                class="slide-img-luxury"
+                decoding="{% if is_first %}sync{% else %}async{% endif %}"
+                style="object-position: {{ block.settings.image_position }};">
+            {%- else -%}
               {{ 'lifestyle-1' | placeholder_svg_tag: 'placeholder-svg' }}
-            {% endif %}
+            {%- endif -%}
           </picture>
           <div class="slide-overlay-luxury" style="background: rgba(0,0,0,{{ block.settings.overlay_opacity }});"></div>
         </div>
 
-        {% comment %} 3. Floating Content Overlay {% endcomment %}
+        {%- comment -%} 3. Contenido flotante {%- endcomment -%}
         <div class="page-width content-alignment-wrapper" style="justify-content: {{ block.settings.horizontal_align }};">
           <div class="slide-content-premium text-{{ block.settings.horizontal_align }}">
             {% if block.settings.subheading != blank %}
               <span class="slide-subheading-premium animate-item">{{ block.settings.subheading | escape }}</span>
             {% endif %}
-            
+
             {% if block.settings.title != blank %}
-              <h2 class="slide-title-premium animate-item">{{ block.settings.title | escape }}</h2>
+              {%- comment -%}
+                Primer slide como h1 cuando la seccion lo tiene activado: la
+                home del V1 no tenia ningun h1 en toda la pagina.
+              {%- endcomment -%}
+              {%- if is_first and section.settings.first_slide_is_h1 -%}
+                <h1 class="slide-title-premium animate-item">{{ block.settings.title | escape }}</h1>
+              {%- else -%}
+                <h2 class="slide-title-premium animate-item">{{ block.settings.title | escape }}</h2>
+              {%- endif -%}
             {% endif %}
 
             {% if block.settings.button_label != blank %}
@@ -67,61 +171,63 @@
     {% endfor %}
   </div>
 
-  {% comment %} 4. Fixed Navigation Controls {% endcomment %}
-  <div class="slider-controls-fixed">
-    <div class="page-width controls-flex">
-      <div class="slider-arrows">
-        <button class="prev-slide" aria-label="Previous slide">
-          <svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="1" fill="none"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
-        </button>
-        <button class="next-slide" aria-label="Next slide">
-          <svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="1" fill="none"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-        </button>
-      </div>
-      
-      <div class="slider-dots">
-        {% for block in section.blocks %}
-          <span class="dot-item {% if forloop.first %}is-active{% endif %}" data-index="{{ forloop.index0 }}"></span>
-        {% endfor %}
+  {%- comment -%} 4. Controles {%- endcomment -%}
+  {%- if section.blocks.size > 1 -%}
+    <div class="slider-controls-fixed">
+      <div class="page-width controls-flex">
+        <div class="slider-arrows">
+          <button type="button" class="prev-slide" aria-label="{{ 'general.accessibility.previous' | t | default: 'Previous slide' }}" data-prev>
+            <svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="1" fill="none" aria-hidden="true" focusable="false"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+          </button>
+          <button type="button" class="next-slide" aria-label="{{ 'general.accessibility.next' | t | default: 'Next slide' }}" data-next>
+            <svg viewBox="0 0 24 24" width="30" height="30" stroke="currentColor" stroke-width="1" fill="none" aria-hidden="true" focusable="false"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+          </button>
+        </div>
+
+        <div class="slider-dots" role="tablist">
+          {% for block in section.blocks %}
+            <button
+              type="button"
+              class="dot-item {% if forloop.first %}is-active{% endif %}"
+              data-index="{{ forloop.index0 }}"
+              data-dot
+              role="tab"
+              aria-label="{{ forloop.index }}"
+              aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"></button>
+          {% endfor %}
+        </div>
       </div>
     </div>
-  </div>
+  {%- endif -%}
 </section>
 
 <style>
-  /* Force Full Width on Hero Slider */
+  /* Full bleed */
   .hero-slider-fullwidth {
-    width: 100vw !important;
+    width: 100vw;
     position: relative;
-    left: 50% !important;
-    right: 50% !important;
-    margin-left: -50vw !important;
-    margin-right: -50vw !important;
+    left: 50%;
+    right: 50%;
+    margin-left: -50vw;
+    margin-right: -50vw;
     overflow: hidden;
+    height: 100vh;
+    height: 100dvh; /* evita el salto por la barra del navegador en movil */
+    min-height: 600px;
+    background: #000;
   }
 
-  /* Ensure images cover the entire area */
-  .slide-image-container, 
+  .slide-image-container,
   .slide-img-luxury {
-    width: 100vw !important;
-    height: 100vh !important;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
   }
 
-  /* Maintain content within the safe area */
   .hero-slider-fullwidth .page-width {
-    max-width: 1200px; /* O el ancho de tu tema */
+    max-width: 1200px;
     margin: 0 auto;
-    padding: 0 20px;
-  }
-
-  /* Base Layout */
-  .hero-slider-fullwidth {
-    position: relative;
-    height: 100vh;
-    min-height: 600px;
-    background: #000;
-    overflow: hidden;
+    padding: 0 var(--space-sm);
   }
 
   .slider-wrapper-premium { height: 100%; width: 100%; position: relative; }
@@ -131,65 +237,72 @@
     top: 0; left: 0; width: 100%; height: 100%;
     opacity: 0;
     display: flex;
-    transition: opacity 1s cubic-bezier(0.4, 0, 0.2, 1);
     z-index: 1;
+    /* visibility:hidden saca los slides inactivos del arbol de accesibilidad
+       y del hit-testing. El retardo de 1s hace que no corte el fundido. */
+    visibility: hidden;
+    transition: opacity 1s var(--ease), visibility 0s linear 1s;
   }
 
-  .slide-item-premium.is-active { opacity: 1; z-index: 2; }
+  .slide-item-premium.is-active {
+    opacity: 1;
+    z-index: 2;
+    visibility: visible;
+    transition: opacity 1s var(--ease), visibility 0s linear 0s;
+  }
 
-  /* Background Media */
   .slide-image-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
-  .slide-img-luxury { width: 100%; height: 100%; object-fit: cover; }
   .slide-overlay-luxury { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 
-  /* Content Overlay */
   .content-alignment-wrapper { display: flex; width: 100%; position: relative; z-index: 10; }
-
-  .slide-content-premium { max-width: 650px; color: #fff; padding: 40px; }
+  .slide-content-premium { max-width: 650px; color: #fff; padding: var(--space-lg); }
 
   .slide-subheading-premium {
     display: block;
-    font-family: 'Quicksand', sans-serif;
-    font-size: 14px;
+    font-family: var(--font-brand);
+    font-size: var(--fs-meta);
     letter-spacing: 5px;
     text-transform: uppercase;
-    margin-bottom: 20px;
-    font-weight: 500;
+    margin-bottom: var(--space-sm);
+    font-weight: var(--fw-medium);
   }
 
   .slide-title-premium {
-    font-family: 'Quicksand', sans-serif;
+    font-family: var(--font-brand);
     font-size: clamp(40px, 6vw, 85px);
     line-height: 1.1;
-    font-weight: 300;
-    margin-bottom: 40px;
+    font-weight: var(--fw-light);
+    margin-bottom: var(--space-lg);
     letter-spacing: -2px;
+    color: #fff;
   }
 
   .btn-luxury-solid {
     display: inline-block;
     padding: 18px 50px;
     background: #fff;
-    color: #1a1a1a;
+    color: var(--ink);
     text-decoration: none;
-    font-family: 'Quicksand', sans-serif;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 2px;
+    font-family: var(--font-brand);
+    font-size: var(--fs-button);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-wide);
     text-transform: uppercase;
-    transition: all 0.3s ease;
+    transition: all var(--dur) ease;
+    min-height: var(--tap-min);
   }
 
-  .btn-luxury-solid:hover { background: #84746c; color: #fff; }
+  .btn-luxury-solid:hover { background: var(--brand); color: #fff; }
 
-  /* Navigation & Watermark */
   .slider-watermark-fixed {
     position: absolute;
-    top: 40px; left: 40px;
+    top: var(--space-lg); left: var(--space-lg);
     z-index: 19;
     width: 120px;
     opacity: 0.8;
   }
+
+  .slider-watermark-fixed img { width: 100%; height: auto; display: block; }
 
   .slider-controls-fixed {
     position: absolute;
@@ -198,60 +311,192 @@
   }
 
   .controls-flex { display: flex; align-items: center; justify-content: space-between; }
-  .slider-arrows { display: flex; gap: 20px; color: #fff; }
-  .slider-arrows button { background: none; border: none; color: inherit; cursor: pointer; padding: 0; transition: opacity 0.3s; }
-  .slider-arrows button:hover { color: #84746c; }
+  .slider-arrows { display: flex; gap: var(--space-sm); color: #fff; }
 
-  .slider-dots { display: flex; gap: 15px; }
-  .dot-item { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.3); cursor: pointer; transition: 0.3s; }
+  .slider-arrows button {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+    min-width: var(--tap-min);
+    min-height: var(--tap-min);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color var(--dur);
+  }
+
+  .slider-arrows button:hover { color: var(--brand); }
+
+  .slider-dots { display: flex; gap: var(--space-xs); }
+
+  .dot-item {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: var(--dur);
+  }
+
+  /* Area tactil de 44px sin agrandar el punto */
+  .dot-item::before {
+    content: '';
+    position: absolute;
+    width: var(--tap-min);
+    height: var(--tap-min);
+    transform: translate(-50%, -50%);
+  }
+
+  .dot-item { position: relative; }
   .dot-item.is-active { background: #fff; transform: scale(1.5); }
 
   @media (max-width: 767px) {
-    .hero-slider-fullwidth { height: 80vh; }
-    .slide-content-premium { padding: 20px; text-align: center !important; }
+    .hero-slider-fullwidth { height: 80vh; height: 80dvh; }
+    .slide-content-premium { padding: var(--space-sm); text-align: center !important; }
     .content-alignment-wrapper { justify-content: center !important; }
-    .slider-watermark-fixed { top: 20px; left: 20px; width: 80px; }
+    .slider-watermark-fixed { top: var(--space-sm); left: var(--space-sm); width: 80px; }
     .slider-dots { display: none; }
   }
 </style>
 
 <script>
-  document.addEventListener('DOMContentLoaded', function() {
-    const slides = document.querySelectorAll('#hero-{{ section.id }} .slide-item-premium');
-    const dots = document.querySelectorAll('#hero-{{ section.id }} .dot-item');
-    const nextBtn = document.querySelector('#hero-{{ section.id }} .next-slide');
-    const prevBtn = document.querySelector('#hero-{{ section.id }} .prev-slide');
-    let currentSlide = 0;
+(function () {
+  'use strict';
 
-    function showSlide(index) {
-      slides.forEach(s => s.classList.remove('is-active'));
-      dots.forEach(d => d.classList.remove('is-active'));
-      
-      slides[index].classList.add('is-active');
-      dots[index].classList.add('is-active');
-      currentSlide = index;
-    }
+  var root = document.getElementById('hero-{{ section.id }}');
+  if (!root) return;
 
-    nextBtn.addEventListener('click', () => {
-      let next = (currentSlide + 1) % slides.length;
-      showSlide(next);
+  var slides = Array.prototype.slice.call(root.querySelectorAll('[data-slide]'));
+  var dots   = Array.prototype.slice.call(root.querySelectorAll('[data-dot]'));
+  var next   = root.querySelector('[data-next]');
+  var prev   = root.querySelector('[data-prev]');
+
+  if (slides.length < 2) return;
+
+  var current = 0;
+  var timer   = null;
+  var delay   = parseInt(root.getAttribute('data-autoplay-delay'), 10) || 8000;
+  var wantsAutoplay = root.getAttribute('data-autoplay') === 'true';
+  var reduceMotion  = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* -----------------------------------------------------------------------
+     Carga diferida
+     Solo el primer slide trae src. El resto guarda las URLs en data-* y se
+     resuelven cuando toca, para no bajar 1,6 MB de golpe en la primera carga.
+     ----------------------------------------------------------------------- */
+  function hydrate(slide) {
+    if (!slide || slide.dataset.hydrated === 'true') return;
+    slide.dataset.hydrated = 'true';
+
+    slide.querySelectorAll('source[data-srcset]').forEach(function (source) {
+      source.srcset = source.dataset.srcset;
+      source.removeAttribute('data-srcset');
     });
 
-    prevBtn.addEventListener('click', () => {
-      let prev = (currentSlide - 1 + slides.length) % slides.length;
-      showSlide(prev);
+    var img = slide.querySelector('img[data-srcset], img[data-src]');
+    if (!img) return;
+
+    if (img.dataset.srcset) { img.srcset = img.dataset.srcset; img.removeAttribute('data-srcset'); }
+    if (img.dataset.src)    { img.src    = img.dataset.src;    img.removeAttribute('data-src'); }
+  }
+
+  /* Precarga el siguiente durante el tiempo muerto, para que el cambio no
+     ensene un hueco negro. Nunca antes de que la pagina haya cargado. */
+  function preloadNeighbour() {
+    var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 1200); };
+    idle(function () { hydrate(slides[(current + 1) % slides.length]); });
+  }
+
+  function show(index) {
+    if (index === current) return;
+
+    hydrate(slides[index]);
+
+    slides.forEach(function (slide, i) {
+      var active = i === index;
+      slide.classList.toggle('is-active', active);
+      slide.setAttribute('aria-hidden', String(!active));
     });
 
-    dots.forEach((dot, idx) => {
-      dot.addEventListener('click', () => showSlide(idx));
+    dots.forEach(function (dot, i) {
+      var active = i === index;
+      dot.classList.toggle('is-active', active);
+      dot.setAttribute('aria-selected', String(active));
     });
 
-    // Optional: Auto-rotation
-    setInterval(() => {
-      let next = (currentSlide + 1) % slides.length;
-      showSlide(next);
-    }, 8000);
+    current = index;
+    preloadNeighbour();
+  }
+
+  function goNext() { show((current + 1) % slides.length); }
+  function goPrev() { show((current - 1 + slides.length) % slides.length); }
+
+  /* -----------------------------------------------------------------------
+     Autoplay con freno
+     El V1 lanzaba un setInterval que no paraba nunca: seguia girando con el
+     raton encima, con la pestana oculta y con movimiento reducido activado.
+     ----------------------------------------------------------------------- */
+  function start() {
+    if (!wantsAutoplay || reduceMotion || timer) return;
+    timer = setInterval(goNext, delay);
+  }
+
+  function stop() {
+    if (!timer) return;
+    clearInterval(timer);
+    timer = null;
+  }
+
+  root.addEventListener('mouseenter', stop);
+  root.addEventListener('mouseleave', start);
+  root.addEventListener('focusin', stop);
+  root.addEventListener('focusout', start);
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stop(); else start();
   });
+
+  /* Controles */
+  if (next) next.addEventListener('click', function () { stop(); goNext(); });
+  if (prev) prev.addEventListener('click', function () { stop(); goPrev(); });
+
+  dots.forEach(function (dot, index) {
+    dot.addEventListener('click', function () { stop(); show(index); });
+  });
+
+  /* Teclado */
+  root.addEventListener('keydown', function (event) {
+    if (event.key === 'ArrowRight') { stop(); goNext(); }
+    else if (event.key === 'ArrowLeft') { stop(); goPrev(); }
+  });
+
+  /* Gesto tactil — el V1 no tenia swipe, que es como se navega un carrusel
+     en movil */
+  var startX = null;
+
+  root.addEventListener('touchstart', function (event) {
+    startX = event.changedTouches[0].clientX;
+    stop();
+  }, { passive: true });
+
+  root.addEventListener('touchend', function (event) {
+    if (startX === null) return;
+    var dx = event.changedTouches[0].clientX - startX;
+    if (Math.abs(dx) > 50) { if (dx < 0) goNext(); else goPrev(); }
+    startX = null;
+    start();
+  }, { passive: true });
+
+  /* Arranque */
+  if (document.readyState === 'complete') preloadNeighbour();
+  else window.addEventListener('load', preloadNeighbour);
+
+  start();
+})();
 </script>
 
 {% schema %}
@@ -264,6 +509,40 @@
       "id": "watermark_logo",
       "label": "Watermark Logo Overlay",
       "info": "Transparent PNG recommended."
+    },
+    {
+      "type": "text",
+      "id": "aria_label",
+      "label": "Accessible name for the carousel",
+      "default": "Showcase"
+    },
+    {
+      "type": "checkbox",
+      "id": "first_slide_is_h1",
+      "label": "Use the first slide title as the page H1",
+      "info": "Only affects the home page. Leave off if the H1 lives in another section.",
+      "default": false
+    },
+    {
+      "type": "header",
+      "content": "Autoplay"
+    },
+    {
+      "type": "checkbox",
+      "id": "autoplay",
+      "label": "Rotate automatically",
+      "info": "Always disabled for visitors who ask for reduced motion.",
+      "default": true
+    },
+    {
+      "type": "range",
+      "id": "autoplay_delay",
+      "label": "Seconds between slides",
+      "min": 4000,
+      "max": 15000,
+      "step": 1000,
+      "unit": "ms",
+      "default": 8000
     }
   ],
   "blocks": [
@@ -284,7 +563,7 @@
           "type": "image_picker",
           "id": "image_mobile",
           "label": "Mobile Image (Optional)",
-          "info": "Portrait aspect ratio (9:16) recommended."
+          "info": "Portrait aspect ratio (9:16) recommended. Without it, phones download the desktop image."
         },
         {
           "type": "select",

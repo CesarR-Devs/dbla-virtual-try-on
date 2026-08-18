@@ -40,9 +40,13 @@
                         {{ featured_image | img_url: '1200x' }} 1200w, 
                         {{ featured_image | img_url: '1600x' }} 1600w"
                 sizes="(min-width: 768px) 60vw, 100vw"
-                alt="{{ featured_image.alt | escape }}"
+                width="{{ featured_image.width }}"
+                height="{{ featured_image.height }}"
+                alt="{{ featured_image.alt | default: product.title | escape }}"
                 id="ProductPhotoImg"
                 loading="eager"
+                fetchpriority="high"
+                decoding="sync"
                 style="width: 100%; height: auto; object-fit: contain; max-height: 80vh;"
               >
             </a>
@@ -59,10 +63,16 @@
                     data-zoom="{{ image.src | img_url: '2048x' }}"
                     class="product-single__thumbnail"
                   >
-                    <img 
-                      src="{{ image.src | img_url: '300x300', crop: 'center' }}" 
-                      alt="{{ image.alt | escape }}"
+                    <img
+                      src="{{ image.src | img_url: '150x150', crop: 'center' }}"
+                      srcset="{{ image.src | img_url: '150x150', crop: 'center' }} 150w,
+                              {{ image.src | img_url: '300x300', crop: 'center' }} 300w"
+                      sizes="(min-width: 768px) 100px, 33vw"
+                      width="150"
+                      height="150"
+                      alt="{{ image.alt | default: product.title | escape }}"
                       loading="lazy"
+                      decoding="async"
                       class="thumbnail-image"
                     >
                   </a>
@@ -121,7 +131,12 @@
             <p itemprop="brand" class="product-single__vendor">{{ product.vendor }}</p>
           {% endif %}
 
-          <h3 itemprop="name" class="product-single__title newTitle">{{ product.title }}</h3>
+          {%- comment -%}
+            V1 usaba <h3> aqui y la ficha se quedaba sin ningun <h1>.
+            El CSS de mas abajo mantiene exactamente el aspecto que tenia el
+            h3, para que el arreglo sea semantico y no visual.
+          {%- endcomment -%}
+          <h1 itemprop="name" class="product-single__title newTitle">{{ product.title }}</h1>
 
           {% comment %} Hide price for "Ask for Price" products {% endcomment %}
           {% unless show_ask_price_button %}
@@ -233,6 +248,17 @@
 {% endif %}
 
 <style>
+  /* El titulo pasa de h3 a h1 por semantica. Estos valores replican los que
+     tenia como h3 en theme.scss (font-size em(24), fuente de cuerpo, negrita)
+     para que no cambie nada a la vista. */
+  .product-single__title {
+    font-family: inherit;
+    font-size: 1.5em;
+    font-weight: 700;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+
   /* Styling for "Ask for Price" button */
   .ask-price-button {
     display: inline-block;

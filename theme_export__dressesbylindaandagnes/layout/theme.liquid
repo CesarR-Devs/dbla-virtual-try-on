@@ -173,7 +173,12 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     <script src="{{ 'shopify_common.js' | shopify_asset_url }}" defer></script>
   {% endif %}
 
-  <script src="{{ 'masonry.pkgd.min.js' | asset_url }}" defer></script>
+  {%- comment -%}
+    Masonry eliminado en V2. Solo lo usaba la plantilla de coleccion, que
+    ademas cargaba una SEGUNDA copia desde unpkg.com. Ahora la coleccion es
+    una rejilla CSS con proporcion fija: mismo aspecto, cero JavaScript,
+    cero recalculo de maqueta segun cargan las imagenes.
+  {%- endcomment -%}
 
   <!-- Video Handling Scripts -->
   <script>
@@ -733,9 +738,11 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
   {% if template contains 'product' %}
     <script>
-      // Pre-loading product images, to avoid a lag when a thumbnail is clicked, or
-      // when a variant is selected that has a variant image.
-      Shopify.Image.preload({{ product.images | json }}, 'large');
+      // V2 — quitado Shopify.Image.preload({{ product.images | json }}, 'large').
+      // Descargaba TODAS las imagenes del producto en tamano large nada mas
+      // abrir la ficha (18 en un producto tipo) para ahorrar un parpadeo al
+      // pulsar una miniatura. Las miniaturas ya cargan en diferido y el
+      // navegador cachea la grande en cuanto se pide una vez.
 
       // Set a global variable for theme.js to use on product single init
       theme.productSingleObject = {{ product | json }};

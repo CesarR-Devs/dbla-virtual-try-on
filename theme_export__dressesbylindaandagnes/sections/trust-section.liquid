@@ -30,8 +30,14 @@
           <div class="why-media-container">
             {% if block.settings.image != blank %}
               {% comment %} Option 1: Custom Image {% endcomment %}
-              <img src="{{ block.settings.image | img_url: '200x200', crop: 'center' }}" 
-                   alt="{{ block.settings.title }}" 
+              <img src="{{ block.settings.image | img_url: '160x160', crop: 'center' }}"
+                   srcset="{{ block.settings.image | img_url: '160x160', crop: 'center' }} 160w,
+                           {{ block.settings.image | img_url: '320x320', crop: 'center' }} 320w"
+                   sizes="80px"
+                   width="160" height="160"
+                   alt=""
+                   loading="lazy"
+                   decoding="async"
                    class="why-custom-img">
             {% elsif block.settings.icon_svg != blank %}
               {% comment %} Option 2: SVG Code {% endcomment %}
