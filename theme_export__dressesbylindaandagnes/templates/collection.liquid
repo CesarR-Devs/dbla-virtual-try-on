@@ -1,25 +1,34 @@
 {% comment %}
   ============================================================================
-  COLECCION — Dresses by Linda and Agnes (V2)
+  COLECCION — Dresses by Linda and Agnes (V2.1)
   ============================================================================
-  El V1 era un muro de imagenes y nada mas: sin H1, sin nombre de vestido,
-  sin precio, sin ordenacion y sin contador. El unico texto de la pagina era
-  el boton "VIEW" que aparecia al pasar el raton (invisible en movil).
+  Muro masonry, como el original, pero conservando el orden de los productos.
 
-  Rendimiento medido en el V1 en /collections/all a 375px:
-    49 imagenes a 1000x1500 mostradas a 331px, ninguna con loading="lazy",
-    7 047 KB de imagenes, mas Masonry descargado de unpkg.com aunque el tema
-    ya trae masonry.pkgd.min.js.
+  Como se consigue cada cosa:
 
-  CAMBIO DE MAQUETA (el unico deliberado de la V2, ver CHANGELOG):
-  el muro tipo Pinterest pasa a rejilla de proporcion fija 2:3.
-  Motivo: con CSS multicolumna el orden se vuelve vertical (arriba saldrian
-  los productos 1, 9 y 17 en vez de 1, 2 y 3), y mantener Masonry obliga a
-  recalcular la maqueta segun cargan las imagenes, que es justo lo que
-  provoca el salto de contenido. La rejilla respeta el orden, reserva el
-  hueco antes de cargar y no necesita JavaScript.
-  2:3 es ademas la proporcion nativa de las fotos (1000x1500), asi que no
-  se recorta nada, y es la misma que ya usa la seccion de destacados.
+  ORDEN. Masonry con horizontalOrder: true coloca en secuencia y de izquierda
+  a derecha, asi que la primera fila es 1, 2, 3 y no 1, 9, 17 (que es lo que
+  pasa con CSS multicolumna).
+
+  SIN SALTOS. Cada tarjeta declara la proporcion real de su foto en --ar, que
+  sale de image.aspect_ratio en el servidor. El hueco esta reservado antes de
+  que la imagen empiece a bajar, asi que Masonry puede calcular la maqueta en
+  DOMContentLoaded sin esperar a que carguen las imagenes. El V1 esperaba a
+  imageLoaded de las 49 y recalculaba: de ahi el baile de la pagina.
+
+  SIN PETICION EXTERNA. Se usa el masonry.pkgd.min.js que ya vive en assets/.
+  El V1 cargaba ademas una segunda copia desde unpkg.com.
+
+  SIN JS TAMPOCO SE ROMPE. La maqueta base es una rejilla CSS normal; Masonry
+  solo la reordena en vertical cuando esta disponible.
+
+  Rendimiento del V1 en /collections/all a 375px, para comparar:
+    49 imagenes a 1000x1500 mostradas a 331px, ninguna diferida, 7 047 KB.
+
+  Nota: las clases NO se llaman .masonry-item a proposito. En el CSS
+  personalizado del admin (settings_data.json > platform_customizations)
+  hay dos reglas heredadas que apuntan a .masonry-grid / .masonry-item con
+  un grid-row-end: span 2 que pisaria esta maqueta.
 {% endcomment %}
 
 {% paginate collection.products by 24 %}
@@ -53,12 +62,27 @@
     </div>
   </div>
 
-  <div class="collection-grid">
+  {%- comment -%}
+    El padding vive en el envoltorio, NO en el muro. Con Masonry activo el
+    sizer va en position:absolute, y los porcentajes de un elemento absoluto
+    se resuelven contra la caja de RELLENO del contenedor, mientras que
+    Masonry mide su ancho de CONTENIDO. Con padding en el muro las dos
+    medidas no cuadran y Masonry calcula una columna de menos: verificado en
+    banco de pruebas, salian 2 columnas en un viewport de 1280px.
+  {%- endcomment -%}
+  <div class="gown-wall-wrap">
+    <div class="gown-wall" id="GownWall" data-wall>
+      {%- comment -%} Referencias de ancho y separacion para Masonry {%- endcomment -%}
+      <div class="gown-wall__sizer" aria-hidden="true"></div>
+      <div class="gown-wall__gutter" aria-hidden="true"></div>
+
     {% for product in collection.products %}
       {%- if product.featured_image == blank -%}{% continue %}{%- endif -%}
 
       {%- liquid
         assign img = product.featured_image
+        assign ratio = img.aspect_ratio | default: 0.6667
+
         assign show_colors = false
         if collection.handle == 'quinceanera'
           assign color_option = product.options_with_values | where: 'name', 'Color' | first
@@ -66,15 +90,23 @@
             assign show_colors = true
           endif
         endif
+
+        assign ask_for_price = false
+        for c in product.collections
+          if c.handle == 'ricca-sposa'
+            assign ask_for_price = true
+            break
+          endif
+        endfor
       -%}
 
-      <div class="collection-card">
+      <div class="gown-wall__item" style="--ar: {{ ratio }};">
         {%- comment -%}
           Toda la tarjeta es el enlace: en movil no hay hover, asi que el
           boton "VIEW" del V1 era inalcanzable hasta tocar la imagen.
         {%- endcomment -%}
-        <a href="{{ product.url | within: collection }}" class="collection-card__link">
-          <div class="collection-card__media">
+        <a href="{{ product.url | within: collection }}" class="gown-card">
+          <div class="gown-card__media">
             <img
               src="{{ img | img_url: '500x' }}"
               srcset="{{ img | img_url: '300x' }} 300w,
@@ -86,7 +118,7 @@
               width="{{ img.width }}"
               height="{{ img.height }}"
               alt="{{ img.alt | default: product.title | escape }}"
-              class="collection-card__image"
+              class="gown-card__image"
               {% if forloop.index <= 3 %}
                 loading="eager" fetchpriority="{% if forloop.first %}high{% else %}auto{% endif %}"
               {% else %}
@@ -95,38 +127,30 @@
               decoding="async">
 
             {%- if show_colors -%}
-              <div class="collection-card__colors">
+              <div class="gown-card__colors">
                 <span>More colors available</span>
               </div>
             {%- endif -%}
 
-            <div class="collection-card__overlay" aria-hidden="true">
-              <span class="collection-card__cta">View</span>
+            <div class="gown-card__overlay" aria-hidden="true">
+              <span class="gown-card__cta">View</span>
             </div>
           </div>
 
-          <div class="collection-card__info">
-            <h2 class="collection-card__title">{{ product.title }}</h2>
+          <div class="gown-card__info">
+            <h2 class="gown-card__title">{{ product.title }}</h2>
 
             {%- comment -%}
               Los vestidos de Ricca Sposa se venden bajo consulta y en la
               ficha se oculta el precio. Aqui se hace lo mismo para no
               anunciar una cifra que luego no aparece.
             {%- endcomment -%}
-            {%- assign ask_for_price = false -%}
-            {%- for c in product.collections -%}
-              {%- if c.handle == 'ricca-sposa' -%}
-                {%- assign ask_for_price = true -%}
-                {%- break -%}
-              {%- endif -%}
-            {%- endfor -%}
-
-            <p class="collection-card__price">
+            <p class="gown-card__price">
               {%- if ask_for_price -%}
-                <span class="collection-card__ask">Ask for price</span>
+                <span class="gown-card__ask">Ask for price</span>
               {%- elsif product.compare_at_price > product.price -%}
-                <span class="collection-card__price--sale">{{ product.price | money_without_trailing_zeros }}</span>
-                <s class="collection-card__price--was">{{ product.compare_at_price | money_without_trailing_zeros }}</s>
+                <span class="gown-card__price--sale">{{ product.price | money_without_trailing_zeros }}</span>
+                <s class="gown-card__price--was">{{ product.compare_at_price | money_without_trailing_zeros }}</s>
               {%- else -%}
                 {{ product.price | money_without_trailing_zeros }}
               {%- endif -%}
@@ -154,6 +178,7 @@
         </div>
       </div>
     {% endfor %}
+    </div>
   </div>
 
   {% if paginate.pages > 1 %}
@@ -183,7 +208,7 @@
   }
 
   .collection-description {
-    font-family: var(--font-brand);
+    font-family: var(--font-body);
     font-size: var(--fs-body);
     font-weight: var(--fw-light);
     color: var(--ink-soft);
@@ -204,7 +229,7 @@
   }
 
   .collection-count {
-    font-family: var(--font-brand);
+    font-family: var(--font-body);
     font-size: var(--fs-eyebrow);
     letter-spacing: var(--ls-wide);
     text-transform: uppercase;
@@ -212,14 +237,10 @@
     margin: 0;
   }
 
-  .collection-sort {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2xs);
-  }
+  .collection-sort { display: flex; align-items: center; gap: var(--space-2xs); }
 
   .collection-sort__label {
-    font-family: var(--font-brand);
+    font-family: var(--font-body);
     font-size: var(--fs-eyebrow);
     letter-spacing: var(--ls-tight);
     text-transform: uppercase;
@@ -227,7 +248,7 @@
   }
 
   .collection-sort__select {
-    font-family: var(--font-brand);
+    font-family: var(--font-body);
     font-size: var(--fs-meta);
     color: var(--ink);
     background: var(--surface);
@@ -239,35 +260,75 @@
   }
 
   /* ==========================================================================
-     Rejilla
+     El muro
+     --------------------------------------------------------------------------
+     Estado base (sin JS o antes de que Masonry arranque): rejilla normal, en
+     orden y perfectamente usable. Masonry solo cambia la posicion vertical.
      ========================================================================== */
-  .collection-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-sm);
+  .gown-wall-wrap {
     max-width: 1200px;
     margin: 0 auto;
     padding: var(--space-xs);
   }
 
-  .collection-card__link {
-    display: block;
-    text-decoration: none;
-    color: inherit;
+  .gown-wall {
+    --wall-cols: 3;
+    --wall-gap: 20px;
+
+    display: grid;
+    grid-template-columns: repeat(var(--wall-cols), 1fr);
+    gap: var(--wall-gap);
+    align-items: start;
   }
 
-  .collection-card__media {
+  /* Referencias que lee Masonry. No ocupan sitio en la rejilla. */
+  .gown-wall__sizer,
+  .gown-wall__gutter { display: none; }
+
+  /* Con Masonry activo se pasa a posicionamiento absoluto y las referencias
+     vuelven al flujo para que pueda medirlas. */
+  .gown-wall.is-masonry {
+    display: block;
     position: relative;
-    /* Reserva el hueco antes de que cargue la imagen: sin esto la pagina
-       salta segun van llegando. 2:3 es la proporcion nativa de las fotos. */
-    aspect-ratio: 2 / 3;
+  }
+
+  .gown-wall.is-masonry .gown-wall__sizer,
+  .gown-wall.is-masonry .gown-wall__gutter {
+    display: block;
+    position: absolute;
+    top: 0;
+    height: 0;
+  }
+
+  .gown-wall.is-masonry .gown-wall__sizer {
+    width: calc((100% - (var(--wall-cols) - 1) * var(--wall-gap)) / var(--wall-cols));
+  }
+
+  .gown-wall.is-masonry .gown-wall__gutter { width: var(--wall-gap); }
+
+  .gown-wall.is-masonry .gown-wall__item {
+    width: calc((100% - (var(--wall-cols) - 1) * var(--wall-gap)) / var(--wall-cols));
+    margin-bottom: var(--wall-gap);
+  }
+
+  /* ==========================================================================
+     Tarjeta
+     ========================================================================== */
+  .gown-card { display: block; text-decoration: none; color: inherit; }
+
+  .gown-card__media {
+    position: relative;
+    /* --ar viene de image.aspect_ratio: cada foto reserva SU hueco, no uno
+       recortado a una proporcion comun. Eso es lo que da el muro irregular
+       sin que la pagina baile al cargar. */
+    aspect-ratio: var(--ar, 0.6667);
     overflow: hidden;
     background: var(--surface-sunken);
     box-shadow: var(--shadow-card);
     transition: transform var(--dur) ease, box-shadow var(--dur) ease;
   }
 
-  .collection-card__image {
+  .gown-card__image {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -275,14 +336,14 @@
     transition: transform var(--dur-image) ease;
   }
 
-  .collection-card__link:hover .collection-card__media {
+  .gown-card:hover .gown-card__media {
     transform: translateY(-6px);
     box-shadow: var(--shadow-card-hover);
   }
 
-  .collection-card__link:hover .collection-card__image { transform: scale(1.03); }
+  .gown-card:hover .gown-card__image { transform: scale(1.03); }
 
-  .collection-card__colors {
+  .gown-card__colors {
     position: absolute;
     inset: auto 0 0 0;
     background: var(--brand-50);
@@ -293,15 +354,15 @@
     pointer-events: none;
   }
 
-  .collection-card__colors span {
+  .gown-card__colors span {
     color: #fff;
-    font-family: var(--font-brand);
+    font-family: var(--font-body);
     font-size: var(--fs-eyebrow);
     font-weight: var(--fw-medium);
     letter-spacing: 0.5px;
   }
 
-  .collection-card__overlay {
+  .gown-card__overlay {
     position: absolute;
     inset: 0;
     background: var(--overlay-hover);
@@ -312,15 +373,15 @@
     transition: opacity var(--dur) ease;
   }
 
-  .collection-card__link:hover .collection-card__overlay,
-  .collection-card__link:focus-visible .collection-card__overlay { opacity: 1; }
+  .gown-card:hover .gown-card__overlay,
+  .gown-card:focus-visible .gown-card__overlay { opacity: 1; }
 
-  .collection-card__cta {
+  .gown-card__cta {
     background: var(--brand);
     color: #fff;
     padding: var(--btn-py) var(--space-lg);
     border-radius: var(--radius-sm);
-    font-family: var(--font-brand);
+    font-family: var(--font-body);
     font-weight: var(--fw-semibold);
     font-size: var(--fs-body);
     letter-spacing: var(--ls-tight);
@@ -328,16 +389,14 @@
     box-shadow: var(--shadow-btn);
   }
 
-  /* ==========================================================================
-     Nombre y precio — el V1 no los mostraba
-     ========================================================================== */
-  .collection-card__info {
+  /* Nombre y precio — el V1 no los mostraba */
+  .gown-card__info {
     padding: var(--space-xs) 4px var(--space-2xs);
     text-align: center;
   }
 
-  .collection-card__title {
-    font-family: var(--font-brand);
+  .gown-card__title {
+    font-family: var(--font-body);
     font-size: var(--fs-meta);
     font-weight: var(--fw-semibold);
     text-transform: uppercase;
@@ -347,39 +406,32 @@
     line-height: 1.4;
   }
 
-  .collection-card__price {
-    font-family: var(--font-brand);
+  .gown-card__price {
+    font-family: var(--font-body);
     font-size: var(--fs-meta);
     font-weight: var(--fw-light);
     color: var(--brand);
     margin: 0;
   }
 
-  .collection-card__price--was {
-    color: var(--ink-faint);
-    margin-left: 6px;
-    opacity: 0.7;
-  }
-
-  .collection-card__ask {
-    font-style: italic;
-    color: var(--ink-faint);
-  }
+  .gown-card__price--was { color: var(--ink-faint); margin-left: 6px; opacity: 0.7; }
+  .gown-card__ask { font-style: italic; color: var(--ink-faint); }
 
   /* ==========================================================================
-     Responsive — un solo juego de breakpoints, alineado con los tokens
+     Responsive — el numero de columnas es una sola variable, que es tambien
+     la que lee Masonry para calcular el ancho de columna.
      ========================================================================== */
   @media (max-width: 991px) {
-    .collection-grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-xs); }
+    .gown-wall { --wall-cols: 2; --wall-gap: 15px; }
   }
 
   @media (max-width: 599px) {
-    .collection-grid { grid-template-columns: 1fr; gap: var(--space-sm); }
+    .gown-wall { --wall-cols: 1; --wall-gap: 20px; }
     .collection-header { padding: var(--space-sm) var(--space-xs); }
     .collection-toolbar { justify-content: center; }
 
     /* Sin hover en tactil: el velo y el boton solo estorban */
-    .collection-card__overlay { display: none; }
+    .gown-card__overlay { display: none; }
   }
 
   .pagination {
@@ -388,6 +440,93 @@
     text-align: center;
   }
 </style>
+
+{%- comment -%}
+  Masonry desde el asset del tema. El V1 cargaba ademas una copia de
+  unpkg.com y no usaba horizontalOrder, que es justo lo que conserva el orden.
+{%- endcomment -%}
+<script src="{{ 'masonry.pkgd.min.js' | asset_url }}" defer></script>
+
+<script>
+(function () {
+  'use strict';
+
+  var wall = document.getElementById('GownWall');
+  if (!wall || !wall.querySelector('.gown-wall__item')) return;
+
+  var msnry = null;
+
+  function columns() {
+    return parseInt(getComputedStyle(wall).getPropertyValue('--wall-cols'), 10) || 1;
+  }
+
+  function init() {
+    if (typeof Masonry === 'undefined') return;
+
+    /* Con una sola columna el muro es una lista: Masonry no aporta nada y
+       ademas evita posicionar en absoluto en el caso mas comun en movil. */
+    if (columns() < 2) { destroy(); return; }
+
+    if (msnry) { msnry.layout(); return; }
+
+    wall.classList.add('is-masonry');
+    msnry = new Masonry(wall, {
+      itemSelector: '.gown-wall__item',
+      columnWidth: '.gown-wall__sizer',
+      gutter: '.gown-wall__gutter',
+      horizontalOrder: true,   // 1, 2, 3 en la primera fila. Sin esto el orden se pierde.
+      transitionDuration: 0
+    });
+  }
+
+  function destroy() {
+    if (!msnry) return;
+    msnry.destroy();
+    msnry = null;
+    wall.classList.remove('is-masonry');
+  }
+
+  function relayout() {
+    if (columns() < 2) { destroy(); return; }
+    if (!msnry) { init(); return; }
+    msnry.layout();
+  }
+
+  /* Arranque. No hace falta esperar a las imagenes: cada tarjeta ya reserva
+     su altura con aspect-ratio, asi que las posiciones salen bien a la
+     primera. El V1 esperaba a que cargaran las 49 y por eso saltaba.
+     masonry.pkgd.min.js va con defer, asi que ya se ha ejecutado cuando
+     salta DOMContentLoaded; el reintento en load cubre el caso raro de que
+     el asset llegue tarde. */
+  function boot() {
+    if (typeof Masonry === 'undefined') {
+      window.addEventListener('load', init, { once: true });
+      return;
+    }
+    init();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  /* Las fuentes pueden cambiar cuantas lineas ocupa el nombre del vestido. */
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(relayout);
+  }
+
+  var resizeTimer;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(relayout, 150);
+  });
+
+  /* Red de seguridad: si alguna foto no trae proporcion, su hueco se ajusta
+     al cargar y hay que recolocar. */
+  wall.addEventListener('load', function (event) {
+    if (event.target.tagName === 'IMG') relayout();
+  }, true);
+})();
+</script>
 
 {%- if settings.product_sorting_enable -%}
   <script>
