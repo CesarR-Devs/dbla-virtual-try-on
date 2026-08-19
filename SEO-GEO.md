@@ -59,19 +59,19 @@ Los tres agujeros más caros:
 | Autoridad y confianza | 80 | 10 | 8,0 |
 | **Total** | | | **64** |
 
-**Proyección tras V2.3 + V3 (implementado en este repo): ~91 / 100 — Excellent**
+**Proyección tras V2.3 + V3 (implementado en este repo): ~92 / 100 — Excellent**
 
 | Categoría | Antes | Después | Qué lo mueve |
 |---|---|---|---|
 | Rastreo e indexación | 65 | 100 | robots.txt, breadcrumbs, noindex en búsqueda y carrito |
 | Fundamentos técnicos | 62 | 95 | peso de imágenes, scroll horizontal, consola limpia |
 | Optimización on-page | 45 | 90 | H1, títulos, descripciones, descripción de colección visible |
-| Contenido y E-E-A-T | 80 | 70 | **baja**: se retira el `aggregateRating` inflado y quedan al descubierto las carencias reales de contenido |
+| Contenido y E-E-A-T | 80 | 75 | **baja**: se retira el `aggregateRating` inflado y quedan al descubierto las carencias reales de contenido |
 | Autoridad y confianza | 80 | 90 | entidad única, `Product` en los 258 productos |
 
-**Lo que impide que suba de 91**: profundidad de contenido. El técnico ya no es
-el cuello de botella; lo es que las colecciones tienen 200 palabras, el blog
-lleva 9 artículos sin cadencia y hay 23 imágenes rotas en producción.
+**Lo que impide que suba de 92**: profundidad de contenido. El técnico ya no es
+el cuello de botella; lo es que las colecciones tienen 200 palabras y el blog
+lleva 9 artículos sin cadencia.
 
 > El índice mide **preparación**, no posiciones. No incluye competencia ni
 > cambios de algoritmo.
@@ -351,7 +351,7 @@ dijo**. GEO es, para este negocio, gestión de reputación.
 
 ### Bloqueantes críticos — hechos en V3
 
-Hallazgos 1, 2, 3, 4, 5, 8. Recuperación estimada: **de 64 a ~88**.
+Hallazgos 1, 2, 3, 4, 5, 8, 10. Recuperación estimada: **de 64 a ~89**.
 
 Nada que hacer salvo subir el tema y validar.
 
@@ -359,7 +359,6 @@ Nada que hacer salvo subir el tema y validar.
 
 | Acción | Hallazgo | Por qué |
 |---|---|---|
-| Re-subir las 23 imágenes rotas | 9 | La página que prueba la calidad de construcción está vacía |
 | Ampliar las 6 descripciones de colección a 400-600 palabras | 11 | Ahora **sí se pintan**: el contenido que escribas se ve y cuenta |
 | Poner *Ricca Sposa authorized retailer* en el título y la descripción de esa colección | Cluster 3 | Término de marca con intención de compra y sin competencia |
 | Crear `/pages/made-in-usa` | Cluster 2 | Es la cuña competitiva, y hoy no hay página que la ocupe |

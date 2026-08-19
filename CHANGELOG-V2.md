@@ -219,26 +219,13 @@ componentes se creían móviles y otros de escritorio**.
 
 ## Pendiente de ti
 
-### 1. Dos páginas tienen imágenes rotas **ahora mismo en producción**
+### 1. ~~Imágenes rotas~~ — descartado
 
-No lo ha causado la V2: los ficheros no existen en el tema `t/22`, ni en `t/20`,
-ni en `t/18`. Se perdieron en alguna migración anterior. Hay que volver a subirlos
-a `assets/` o reescribir esas páginas.
+Comprobado por Cesar: las imágenes están y se ven.
 
-**`/pages/quality-construction-of-dresses`** — 8 de 10 imágenes rotas:
-```
-3_1pages.jpg   4_3_page.jpg   Ykk-zipper.jpg   horsehair.jpg
-bead_picture_1.JPG   bead_picture_2.JPG   bead_picture_3.JPG   bead_picture_4.JPG
-```
-
-**`/pages/new-contact`** — 15 de 17 imágenes rotas:
-```
-1.png  2.png  3.png  4.png  5.png  6.png  7.png
-8.png  9.png  10.png  11.png  12.png  13.png  14.png  16.png
-```
-
-### 2. Verificación en un tema no publicado
-Ver [DEPLOY.md](DEPLOY.md).
+### 2. Verificación funcional — hecha
+Los siete puntos de la lista funcional de [DEPLOY.md](DEPLOY.md) pasan:
+carrito, Easify, Ricca Sposa, HulkApps, EComposer, carrito completo y buscador.
 
 ### 3. Decisiones que te corresponden
 Las tres decisiones que quedaban abiertas están resueltas en V2.1, al final de

@@ -86,14 +86,15 @@ templates/list-collections.liquid      templates/product.liquid
 Marca cada punto sobre la previsualización de `V2 — dev`.
 
 ### Funcional — lo que mueve dinero
-- [ ] Añadir un vestido al carrito desde una ficha normal → aparece la
+**Verificado por Cesar el 2026-08-18: los siete puntos pasan.**
+- [x] Añadir un vestido al carrito desde una ficha normal → aparece la
       notificación verde y sube el contador del header.
-- [ ] Opciones de **Easify Product Options** se pintan y se envían con el pedido.
-- [ ] Un producto de **Ricca Sposa** muestra *Ask for price* y no precio.
-- [ ] Formularios de **HulkApps** (contacto, medidas) envían.
-- [ ] Página construida con **EComposer** carga igual que ahora.
-- [ ] Carrito: cantidades, eliminar línea, notas de pedido, ir a pago.
-- [ ] Buscador del header devuelve resultados.
+- [x] Opciones de **Easify Product Options** se pintan y se envían con el pedido.
+- [x] Un producto de **Ricca Sposa** muestra *Ask for price* y no precio.
+- [x] Formularios de **HulkApps** (contacto, medidas) envían.
+- [x] Página construida con **EComposer** carga igual que ahora.
+- [x] Carrito: cantidades, eliminar línea, notas de pedido, ir a pago.
+- [x] Buscador del header devuelve resultados.
 
 ### Header y navegación
 - [ ] Los 17 elementos del menú aparecen, con sus 3 niveles
