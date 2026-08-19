@@ -97,7 +97,14 @@
         "@type": "SearchAction",
         "target": {
           "@type": "EntryPoint",
-          "urlTemplate": {{ shop_url | append: '/search?q={search_term_string}' | json }}
+          {%- comment -%}
+            El marcador de busqueda NO puede ir dentro de una cadena de
+            Liquid: el tokenizador de Shopify busca el cierre de la variable
+            sin respetar las comillas, se traga la llave del marcador y aborta
+            con "Variable ... was not properly terminated". Por eso va en un
+            bloque literal.
+          {%- endcomment -%}
+          "urlTemplate": "{{ shop_url }}/search?q={% raw %}{search_term_string}{% endraw %}"
         },
         "query-input": "required name=search_term_string"
       }

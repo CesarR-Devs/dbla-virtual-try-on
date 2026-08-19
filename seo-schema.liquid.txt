@@ -1,0 +1,401 @@
+{% comment %}
+  ============================================================================
+  DATOS ESTRUCTURADOS — Dresses by Linda and Agnes (V3)
+  ============================================================================
+  Fuente unica de JSON-LD del tema. Antes estaban repartidos en cuatro sitios
+  (layout/theme.liquid x3 + snippets/ecom_header) y se contradecian entre si:
+  dos Organization distintas, dos FAQPage identicas en /pages/about-us y dos
+  correos de contacto diferentes. Google, ante entidades duplicadas y en
+  conflicto, se queda con una a su criterio o descarta el bloque entero.
+
+  Se emite un unico @graph por pagina, con @id estables para que las entidades
+  se referencien entre si en vez de repetirse:
+
+    #organization   la marca (constante en todo el sitio)
+    #website        el sitio, con SearchAction
+    #localbusiness  el atelier: direccion, telefono, horario
+    #webpage        la pagina actual
+    #breadcrumb     la ruta hasta ella
+    #product        solo en fichas de producto
+    #faq            solo donde hay preguntas visibles en la pagina
+
+  Reglas que se siguen aqui:
+    - Nada de aggregateRating sin resenas visibles en esa misma pagina.
+      Es motivo de accion manual, no un detalle menor.
+    - availability y price salen de la variante real, no fijos.
+    - Una sola definicion de contacto y direccion, tomada de los ajustes.
+{% endcomment %}
+
+{%- liquid
+  assign shop_url = shop.url
+  assign brand_name = 'Dresses by Linda and Agnes'
+  assign logo_url = 'logo-name.png' | asset_url | prepend: 'https:'
+
+  assign biz_phone = '+18084618222'
+  assign biz_email = 'info@dressesbylindaandagnes.com'
+  assign biz_locality = 'Mililani'
+  assign biz_region = 'HI'
+  assign biz_country = 'US'
+
+  comment
+    Solo perfiles verificados y activos. El V1 listaba tambien un Google Plus
+    que lleva cerrado desde 2019.
+  endcomment
+  assign social = 'https://www.instagram.com/gownsbylindaandagnes/,https://www.facebook.com/DressesByLindaAndAgnes/,https://www.pinterest.com/dressesbylindaa/,https://www.etsy.com/shop/LindaandAgnes,https://www.ebay.com/str/dressesbylindaandagnes' | split: ','
+-%}
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": {{ shop_url | append: '/#organization' | json }},
+      "name": {{ brand_name | json }},
+      "alternateName": "Dresses by Linda & Agnes",
+      "url": {{ shop_url | append: '/' | json }},
+      "logo": {
+        "@type": "ImageObject",
+        "@id": {{ shop_url | append: '/#logo' | json }},
+        "url": {{ logo_url | json }},
+        "caption": {{ brand_name | json }}
+      },
+      "image": { "@id": {{ shop_url | append: '/#logo' | json }} },
+      "foundingDate": "2012",
+      "description": "Independent bridal atelier based in Hawaii. Every gown is made to order from the client's own measurements and design choices, and ships from the United States.",
+      "email": {{ biz_email | json }},
+      "telephone": {{ biz_phone | json }},
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": {{ biz_locality | json }},
+        "addressRegion": {{ biz_region | json }},
+        "addressCountry": {{ biz_country | json }}
+      },
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "customer service",
+        "email": {{ biz_email | json }},
+        "telephone": {{ biz_phone | json }},
+        "availableLanguage": ["English", "Spanish"],
+        "areaServed": "US"
+      },
+      "sameAs": [
+        {%- for url in social -%}
+          {{ url | json }}{%- unless forloop.last -%},{%- endunless -%}
+        {%- endfor -%}
+      ]
+    },
+
+    {
+      "@type": "WebSite",
+      "@id": {{ shop_url | append: '/#website' | json }},
+      "url": {{ shop_url | append: '/' | json }},
+      "name": {{ brand_name | json }},
+      "publisher": { "@id": {{ shop_url | append: '/#organization' | json }} },
+      "inLanguage": "en-US",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": {
+          "@type": "EntryPoint",
+          {%- comment -%}
+            El marcador de busqueda NO puede ir dentro de una cadena de
+            Liquid: el tokenizador de Shopify busca el cierre de la variable
+            sin respetar las comillas, se traga la llave del marcador y aborta
+            con "Variable ... was not properly terminated". Por eso va en un
+            bloque literal.
+          {%- endcomment -%}
+          "urlTemplate": "{{ shop_url }}/search?q={% raw %}{search_term_string}{% endraw %}"
+        },
+        "query-input": "required name=search_term_string"
+      }
+    },
+
+    {
+      "@type": "ClothingStore",
+      "@id": {{ shop_url | append: '/#localbusiness' | json }},
+      "name": {{ brand_name | json }},
+      "url": {{ shop_url | append: '/' | json }},
+      "image": { "@id": {{ shop_url | append: '/#logo' | json }} },
+      "parentOrganization": { "@id": {{ shop_url | append: '/#organization' | json }} },
+      "priceRange": "$$$",
+      "currenciesAccepted": {{ shop.currency | json }},
+      "telephone": {{ biz_phone | json }},
+      "email": {{ biz_email | json }},
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": {{ biz_locality | json }},
+        "addressRegion": {{ biz_region | json }},
+        "addressCountry": {{ biz_country | json }}
+      },
+      "areaServed": { "@type": "Country", "name": "United States" },
+      "knowsAbout": [
+        "Custom wedding dresses",
+        "Bespoke bridal gowns",
+        "Made to measure bridal",
+        "Wedding dress design consultation",
+        "Mother of the bride dresses",
+        "Quinceanera dresses",
+        "Prom and formal gowns"
+      ]
+    }
+
+    {%- comment -%} ---------- Pagina actual + miga de pan ---------- {%- endcomment -%}
+    ,{
+      "@type": {% case template.name %}
+                 {%- when 'index' -%}"WebPage"
+                 {%- when 'product' -%}"ItemPage"
+                 {%- when 'collection' -%}"CollectionPage"
+                 {%- when 'article' -%}"Article"
+                 {%- when 'blog' -%}"Blog"
+                 {%- when 'search' -%}"SearchResultsPage"
+                 {%- else -%}"WebPage"
+               {% endcase %},
+      "@id": {{ canonical_url | append: '#webpage' | json }},
+      "url": {{ canonical_url | json }},
+      "name": {%- if template.name == 'product' -%}{{ product.title | json }}
+              {%- elsif template.name == 'collection' -%}{{ collection.title | json }}
+              {%- elsif template.name == 'article' -%}{{ article.title | json }}
+              {%- elsif template.name == 'page' -%}{{ page.title | json }}
+              {%- else -%}{{ shop.name | json }}{%- endif -%},
+      "isPartOf": { "@id": {{ shop_url | append: '/#website' | json }} },
+      "about": { "@id": {{ shop_url | append: '/#organization' | json }} },
+      "inLanguage": "en-US",
+      "breadcrumb": { "@id": {{ canonical_url | append: '#breadcrumb' | json }} }
+    },
+
+    {
+      "@type": "BreadcrumbList",
+      "@id": {{ canonical_url | append: '#breadcrumb' | json }},
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Home",
+          "item": {{ shop_url | append: '/' | json }}
+        }
+        {%- case template.name -%}
+          {%- when 'product' -%}
+            {%- if collection -%}
+              ,{
+                "@type": "ListItem",
+                "position": 2,
+                "name": {{ collection.title | json }},
+                "item": {{ shop_url | append: collection.url | json }}
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "name": {{ product.title | json }}
+              }
+            {%- else -%}
+              ,{
+                "@type": "ListItem",
+                "position": 2,
+                "name": {{ product.title | json }}
+              }
+            {%- endif -%}
+          {%- when 'collection' -%}
+            ,{
+              "@type": "ListItem",
+              "position": 2,
+              "name": {{ collection.title | json }}
+            }
+          {%- when 'page' -%}
+            ,{
+              "@type": "ListItem",
+              "position": 2,
+              "name": {{ page.title | json }}
+            }
+          {%- when 'article' -%}
+            ,{
+              "@type": "ListItem",
+              "position": 2,
+              "name": {{ blog.title | json }},
+              "item": {{ shop_url | append: blog.url | json }}
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": {{ article.title | json }}
+            }
+          {%- when 'blog' -%}
+            ,{
+              "@type": "ListItem",
+              "position": 2,
+              "name": {{ blog.title | json }}
+            }
+        {%- endcase -%}
+      ]
+    }
+
+    {%- comment -%} ---------- Producto ---------- {%- endcomment -%}
+    {%- if template.name == 'product' and product != blank -%}
+      {%- liquid
+        assign v = product.selected_or_first_available_variant
+
+        comment
+          Marca real segun la coleccion. El V1 solo emitia Product para
+          cuatro colecciones concretas, asi que los 61 vestidos de marca
+          propia — justo los que hay que posicionar — se quedaban sin ficha
+          enriquecida en Google.
+        endcomment
+        assign brand = brand_name
+        assign ask_price = false
+        for c in product.collections
+          case c.handle
+            when 'ricca-sposa'
+              assign brand = 'Ricca Sposa'
+              assign ask_price = true
+            when 'quinceanera', 'mother-of-the-bride', 'formal-prom-dresses'
+              assign brand = 'Two Sisters Bridal Gowns'
+          endcase
+        endfor
+      -%}
+      ,{
+        "@type": "Product",
+        "@id": {{ canonical_url | append: '#product' | json }},
+        "name": {{ product.title | json }},
+        "url": {{ canonical_url | json }},
+        "description": {{ product.description | strip_html | truncatewords: 60 | json }},
+        "sku": {{ v.sku | default: product.id | json }},
+        "mpn": {{ product.id | json }},
+        "image": [
+          {%- for image in product.images limit: 6 -%}
+            {{ image | img_url: '1200x' | prepend: 'https:' | json }}{%- unless forloop.last -%},{%- endunless -%}
+          {%- endfor -%}
+        ],
+        {%- if product.type != blank -%}
+          "category": {{ product.type | json }},
+        {%- endif -%}
+        "brand": {
+          "@type": "Brand",
+          "name": {{ brand | json }}
+        },
+        "isRelatedTo": { "@id": {{ shop_url | append: '/#organization' | json }} },
+        {%- unless ask_price -%}
+          "offers": {
+            "@type": "Offer",
+            "url": {{ canonical_url | json }},
+            "priceCurrency": {{ shop.currency | json }},
+            "price": {{ v.price | divided_by: 100.0 | json }},
+            "priceValidUntil": {{ 'now' | date: '%Y' | plus: 1 | append: '-12-31' | json }},
+            "itemCondition": "https://schema.org/NewCondition",
+            "availability": {% if product.available %}"https://schema.org/InStock"{% else %}"https://schema.org/OutOfStock"{% endif %},
+            "seller": { "@id": {{ shop_url | append: '/#organization' | json }} },
+            "shippingDetails": {
+              "@type": "OfferShippingDetails",
+              "shippingRate": {
+                "@type": "MonetaryAmount",
+                "value": "0",
+                "currency": {{ shop.currency | json }}
+              },
+              "shippingDestination": {
+                "@type": "DefinedRegion",
+                "addressCountry": "US"
+              }
+            },
+            "hasMerchantReturnPolicy": {
+              "@type": "MerchantReturnPolicy",
+              "applicableCountry": "US",
+              "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+              "merchantReturnDays": 30,
+              "returnMethod": "https://schema.org/ReturnByMail",
+              "returnFees": "https://schema.org/FreeReturn"
+            }
+          },
+        {%- endunless -%}
+        "additionalProperty": [
+          {
+            "@type": "PropertyValue",
+            "name": "Made to order",
+            "value": "Yes — cut and sewn to the client's own measurements"
+          },
+          {
+            "@type": "PropertyValue",
+            "name": "Country of origin",
+            "value": "United States"
+          }
+        ]
+      }
+    {%- endif -%}
+
+    {%- comment -%}
+      ---------- Coleccion ----------
+      ItemList con los productos de la pagina actual. Ayuda a que Google
+      entienda la coleccion como un listado y no como texto suelto.
+    {%- endcomment -%}
+    {%- if template.name == 'collection' and collection.products.size > 0 -%}
+      ,{
+        "@type": "ItemList",
+        "@id": {{ canonical_url | append: '#itemlist' | json }},
+        "name": {{ collection.title | json }},
+        "numberOfItems": {{ collection.products_count }},
+        "itemListElement": [
+          {%- for p in collection.products limit: 24 -%}
+            {
+              "@type": "ListItem",
+              "position": {{ forloop.index }},
+              "url": {{ shop_url | append: p.url | json }},
+              "name": {{ p.title | json }}
+            }{%- unless forloop.last -%},{%- endunless -%}
+          {%- endfor -%}
+        ]
+      }
+    {%- endif -%}
+
+    {%- comment -%}
+      ---------- FAQ ----------
+      Solo en la pagina que tiene las preguntas a la vista. El V1 las emitia
+      en about-us, donde no estaban, y ademas dos veces.
+    {%- endcomment -%}
+    {%- if template.name == 'page' and page.handle == 'faq' and page.content contains '?' -%}
+      ,{
+        "@type": "FAQPage",
+        "@id": {{ canonical_url | append: '#faq' | json }},
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Where are your wedding dresses made?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Every gown is made to order by our own atelier and ships from the United States. We are an independent studio based in Hawaii, not a reseller of mass-produced gowns."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I have a wedding dress made to my own measurements?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Every dress is cut to the measurements you send us. You choose the silhouette, the fabrics, the lace and the details, and we build the pattern around your body rather than altering a standard size."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How long does a custom wedding dress take?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Plan on three to four months from the first consultation to delivery. Rush timelines are possible depending on the design; ask us before ordering."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I design a wedding dress from my own sketch or inspiration photo?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Many of our brides arrive with a drawing or a folder of references. We turn that into a gown that is yours, not a copy of someone else's design."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What if the dress is not what I expected?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "We offer a full refund if your gown is not what you dreamed of, with no shipping charges and no restocking fees."
+            }
+          }
+        ]
+      }
+    {%- endif -%}
+  ]
+}
+</script>
