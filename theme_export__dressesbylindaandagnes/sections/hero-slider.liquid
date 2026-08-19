@@ -210,14 +210,18 @@
 </section>
 
 <style>
-  /* Full bleed */
+  /* Full bleed a prueba de barra de scroll.
+     100vw incluye el ancho de la barra, asi que el hero sobresalia unos 15px
+     por la derecha en escritorio y aparecia scroll horizontal en TODA la
+     pagina. --sbw lo mide en theme.liquid y aqui se descuenta; si el JS no
+     llegara a ejecutarse, vale 0 y el comportamiento es el de antes. */
   .hero-slider-fullwidth {
-    width: 100vw;
+    width: calc(100vw - var(--sbw, 0px));
     position: relative;
     left: 50%;
     right: 50%;
-    margin-left: -50vw;
-    margin-right: -50vw;
+    margin-left: calc(-50vw + var(--sbw, 0px) / 2);
+    margin-right: calc(-50vw + var(--sbw, 0px) / 2);
     overflow: hidden;
     height: 100vh;
     height: 100dvh; /* evita el salto por la barra del navegador en movil */

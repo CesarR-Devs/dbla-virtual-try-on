@@ -154,6 +154,28 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   {%- endcomment -%}
   {% render 'tokens' %}
 
+  {%- comment -%}
+    Ancho real de la barra de scroll. Lo consumen los bloques a sangre
+    (el hero): 100vw incluye la barra, asi que sin esto sobresalen y
+    aparece scroll horizontal en toda la pagina. Va inline y sin defer
+    para que el valor exista antes del primer pintado.
+  {%- endcomment -%}
+  <script>
+    (function () {
+      function sbw() {
+        var w = window.innerWidth - document.documentElement.clientWidth;
+        document.documentElement.style.setProperty('--sbw', (w > 0 ? w : 0) + 'px');
+      }
+      sbw();
+      window.addEventListener('resize', sbw);
+      document.addEventListener('DOMContentLoaded', sbw);
+      // Tambien al terminar de cargar: la barra de scroll vertical suele
+      // aparecer cuando ya han entrado las imagenes, y en ese momento la
+      // primera medida (0) se queda corta.
+      window.addEventListener('load', sbw);
+    })();
+  </script>
+
   {{ 'theme.scss.css' | asset_url | stylesheet_tag }}
 
   {%- comment -%}

@@ -177,6 +177,14 @@
     }
   }
 
+  /* Red de seguridad contra el scroll horizontal. clip, no hidden: hidden
+     crea un contenedor de scroll y anularia el header sticky. */
+  html { overflow-x: clip; }
+  body { overflow-x: clip; max-width: 100%; }
+
+  /* Nada puede sobresalir por una imagen o un embed sin dimensionar */
+  img, video, iframe, canvas, svg { max-width: 100%; }
+
   /* Foco visible coherente en todo el tema. El V1 lo perdia en varios
      controles, dejando la navegacion por teclado sin rastro. */
   :focus-visible {

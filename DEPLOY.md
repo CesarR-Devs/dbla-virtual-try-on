@@ -117,6 +117,10 @@ Marca cada punto sobre la previsualización de `V2 — dev`.
 - [ ] Colección: la página **no salta** mientras cargan las fotos.
 - [ ] Home, colección, producto, carrito y las 15 páginas: sin desplazamiento
       horizontal en 320 / 375 / 414 / 768 / 1024 / 1440 px.
+- [ ] El menú de escritorio cabe en **una sola línea**. Por debajo de 1200 px
+      el header pasa al modo con botón de menú: es a propósito, no un fallo.
+- [ ] En móvil se ven la lupa y el carrito; la cuenta y el botón *Get Started*
+      viven dentro del panel del menú.
 - [ ] Hero: se ve el primer slide, las flechas cambian, el swipe funciona en
       móvil y la rotación se para al pasar el ratón.
 - [ ] Colección: se ven nombre y precio bajo cada vestido, y el desplegable de
