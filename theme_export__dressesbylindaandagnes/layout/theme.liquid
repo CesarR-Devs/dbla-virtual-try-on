@@ -763,11 +763,20 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
             </div>
             <div class="grid__item medium-up--one-half medium-up--text-right">
               {% unless shop.enabled_payment_types == empty %}
+                {%- comment -%}
+                  V3 — antes se pintaba con {% include 'icon', name: type %} y
+                  un snippet icon-<tipo> por cada metodo. Venture es anterior a
+                  Apple Pay, Google Pay, Amazon Pay y Shop Pay, asi que esos
+                  cuatro snippets no existen y el tema lanzaba cuatro
+                  "Liquid error: Could not find asset" en el pie de CADA pagina.
+                  payment_type_svg_tag es el filtro nativo de Shopify: sirve el
+                  SVG oficial de cualquier metodo, presente o futuro.
+                {%- endcomment -%}
                 <ul class="list--inline payment-icons">
                   {% for type in shop.enabled_payment_types %}
                     <li>
-                      {% include 'icon', name: type %}
-                      <span class="icon__fallback-text">{{type | replace: '_',' '}}</span>
+                      {{ type | payment_type_svg_tag: class: 'icon icon--full-color' }}
+                      <span class="icon__fallback-text">{{ type | replace: '_', ' ' }}</span>
                     </li>
                   {% endfor %}
                 </ul>
