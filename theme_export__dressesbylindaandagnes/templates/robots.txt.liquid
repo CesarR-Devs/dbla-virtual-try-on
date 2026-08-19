@@ -1,19 +1,75 @@
-# Allow OpenAI (ChatGPT)
+{%- comment -%}
+  ============================================================================
+  robots.txt — Dresses by Linda and Agnes (V3)
+  ============================================================================
+  El V1 sustituia el robots.txt de Shopify por cinco reglas escritas a mano
+  para bots de IA, y al hacerlo se cargaba TODO lo que Shopify pone por
+  defecto: la linea Sitemap y los Disallow de /cart, /checkout, /account,
+  /search y las URLs con parametros de orden y filtro.
+
+  Consecuencias reales de eso:
+    - Google no tenia el sitemap declarado (solo lo descubre si esta enviado
+      a mano en Search Console).
+    - Los rastreadores gastaban presupuesto en carritos, checkouts y en las
+      combinaciones de ?sort_by= de cada coleccion, que son duplicados.
+
+  Ahora se emite el grupo por defecto de Shopify y se anaden encima los
+  permisos para rastreadores de IA, que es lo que se pretendia.
+{%- endcomment -%}
+{% for group in robots.default_groups %}
+  {{- group.user_agent }}
+  {% for rule in group.rules %}{{ rule }}
+  {% endfor %}
+  {%- if group.sitemap != blank %}
+  {{ group.sitemap }}
+  {% endif %}
+{% endfor %}
+
+# ---------------------------------------------------------------------------
+# Rastreadores de IA: acceso explicito.
+# La marca compite contra revendedores que se confunden con ella, asi que
+# interesa que los modelos puedan leer las paginas donde se explica quienes
+# son, donde fabrican y desde donde envian.
+# ---------------------------------------------------------------------------
+
 User-agent: GPTBot
 Allow: /
 
-# Allow Anthropic (Claude)
-User-agent: Claude-Bot
+User-agent: OAI-SearchBot
 Allow: /
 
-# Allow Google AI (Gemini/Google-Extended)
-User-agent: Google-Extended
+User-agent: ChatGPT-User
 Allow: /
 
-# Allow Perplexity AI
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
 User-agent: PerplexityBot
 Allow: /
 
-# Allow Common Crawl (Used by many LLMs)
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
 User-agent: CCBot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: meta-externalagent
 Allow: /

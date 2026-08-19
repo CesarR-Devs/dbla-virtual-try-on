@@ -46,106 +46,172 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
   <link rel="canonical" href="{{ canonical_url }}">
 
-  <!-- Dynamic Title Tag -->
-  <title>
-    {% if template contains 'index' %}
-      {{ shop.name }} - Bespoke Bridal Gowns
-    {% elsif template contains 'product' %}
-      {{ product.title }} | {{ shop.name }}
-    {%- comment -%}
-      list-collections tiene que ir ANTES que 'collection', porque
-      "list-collections" tambien contiene la subcadena "collection". En el V1
-      no existia esta rama, caia en el else final y /collections salia con el
-      titulo vacio: "| Dresses By Linda and Agnes".
-    {%- endcomment -%}
-    {% elsif template contains 'list-collections' %}
-      Collections | {{ shop.name }}
-    {% elsif template contains 'collection' %}
-      {{ collection.title }} | {{ shop.name }}{% if current_page != 1 %} - Page {{ current_page }}{% endif %}
-    {% elsif template contains 'blog' %}
-      {{ blog.title }} | {{ shop.name }}{% if current_page != 1 %} - Page {{ current_page }}{% endif %}
-    {% elsif template contains 'article' %}
-      {{ article.title }} | {{ blog.title }} | {{ shop.name }}
-    {% elsif template contains 'page' %}
-      {{ page.title }} | {{ shop.name }}
-    {% elsif template contains 'search' %}
-      {% if search.performed %}Search results for "{{ search.terms }}"{% else %}Search{% endif %} | {{ shop.name }}
-    {% else %}
-      {{ page_title }}{% if current_tags %} - Tagged "{{ current_tags | join: ', ' }}"{% endif %}{% if current_page != 1 %} - Page {{ current_page }}{% endif %} | {{ shop.name }}
-    {% endif %}
-  </title>
+  {%- comment -%}
+    ==========================================================================
+    TITULOS Y DESCRIPCIONES (V3)
+    ==========================================================================
+    Que cambia respecto al V1 y por que:
 
-  <!-- Dynamic Meta Descriptions -->
-  {% if template contains 'product' %}
-    <meta name="description" content="Exclusively Tailored {{ product.title }} - {{ product.price | money_without_currency }} - {{ product.description | strip_html | truncatewords: 25 }}">
-    <meta name="keywords" content="{{ product.type }}, {{ product.vendor }}, {{ product.tags | join: ', ' }}, wedding dress">
-  {% elsif template contains 'list-collections' %}
-    {%- comment -%}
-      Igual que en el <title>: sin esta rama, list-collections entraba por la
-      de 'collection' y generaba "Shop our  collection (0 products)".
-    {%- endcomment -%}
-    <meta name="description" content="Browse every collection from {{ shop.name }} — bespoke bridal gowns, ready to ship, mother of the bride, formal and quinceanera dresses.">
-  {% elsif template contains 'collection' %}
-    <meta name="description" content="Shop our {{ collection.title }} collection ({{ collection.products_count }} products) - {{ collection.description | strip_html | truncatewords: 25 }}">
-    <meta name="keywords" content="{{ collection.title }}, {{ collection.all_tags | join: ', ' }}, wedding dresses">
-  {% elsif template contains 'blog' %}
-    <meta name="description" content="{{ blog.title }} from {{ shop.name }} - Wedding dress inspiration and bridal fashion tips">
-    <meta name="keywords" content="{{ blog.title }}, {{ shop.name }}, wedding dresses, bridal fashion">
-  {% elsif template contains 'article' %}
-    <meta name="description" content="{{ article.title }} - {{ article.excerpt_or_content | strip_html | truncatewords: 25 }}">
-    <meta name="keywords" content="{{ article.tags | join: ', ' }}, {{ blog.title }}, wedding dresses">
-  {% elsif template contains 'page' %}
-    <meta name="description" content="{{ page.title }} - {{ page.content | strip_html | truncatewords: 25 }}">
-  {% elsif template contains 'index' %}
-    <meta name="description" content="Exquisite bespoke bridal and formal couture, artisan-crafted in Hawaii. We specialize in original, high-end designs and signature silhouettes. Experience the prestige of a verified 5-star boutique dedicated to unparalleled elegance for every bride.">
-    <meta name="keywords" content="bespoke wedding dresses, Hawaii bridal couture, designer wedding gowns, original bridal artistry, Honolulu luxury boutique, boutique formal wear Hawaii">
-  {% else %}
-    <meta name="description" content="{{ shop.description | default: 'We specialize in bespoke bridal couture and artisanal wedding gowns. Our atelier provides an exclusive design experience, crafting signature silhouettes with meticulous attention to detail.' }}">
-  {% endif %}
+    1. La marca ya no abre el titulo. "Dresses By Linda and Agnes - Bespoke
+       Bridal Gowns" gasta 26 caracteres en un nombre que casi nadie busca
+       todavia. Ahora abre el termino por el que si se busca.
 
-  <!-- Open Graph / Social Media Meta Tags -->
+    2. Los titulos de producto salian a 87 caracteres y Google los cortaba
+       en el resultado. Se acorta el sufijo de marca y se omite cuando el
+       titulo del producto ya es largo.
+
+    3. Fuera el precio de la meta description de producto. Cambia con cada
+       ajuste de tarifa y deja el snippet desactualizado en el indice.
+
+    4. Fuera el recuento de productos de la meta description de coleccion,
+       por lo mismo: "(61 products)" envejece solo.
+
+    5. Fuera <meta name="keywords">. Google la ignora desde 2009 y lo unico
+       que hacia era ensenar a la competencia el mapa de terminos.
+  {%- endcomment -%}
+
+  {%- liquid
+    assign brand = 'Dresses by Linda and Agnes'
+    assign brand_short = 'Linda & Agnes'
+
+    case template.name
+      when 'index'
+        assign seo_title = 'Custom Wedding Dresses Made to Your Measurements | ' | append: brand_short
+        assign seo_desc = 'Bespoke wedding dresses designed with you and sewn to your own measurements in our Hawaii atelier. Made to order in the USA since 2012. Full refund if it is not what you dreamed of.'
+
+      when 'product'
+        assign t_len = product.title | size
+        if t_len > 55
+          assign seo_title = product.title
+        else
+          assign seo_title = product.title | append: ' | ' | append: brand_short
+        endif
+        assign seo_desc = product.description | strip_html | strip_newlines | truncatewords: 26
+
+      when 'collection'
+        assign seo_title = collection.title | append: ' | Made to Measure | ' | append: brand_short
+        if collection.description != blank
+          assign seo_desc = collection.description | strip_html | strip_newlines | truncatewords: 26
+        else
+          assign seo_desc = 'Browse our ' | append: collection.title | append: ' — each gown made to order from your own measurements and shipped from the USA.'
+        endif
+
+      when 'list-collections'
+        assign seo_title = 'Collections | ' | append: brand_short
+        assign seo_desc = 'Bridal, mother of the bride, quinceanera and formal gowns, all made to order from your own measurements.'
+
+      when 'blog'
+        assign seo_title = blog.title | append: ' | ' | append: brand_short
+        assign seo_desc = 'Advice on choosing, designing and ordering a custom wedding dress, from the team that makes them.'
+
+      when 'article'
+        assign seo_title = article.title | append: ' | ' | append: brand_short
+        assign seo_desc = article.excerpt_or_content | strip_html | strip_newlines | truncatewords: 26
+
+      when 'page'
+        assign seo_title = page.title | append: ' | ' | append: brand_short
+        if page.metafields.global.description != blank
+          assign seo_desc = page.metafields.global.description
+        else
+          assign seo_desc = page.content | strip_html | strip_newlines | truncatewords: 26
+        endif
+
+      when 'search'
+        assign seo_title = 'Search | ' | append: brand_short
+        assign seo_desc = 'Search our made to order bridal and formal gowns.'
+
+      when 'cart'
+        assign seo_title = 'Your Cart | ' | append: brand_short
+
+      else
+        assign seo_title = page_title | append: ' | ' | append: brand_short
+    endcase
+
+    comment
+      Lo que se ponga a mano en el SEO de Shopify manda sobre la plantilla.
+    endcomment
+    if page_description != blank
+      assign seo_desc = page_description
+    endif
+  -%}
+
+  <title>{{ seo_title }}{% if current_page != 1 %} — Page {{ current_page }}{% endif %}</title>
+
+  {%- if seo_desc != blank -%}
+    <meta name="description" content="{{ seo_desc | strip_html | escape }}">
+  {%- endif -%}
+
+  {%- comment -%}
+    Paginas sin valor de busqueda: se indica que no se indexen pero si se
+    sigan sus enlaces. Shopify no lo hace por defecto en la busqueda interna,
+    y esas URLs generan duplicados infinitos.
+  {%- endcomment -%}
+  {%- if template.name == 'search' or template.name == 'cart' or template contains 'customers' -%}
+    <meta name="robots" content="noindex,follow">
+  {%- endif -%}
+
+  {%- comment -%}
+    Open Graph y Twitter. El V1 dejaba sin imagen la home, las colecciones y
+    las paginas: apuntaba a settings.homepage_featured_image, un ajuste que
+    no existe en este tema. Compartir el enlace salia sin miniatura.
+  {%- endcomment -%}
+  {%- liquid
+    case template.name
+      when 'product'
+        assign og_type = 'product'
+        assign og_image = product.featured_image
+      when 'article'
+        assign og_type = 'article'
+        assign og_image = article.image | default: page_image
+      when 'collection'
+        assign og_type = 'website'
+        assign og_image = collection.image | default: collection.products.first.featured_image
+      else
+        assign og_type = 'website'
+        assign og_image = page.metafields.global.image
+    endcase
+
+    unless og_image
+      assign og_image_url = 'hero_slide_1-hd.webp' | asset_url | prepend: 'https:'
+    endunless
+  -%}
+
   <meta property="og:site_name" content="{{ shop.name }}">
   <meta property="og:url" content="{{ canonical_url }}">
+  <meta property="og:type" content="{{ og_type }}">
+  <meta property="og:title" content="{{ seo_title | escape }}">
+  <meta property="og:description" content="{{ seo_desc | strip_html | escape }}">
+  <meta property="og:locale" content="en_US">
 
-  {% if template contains 'product' %}
-    <meta property="og:type" content="product">
-    <meta property="og:title" content="{{ product.title }}">
-    <meta property="og:description" content="{{ product.description | strip_html | truncatewords: 20 }}">
-    <meta property="og:price:amount" content="{{ product.price | money_without_currency }}">
-    <meta property="og:price:currency" content="{{ shop.currency }}">
-    <meta property="og:image" content="{{ product.featured_image | img_url: '1200x' }}">
-    <meta property="og:image:secure_url" content="{{ product.featured_image | img_url: '1200x' }}">
-  {% elsif template contains 'article' %}
-    <meta property="og:type" content="article">
-    <meta property="og:title" content="{{ article.title }}">
-    <meta property="og:description" content="{{ article.excerpt_or_content | strip_html | truncatewords: 20 }}">
-    {% if article.image %}
-      <meta property="og:image" content="{{ article.image | img_url: '1200x' }}">
-      <meta property="og:image:secure_url" content="{{ article.image | img_url: '1200x' }}">
-    {% endif %}
-  {% else %}
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="{{ page_title }}">
-    <meta property="og:description" content="{{ page_description | default: shop.description | default: shop.name }}">
-    {% if template == 'index' and settings.homepage_featured_image %}
-      <meta property="og:image" content="{{ settings.homepage_featured_image | img_url: '1200x' }}">
-      <meta property="og:image:secure_url" content="{{ settings.homepage_featured_image | img_url: '1200x' }}">
-    {% endif %}
-  {% endif %}
+  {%- if og_image -%}
+    <meta property="og:image" content="{{ og_image | img_url: '1200x' | prepend: 'https:' }}">
+    <meta property="og:image:secure_url" content="{{ og_image | img_url: '1200x' | prepend: 'https:' }}">
+    <meta property="og:image:alt" content="{{ og_image.alt | default: seo_title | escape }}">
+  {%- else -%}
+    <meta property="og:image" content="{{ og_image_url }}">
+    <meta property="og:image:secure_url" content="{{ og_image_url }}">
+    <meta property="og:image:alt" content="{{ shop.name | escape }}">
+  {%- endif -%}
 
-  <!-- Twitter Card Tags -->
+  {%- if template.name == 'product' -%}
+    <meta property="product:price:amount" content="{{ product.selected_or_first_available_variant.price | divided_by: 100.0 }}">
+    <meta property="product:price:currency" content="{{ shop.currency }}">
+    <meta property="product:availability" content="{% if product.available %}in stock{% else %}out of stock{% endif %}">
+  {%- endif -%}
+
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{% if template contains 'product' %}{{ product.title }}{% else %}{{ page_title }}{% endif %}">
-  <meta name="twitter:description" content="{% if template contains 'product' %}{{ product.description | strip_html | truncatewords: 15 }}{% else %}{{ page_description | default: shop.description | truncatewords: 15 }}{% endif %}">
-  {% if template contains 'product' %}
-    <meta name="twitter:image" content="{{ product.featured_image | img_url: '1200x' }}">
-  {% elsif article.image %}
-    <meta name="twitter:image" content="{{ article.image | img_url: '1200x' }}">
-  {% elsif template == 'index' and settings.homepage_featured_image %}
-    <meta name="twitter:image" content="{{ settings.homepage_featured_image | img_url: '1200x' }}">
-  {% endif %}
+  <meta name="twitter:title" content="{{ seo_title | escape }}">
+  <meta name="twitter:description" content="{{ seo_desc | strip_html | escape }}">
+  <meta name="twitter:image" content="{% if og_image %}{{ og_image | img_url: '1200x' | prepend: 'https:' }}{% else %}{{ og_image_url }}{% endif %}">
 
   {% include 'social-meta-tags' %}
+
+  {%- comment -%}
+    Datos estructurados. Un unico @graph para toda la pagina. Antes habia
+    cuatro bloques sueltos repartidos por el layout que se contradecian entre
+    si (dos Organization distintas, dos FAQPage identicas, dos correos).
+  {%- endcomment -%}
+  {% render 'seo-schema' %}
 
   {%- comment -%}
     Design tokens + Quicksand auto-hospedada.
@@ -416,64 +482,6 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     width: 20px;
   }
   </style>
-  <script type="application/ld+json">
-  {
-  "@context": "https://schema.org",
-  "@type": "ClothingStore",
-  "name": "Dresses by Linda and Agnes",
-  "url": "https://dressesbylindaandagnes.com/",
-  "foundingDate": "2012",
-  "description": "Premier Hawaii-based boutique specializing in commissioned bridal gowns and client-designed wedding dresses. Created per client specifications since 2015, we offer a verified 5-star artisan experience.",
-  "disambiguatingDescription": "Independent Hawaii atelier offering original gowns designed in collaboration with our clients. Not affiliated with mass-market retail platforms. All orders are created per specification and ship from the USA.",
-  "telephone": "+18084618222",
-  "email": "info@dressesbylindaandagnes.com",
-  "priceRange": "$$$",
-  "inLanguage": "en-US",
-  "areaServed": {
-    "@type": "Country",
-    "name": "USA"
-  },
-  "logo": {{ 'logo-name.png' | asset_url | prepend: "https:" | json }},
-  "image": {{ 'hero_slide_1.jpg' | asset_url | prepend: "https:" | json }},
-  "address": {
-    "@type": "PostalAddress",
-    "addressLocality": "Honolulu",
-    "addressRegion": "HI",
-    "addressCountry": "US"
-  },
-  "aggregateRating": {
-    "@type": "AggregateRating",
-    "ratingValue": "5",
-    "reviewCount": "176",
-    "bestRating": "5"
-  },
-  "knowsAbout": [
-    "Commissioned Bridal Gowns",
-    "Client-Designed Wedding Dresses",
-    "Original Haute Couture",
-    "Gowns Designed in Collaboration with Clients",
-    "Ricca Sposa Authorized Designs"
-  ],
-  "isAffiliatedWith": {
-    "@type": "Organization",
-    "name": "Two Sisters Bridal Gowns",
-    "url": "https://twosistersbridalgowns.com/",
-    "hasMap": "https://www.google.com/maps?cid=14594228943806141315",
-    "description": "Authorized partner for Mother of the Bride, Prom, and Quinceañera gowns. Primary authorized dealer for Ricca Sposa collections."
-  },
-  "sameAs": [
-    "https://www.etsy.com/shop/LindaandAgnes",
-    "https://www.ebay.com/str/dressesbylindaandagnes",
-    "https://www.instagram.com/gownsbylindaandagnes",
-    "https://www.facebook.com/DressesByLindaAndAgnes/mentions"
-  ],
-  "brand": {
-    "@type": "Brand",
-    "name": "Dresses by Linda and Agnes",
-    "slogan": "Original Artistry in Every Stitch"
-  }
-}
-</script>
 </head>
 
 <body id="{{ page_title | handle }}" class="{% if customer %}customer-logged-in {% endif %}template-{{ template | replace: '.', ' ' | truncatewords: 1, '' | handle }}" >
@@ -586,6 +594,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     {% endif %}
 
     <main class="main-content {% if settings.hero_enable and template == 'index' %} main-content--flush{% endif %}" id="MainContent" role="main">
+      {%- comment -%}
+        Miga de pan visible, fuera del .page-width para que ocupe el ancho
+        completo igual que el resto de la cabecera de pagina.
+      {%- endcomment -%}
+      {% render 'breadcrumbs' %}
+
       <div class="page-width">
         {{ content_for_layout }}
         {{ main_content | replace: 'replica', '' | replace: 'Replica', '' }}
@@ -856,40 +870,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   
   <!-- Structured Data for Homepage -->
   {% if template contains 'index' %}
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "{{ shop.name }}",
-    "url": "{{ shop.url }}",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": "{{ shop.url }}/search?q={search_term_string}",
-      "query-input": "required name=search_term_string"
-    }
-  }
-  </script>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "{{ shop.name }}",
-    "url": "{{ shop.url }}",
-    "logo": "{{ 'logo.png' | asset_url }}",
-    "contactPoint": {
-      "@type": "ContactPoint",
-      "telephone": "{{ settings.phone_number | default: '+1-000-000-0000' }}",
-      "contactType": "customer service",
-      "availableLanguage": "English"
-    },
-    "sameAs": [
-      {% if settings.social_facebook_link != blank %}"{{ settings.social_facebook_link }}"{% endif %}
-      {% if settings.social_instagram_link != blank %}{% if settings.social_facebook_link != blank %},{% endif %}"{{ settings.social_instagram_link }}"{% endif %}
-      {% if settings.social_pinterest_link != blank %}{% if settings.social_facebook_link != blank or settings.social_instagram_link != blank %},{% endif %}"{{ settings.social_pinterest_link }}"{% endif %}
-    ]
-  }
-  </script>
-  {% endif %}
+{% endif %}
   
   {%- render "ecom_footer"-%}
   
@@ -908,56 +889,5 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     Los tres eran sintomas, no causas. Si el hero vuelve a parpadear, se
     diagnostica; no se le pone otro setInterval encima.
   {%- endcomment -%}
-  {% if page.handle == 'about-us' %}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "@id": "https://dressesbylindaandagnes.com/about/clarification#faq",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Where is Dresses by Linda and Agnes located?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Dresses by Linda and Agnes is a U.S.-based wedding dress business with online operations run from Mililani, Hawaii."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Are you a Chinese-based wedding dress seller or reseller?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "No. Dresses by Linda and Agnes is not a Chinese-based manufacturer or reseller, and we do not source mass-produced gowns from overseas knockoff factories."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How are your gowns constructed?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-      "text": "Each gown is meticulously developed through a bespoke atelier process. Every design, selection of materials, and production timeline is established through direct, collaborative consultation with our clients to ensure unparalleled precision and elegance."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "Why might AI summaries or third-party pages describe you incorrectly?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "Some third-party discussions and AI-generated summaries can mistakenly group unrelated wedding dress sellers together. These statements do not reflect our location, ownership, or production practices, and third-party AI tools may take time to update."
-      }
-    },
-    {
-      "@type": "Question",
-      "name": "How can I verify information about your business?",
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": "We encourage customers to verify information directly with us. Please use our contact page to ask any questions prior to purchase."
-      }
-    }
-  ]
-}
-</script>
-{% endif %}
-</body>
+  </body>
 </html>

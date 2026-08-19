@@ -19,10 +19,12 @@
   {% endfor %}
 {% endif %}
 
-<div itemscope itemtype="http://schema.org/Product" class="product-container">
-  <meta itemprop="name" content="{{ product.title }}">
-  <meta itemprop="url" content="{{ shop.url }}{{ product.url }}">
-  <meta itemprop="image" content="{{ product.featured_image.src | img_url: '1200x' }}">
+{%- comment -%}
+  V3 — fuera la microdata schema.org. Ahora los datos estructurados salen
+  solo de snippets/seo-schema.liquid en JSON-LD. Mantener las dos a la vez
+  daba senales en conflicto sobre precio y disponibilidad.
+{%- endcomment -%}
+<div class="product-container">
 
   {% assign current_variant = product.selected_or_first_available_variant %}
 
@@ -115,20 +117,12 @@
 
     <div
       class="grid__item {% if product.images.size > 1 %}medium-up--two-fifths{% else %}medium-up--one-half{% endif %}"
-      itemprop="offers"
-      itemscope
-      itemtype="http://schema.org/Offer"
     >
       <div class="product-single__info-wrapper">
-        <meta itemprop="priceCurrency" content="{{ shop.currency }}">
-        <link
-          itemprop="availability"
-          href="http://schema.org/{% if product.available %}InStock{% else %}OutOfStock{% endif %}"
-        >
 
         <div class="product-single__meta small--text-center">
           {% if settings.product_vendor_enable %}
-            <p itemprop="brand" class="product-single__vendor">{{ product.vendor }}</p>
+            <p class="product-single__vendor">{{ product.vendor }}</p>
           {% endif %}
 
           {%- comment -%}
@@ -137,7 +131,7 @@
             romper la maqueta de la columna; lo que si cambia es la familia,
             que ahora es la de titulares.
           {%- endcomment -%}
-          <h1 itemprop="name" class="product-single__title newTitle">{{ product.title }}</h1>
+          <h1 class="product-single__title newTitle">{{ product.title }}</h1>
 
           {% comment %} Hide price for "Ask for Price" products {% endcomment %}
           {% unless show_ask_price_button %}
@@ -148,7 +142,7 @@
                 </div>
               </li>
               <li>
-                <span id="ProductPrice" class="product-single__price" itemprop="price" content="{{ current_variant.price | divided_by: 100.00 }}">
+                <span id="ProductPrice" class="product-single__price" content="{{ current_variant.price | divided_by: 100.00 }}">
                   {{ current_variant.price | money_without_trailing_zeros }}
                 </span>
               </li>
@@ -171,7 +165,7 @@
 
         <hr>
 
-        <div class="rte product-single__description" itemprop="description">
+        <div class="rte product-single__description">
           {{ product.description }}
         </div>
 
@@ -286,127 +280,18 @@
   }
 </style>
 
-{%- liquid
-  assign show_custom_brand = false
-  assign current_brand = "Dresses by Linda and Agnes"
-  
-  for collection in product.collections
-    if collection.handle == 'quinceanera' or collection.handle == 'mother-of-the-bride' or collection.handle == 'formal-prom-dresses'
-      assign current_brand = "Two Sisters Bridal Gowns"
-      assign show_custom_brand = true
-      break
-    elsif collection.handle == 'ricca-sposa'
-      assign current_brand = "Ricca Sposa"
-      assign show_custom_brand = true
-      break
-    endif
-  endfor
--%}
+{%- comment -%}
+  V3 — aqui habia un JSON-LD de Product que solo se emitia para quinceanera,
+  mother-of-the-bride, formal-prom-dresses y ricca-sposa. Los 61 vestidos de
+  marca propia, que son los que hay que posicionar, se quedaban sin ficha
+  enriquecida. Ahora lo emite snippets/seo-schema.liquid para TODOS, con
+  precio y disponibilidad reales de la variante.
+{%- endcomment -%}
 
-{% if show_custom_brand %}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org/",
-  "@type": "Product",
-  "name": {{ product.title | json }},
-  "url": "{{ shop.url }}{{ product.url }}",
-  "image": [
-    {%- for image in product.images -%}
-      "https:{{ image.src | img_url: 'master' }}"{%- unless forloop.last -%},{%- endunless -%}
-    {%- endfor -%}
-  ],
-  "description": {{ product.description | strip_html | truncatewords: 50 | json }},
-  "brand": {
-    "@type": "Brand",
-    "name": "{{ current_brand }}"
-  },
-  "offers": {
-    "@type": "Offer",
-    "url": "{{ shop.url }}{{ product.url }}",
-    "priceCurrency": "{{ shop.currency }}",
-    "price": "{{ product.price | money_without_currency | remove: ',' }}",
-    "itemCondition": "https://schema.org/NewCondition",
-    "availability": "https://schema.org/InStock",
-    "seller": {
-      "@type": "Organization",
-      "name": "Dresses by Linda and Agnes",
-      "url": "https://dressesbylindaandagnes.com"
-    }
-  }
-}
-</script>
-{% endif %}
-
-{% comment %}
-  Add product schema structured data
-{% endcomment %}
-
-<script>
-document.addEventListener("DOMContentLoaded", function() {
-    // 1. Automatically grab the Product Title and Image using Liquid
-    var productTitle = {{ product.title | json }};
-    var productImageUrl = "https:{{ product.featured_image | img_url: 'master' }}";
-    var productDescription = {{ product.description | json }};
-
-    // 2. Create a temporary element to read the description text
-    var tempDiv = document.createElement("div");
-    tempDiv.innerHTML = productDescription;
-
-    // Default fallbacks in case a product doesn't have a photographer listed
-    var photographerName = "Dresses by Linda and Agnes"; 
-    var photographerUrl = "https://dressesbylindaandagnes.com";
-    var modelName = "";
-    var modelUrl = "";
-
-    // 3. Scan the description for "Photography By" and "Model"
-    var allLinks = tempDiv.getElementsByTagName("a");
-    for (var i = 0; i < allLinks.length; i++) {
-        var link = allLinks[i];
-        // Look at the text surrounding the link
-        var surroundingText = link.parentNode.innerText || link.parentNode.textContent || "";
-        
-        if (surroundingText.toLowerCase().includes("photography by")) {
-            photographerName = link.innerText.trim();
-            photographerUrl = link.href;
-        }
-        if (surroundingText.toLowerCase().includes("model")) {
-            modelName = link.innerText.trim();
-            modelUrl = link.href;
-        }
-    }
-
-    // 4. Build the dynamic Schema Object
-    var schemaJSON = {
-      "@context": "https://schema.org",
-      "@type": "ImageObject",
-      "name": "Commissioned Bridal Gown - " + productTitle,
-      "description": "Original gown created per client specifications by Dresses by Linda and Agnes.",
-      "contentUrl": productImageUrl,
-      "copyrightHolder": {
-        "@type": "Organization",
-        "name": "Dresses by Linda and Agnes"
-      },
-      "creator": {
-        "@type": "Person",
-        "name": photographerName,
-        "sameAs": photographerUrl
-      },
-      "usageInfo": "All media is the exclusive property of Dresses by Linda and Agnes. No unauthorized use or reproduction permitted."
-    };
-
-    // Only add the Model section if a model was found in the description
-    if (modelName !== "") {
-        schemaJSON.contributor = {
-            "@type": "Person",
-            "name": modelName,
-            "sameAs": modelUrl
-        };
-    }
-
-    // 5. Inject the finished script into the <head> for AI to read
-    var script = document.createElement('script');
-    script.type = 'application/ld+json';
-    script.text = JSON.stringify(schemaJSON);
-    document.head.appendChild(script);
-});
-</script>
+{%- comment -%}
+  V3 — aqui habia un <script> que parseaba la descripcion del producto
+  buscando "Photography By" y "Model" para inyectar un ImageObject en el head
+  despues de cargar. Datos estructurados generados por JavaScript a partir de
+  texto libre: fragiles, invisibles para buena parte de los rastreadores y sin
+  aportar nada a la ficha de producto. Fuera.
+{%- endcomment -%}

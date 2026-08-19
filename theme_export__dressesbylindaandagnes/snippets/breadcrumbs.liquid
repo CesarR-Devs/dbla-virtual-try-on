@@ -1,0 +1,86 @@
+{% comment %}
+  Miga de pan visible. Acompana al BreadcrumbList de seo-schema.liquid: Google
+  pide que la ruta declarada exista tambien en la pagina.
+  Aporta ademas enlaces internos hacia las colecciones desde las 258 fichas de
+  producto, que hoy solo reciben enlaces desde el listado paginado.
+{% endcomment %}
+
+{%- unless template.name == 'index' -%}
+  <nav class="bc" aria-label="Breadcrumb">
+    <ol class="bc__list page-width">
+      <li class="bc__item">
+        <a href="{{ routes.root_url | default: '/' }}">Home</a>
+      </li>
+
+      {%- case template.name -%}
+        {%- when 'product' -%}
+          {%- if collection -%}
+            <li class="bc__item"><a href="{{ collection.url }}">{{ collection.title }}</a></li>
+          {%- endif -%}
+          <li class="bc__item" aria-current="page">{{ product.title }}</li>
+
+        {%- when 'collection' -%}
+          <li class="bc__item" aria-current="page">{{ collection.title }}</li>
+
+        {%- when 'page' -%}
+          <li class="bc__item" aria-current="page">{{ page.title }}</li>
+
+        {%- when 'article' -%}
+          <li class="bc__item"><a href="{{ blog.url }}">{{ blog.title }}</a></li>
+          <li class="bc__item" aria-current="page">{{ article.title }}</li>
+
+        {%- when 'blog' -%}
+          <li class="bc__item" aria-current="page">{{ blog.title }}</li>
+
+        {%- when 'list-collections' -%}
+          <li class="bc__item" aria-current="page">Collections</li>
+      {%- endcase -%}
+    </ol>
+  </nav>
+
+  <style>
+    .bc { font-family: var(--font-body); font-size: var(--fs-eyebrow); }
+
+    .bc__list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      list-style: none;
+      margin: 0 auto;
+      padding-top: var(--space-xs);
+      padding-bottom: var(--space-xs);
+      color: var(--ink-faint);
+    }
+
+    .bc__item { display: flex; align-items: center; gap: 6px; }
+
+    .bc__item + .bc__item::before {
+      content: '';
+      width: 0;
+      height: 0;
+      border-top: 3px solid transparent;
+      border-bottom: 3px solid transparent;
+      border-left: 4px solid currentColor;
+      opacity: 0.5;
+    }
+
+    .bc__item a { color: var(--ink-faint); text-decoration: none; }
+    .bc__item a:hover { color: var(--brand); text-decoration: underline; }
+    .bc__item[aria-current='page'] { color: var(--ink); }
+
+    @media (max-width: 599px) {
+      /* En movil la ruta larga de producto se enrolla y ocupa dos lineas:
+         se deja en una sola con scroll lateral dentro de la propia miga. */
+      .bc__list {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        white-space: nowrap;
+      }
+
+      .bc__list::-webkit-scrollbar { display: none; }
+      .bc__item:not(:last-child) a { max-width: 42vw; overflow: hidden; text-overflow: ellipsis; }
+    }
+  </style>
+{%- endunless -%}
