@@ -1,0 +1,162 @@
+{% comment %}
+  ============================================================================
+  EVENTOS DE E-COMMERCE — Dresses by Linda and Agnes (V4)
+  ============================================================================
+  Empuja al dataLayer los eventos de e-commerce de GA4. Antes no habia
+  ninguno: los dos contenedores de GTM solo disparaban una conversion de
+  Google Ads en dos paginas de gracias, asi que no habia forma de saber que
+  producto se ve, cual se anade al carrito ni de donde viene la venta.
+
+  Eventos que emite, con el esquema de GA4:
+
+    view_item          ficha de producto
+    view_item_list     coleccion y resultados de busqueda
+    select_item        click en una tarjeta del listado
+    add_to_cart        al anadir (enganchado al carrito AJAX del header)
+    view_cart          pagina de carrito
+    begin_checkout     click en el boton de pago
+    search             busqueda interna con resultados
+
+  purchase NO se emite aqui y no puede: ocurre en el checkout de Shopify,
+  que es un dominio distinto y no ejecuta el tema. Se configura en
+  Ajustes > Eventos de cliente (Customer Events). Ver ANALYTICS.md.
+
+  Se empuja a dataLayer, no directamente a gtag, porque la medicion de esta
+  tienda pasa por GTM. Cada push resetea ecommerce a null antes, que es lo
+  que recomienda Google para que no se arrastren objetos entre eventos.
+{% endcomment %}
+
+<script>
+(function () {
+  'use strict';
+
+  window.dataLayer = window.dataLayer || [];
+
+  var CURRENCY = {{ shop.currency | json }};
+  window.__gaCurrency = CURRENCY;
+
+  function push(name, ecommerce) {
+    // Reset obligatorio: sin el, GTM arrastra el objeto del evento anterior
+    window.dataLayer.push({ ecommerce: null });
+    window.dataLayer.push({ event: name, ecommerce: ecommerce });
+  }
+
+  {%- comment -%} ---------------- Ficha de producto ---------------- {%- endcomment -%}
+  {%- if template.name == 'product' and product != blank -%}
+    {%- liquid
+      assign v = product.selected_or_first_available_variant
+      assign brand = 'Dresses by Linda and Agnes'
+      for c in product.collections
+        case c.handle
+          when 'ricca-sposa'
+            assign brand = 'Ricca Sposa'
+          when 'quinceanera', 'mother-of-the-bride', 'formal-prom-dresses'
+            assign brand = 'Two Sisters Bridal Gowns'
+        endcase
+      endfor
+    -%}
+
+    var item = {
+      item_id: {{ v.sku | default: v.id | json }},
+      item_name: {{ product.title | json }},
+      item_brand: {{ brand | json }},
+      item_category: {{ product.type | default: 'Dresses' | json }},
+      {%- if collection %}item_list_name: {{ collection.title | json }},{% endif %}
+      item_variant: {{ v.title | json }},
+      price: {{ v.price | divided_by: 100.0 }},
+      quantity: 1
+    };
+
+    push('view_item', { currency: CURRENCY, value: {{ v.price | divided_by: 100.0 }}, items: [item] });
+
+    // Lo lee el enganche de add_to_cart del header
+    window.__gaItem = item;
+  {%- endif -%}
+
+  {%- comment -%} ---------------- Listados ---------------- {%- endcomment -%}
+  {%- if template.name == 'collection' and collection.products.size > 0 -%}
+    var listName = {{ collection.title | json }};
+    var listId = {{ collection.handle | json }};
+
+    var items = [
+      {%- for p in collection.products limit: 24 -%}
+        {
+          item_id: {{ p.selected_or_first_available_variant.sku | default: p.id | json }},
+          item_name: {{ p.title | json }},
+          item_category: {{ p.type | default: 'Dresses' | json }},
+          price: {{ p.price | divided_by: 100.0 }},
+          index: {{ forloop.index0 }},
+          item_list_id: listId,
+          item_list_name: listName,
+          url: {{ p.url | json }}
+        }{%- unless forloop.last -%},{%- endunless -%}
+      {%- endfor -%}
+    ];
+
+    push('view_item_list', { item_list_id: listId, item_list_name: listName, items: items });
+
+    // select_item: la tarjeta N del muro corresponde al item N, porque las dos
+    // listas salen del mismo bucle de Liquid.
+    document.addEventListener('click', function (e) {
+      var card = e.target.closest('.gown-wall__item');
+      if (!card) return;
+      var all = Array.prototype.slice.call(document.querySelectorAll('.gown-wall__item'));
+      var i = all.indexOf(card);
+      if (i < 0 || !items[i]) return;
+      push('select_item', { item_list_id: listId, item_list_name: listName, items: [items[i]] });
+    });
+  {%- endif -%}
+
+  {%- comment -%} ---------------- Carrito ---------------- {%- endcomment -%}
+  {%- if template.name == 'cart' and cart.item_count > 0 -%}
+    push('view_cart', {
+      currency: CURRENCY,
+      value: {{ cart.total_price | divided_by: 100.0 }},
+      items: [
+        {%- for line in cart.items -%}
+          {
+            item_id: {{ line.sku | default: line.variant_id | json }},
+            item_name: {{ line.product.title | json }},
+            item_variant: {{ line.variant.title | json }},
+            item_category: {{ line.product.type | default: 'Dresses' | json }},
+            price: {{ line.final_price | divided_by: 100.0 }},
+            quantity: {{ line.quantity }}
+          }{%- unless forloop.last -%},{%- endunless -%}
+        {%- endfor -%}
+      ]
+    });
+  {%- endif -%}
+
+  {%- comment -%} ---------------- Inicio de pago ---------------- {%- endcomment -%}
+  {%- if cart.item_count > 0 -%}
+    document.addEventListener('click', function (e) {
+      var go = e.target.closest('[name="checkout"], .cart__checkout, a[href*="/checkout"]');
+      if (!go) return;
+      push('begin_checkout', {
+        currency: CURRENCY,
+        value: {{ cart.total_price | divided_by: 100.0 }},
+        items: [
+          {%- for line in cart.items -%}
+            {
+              item_id: {{ line.sku | default: line.variant_id | json }},
+              item_name: {{ line.product.title | json }},
+              item_variant: {{ line.variant.title | json }},
+              price: {{ line.final_price | divided_by: 100.0 }},
+              quantity: {{ line.quantity }}
+            }{%- unless forloop.last -%},{%- endunless -%}
+          {%- endfor -%}
+        ]
+      });
+    });
+  {%- endif -%}
+
+  {%- comment -%} ---------------- Busqueda interna ---------------- {%- endcomment -%}
+  {%- if template.name == 'search' and search.performed -%}
+    window.dataLayer.push({
+      event: 'search',
+      search_term: {{ search.terms | json }},
+      search_results: {{ search.results_count | default: 0 }}
+    });
+  {%- endif -%}
+})();
+</script>

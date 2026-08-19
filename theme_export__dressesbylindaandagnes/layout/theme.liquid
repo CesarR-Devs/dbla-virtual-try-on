@@ -875,6 +875,12 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     </div>
   {% endif %}
 
+  {%- comment -%}
+    Eventos de e-commerce para GA4 via dataLayer. Al final del body para que
+    GTM ya este inicializado cuando se empujan.
+  {%- endcomment -%}
+  {% render 'analytics-events' %}
+
   {% include 'icon-sprite' %}
   
   <!-- Structured Data for Homepage -->
