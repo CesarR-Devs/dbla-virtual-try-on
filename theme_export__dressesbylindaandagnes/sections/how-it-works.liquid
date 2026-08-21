@@ -31,6 +31,18 @@
           
           <div class="step-content-luxury">
             <h3 class="step-title-premium">{{ block.settings.title | escape }}</h3>
+
+            {%- comment -%}
+              Distintivo de fase. El cliente necesita que se vea a simple
+              vista que hablar de tu vision no cuesta nada y que el diseno
+              con render empieza con un deposito.
+            {%- endcomment -%}
+            {%- if block.settings.badge != blank -%}
+              <span class="step-badge step-badge--{{ block.settings.badge_style }}">
+                {{- block.settings.badge | escape -}}
+              </span>
+            {%- endif -%}
+
             <p class="step-description-premium">{{ block.settings.description | escape }}</p>
           </div>
         </div>
@@ -74,8 +86,9 @@
 
   .how-grid-luxury {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 60px;
+    /* auto-fit en vez de 3 columnas fijas: el proceso paso de 3 fases a 4 */
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-lg) var(--space-md);
   }
 
   .how-step-item {
@@ -124,8 +137,30 @@
     font-weight: 300;
   }
 
+  .step-badge {
+    display: inline-block;
+    margin-bottom: var(--space-xs);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-tight);
+    text-transform: uppercase;
+  }
+
+  .step-badge--free {
+    background: var(--brand-10);
+    color: var(--brand);
+  }
+
+  .step-badge--paid {
+    background: var(--brand);
+    color: var(--on-brand);
+  }
+
   @media (max-width: 991px) {
-    .how-grid-luxury { grid-template-columns: 1fr; gap: 60px; }
+    .how-grid-luxury { grid-template-columns: 1fr; gap: var(--space-xl); }
     .how-it-works-luxury { padding: 80px 20px; }
   }
 </style>
@@ -163,6 +198,22 @@
           "id": "title",
           "label": "Step Title",
           "default": "Consultation"
+        },
+        {
+          "type": "text",
+          "id": "badge",
+          "label": "Badge",
+          "info": "Ej: Free, No cost, Deposit required. Vacio = sin distintivo."
+        },
+        {
+          "type": "select",
+          "id": "badge_style",
+          "label": "Badge style",
+          "default": "free",
+          "options": [
+            { "value": "free", "label": "Suave (gratis)" },
+            { "value": "paid", "label": "Solido (de pago)" }
+          ]
         },
         {
           "type": "textarea",

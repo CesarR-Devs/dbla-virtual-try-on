@@ -1,3 +1,17 @@
+{% comment %}
+  ============================================================================
+  PAGINA A MEDIDA — Dresses by Linda and Agnes (V5)
+  ============================================================================
+  El proceso se pinta con la seccion how-it-works, la misma que la home. Es a
+  proposito: una sola fuente de verdad. Se edita en el personalizador y cambia
+  a la vez en los dos sitios, en lugar de estar escrito a mano en el contenido
+  de la pagina y quedar desincronizado en cuanto se toca uno de los dos.
+
+  Orden deliberado: contenido de la pagina, luego las fases (para que quede
+  claro que hablar de tu vision es gratis y que el diseno con render empieza
+  con deposito) y por ultimo el formulario, que es la accion de la fase 1.
+{% endcomment %}
+
 <h1 class="small--text-center">{{ page.title }}</h1>
 
 <div class="grid">
@@ -13,12 +27,51 @@
   </div>
 </div>
 
+{% section 'how-it-works' %}
+
 <div class="grid">
   <div class="grid__item" style="padding-left: 0;">
     <div class="content-block content-block--large" style="padding-top: 0;">
-      <div class="contact-form form-vertical">
+      {%- comment -%}
+        El formulario es el paso siguiente de la fase gratuita, asi que se
+        anuncia como tal en vez de aparecer suelto al final.
+      {%- endcomment -%}
+      <div class="custom-form-intro text-center">
+        <h2 class="custom-form-title">Start with phase one</h2>
+        <p class="custom-form-note">
+          Tell us what you have in mind. This first conversation is free and
+          commits you to nothing.
+        </p>
+      </div>
+
+      <div class="contact-form form-vertical" id="get-started">
         <div style="margin:0 auto;" class="pxFormGenerator" id="v8NqeNJynoIttpULFG8Puw"></div>
       </div>
     </div>
   </div>
 </div>
+
+<style>
+  .custom-form-intro {
+    max-width: var(--content-max);
+    margin: 0 auto var(--space-md);
+  }
+
+  .custom-form-title {
+    font-family: var(--font-heading);
+    font-size: var(--fs-section);
+    font-weight: var(--fw-light);
+    color: var(--ink);
+    letter-spacing: var(--ls-title);
+    margin: 0 0 var(--space-xs);
+  }
+
+  .custom-form-note {
+    font-family: var(--font-body);
+    font-size: var(--fs-lead);
+    font-weight: var(--fw-light);
+    line-height: var(--lh-body);
+    color: var(--ink-soft);
+    margin: 0;
+  }
+</style>
