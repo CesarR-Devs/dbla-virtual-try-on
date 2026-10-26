@@ -482,6 +482,14 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     height: 20px;
     width: 20px;
   }
+  .footer-location {
+    margin-top: var(--space-2xs);
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
   </style>
 </head>
 
@@ -733,7 +741,18 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                       <li class="site-footer__list-item"><a href="{{ link.url }}">{{ link.title }}</a></li>
                     {% endfor %}
                   </ul>
-                  {%- comment -%}
+                </div>
+              {% endif %}
+
+              {%- comment -%}
+                El telefono, el correo y la ubicacion colgaban del segundo
+                menu del pie: si ese menu se quedaba vacio desde el admin,
+                la tienda se quedaba sin datos de contacto en todas las
+                paginas. Ahora van en su propia columna, siempre.
+              {%- endcomment -%}
+              <div class="grid__item medium-up--one-third site-footer__subsection">
+                <h4 class="h1 site-footer__section-title">Contact</h4>
+                {%- comment -%}
                     V1 apuntaba a /cdn/shop/t/18/assets/ con la ruta escrita a mano:
                     seguia respondiendo por inercia, pero se rompe en cuanto se
                     publique otro tema. asset_url resuelve siempre al tema activo.
@@ -750,8 +769,17 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
                       <p>info@dressesbylindaandagnes.com</p>
                     </a>
                   </div>
-                </div>
-              {% endif %}
+
+                  {%- comment -%}
+                    La ubicacion estaba en el JSON-LD y en la FAQ, pero no
+                    aparecia escrita en ninguna pagina. Es el dato que la
+                    marca necesita repetir: hay listados de terceros que la
+                    situan en Chicago, y mientras eso no se contradiga en el
+                    propio sitio, la duda sobre si el taller esta en EE.UU.
+                    se sostiene sola.
+                  {%- endcomment -%}
+                <p class="footer-location">Mililani, Hawaii · United States</p>
+              </div>
             </div>
           </div>
         </div>
