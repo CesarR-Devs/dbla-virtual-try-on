@@ -267,7 +267,19 @@
   .slide-overlay-luxury { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 
   .content-alignment-wrapper { display: flex; width: 100%; position: relative; z-index: 10; }
-  .slide-content-premium { max-width: 650px; color: #fff; padding: var(--space-lg); }
+  {%- comment -%}
+    El texto se centra en el alto del hero y los controles van anclados abajo,
+    asi que en cuanto el titular ocupa dos lineas los puntos del slider le
+    caen encima — en la captura, el punto activo tapaba la S de ARTISTRY.
+    El texto reserva abajo la banda de los controles. Fluido, porque el hero
+    mide 100vh y la banda pesa distinto en un portatil que en un monitor.
+  {%- endcomment -%}
+  .slide-content-premium {
+    max-width: 650px;
+    color: #fff;
+    padding: var(--space-lg);
+    padding-bottom: clamp(90px, 12vh, 140px);
+  }
 
   .slide-subheading-premium {
     display: block;
