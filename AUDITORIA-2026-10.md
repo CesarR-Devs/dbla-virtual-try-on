@@ -332,6 +332,119 @@ marca y entidad única sin duplicados en el JSON-LD.
 
 ---
 
+## 10. Lo hecho — V6 (2026-10-26)
+
+Diez commits, `bfd5da3` → `7dc9848`. Todo sobre
+`theme_export__dressesbylindaandagnes/`, nada subido a Shopify todavía.
+
+### La base
+
+| | |
+|---|---|
+| `Tema/Actual` | el V1 publicado |
+| `Tema/V2` | **nuestro propio trabajo**, ya subido a Shopify como tema sin publicar (`t/23`): 158 de 164 ficheros idénticos al repo |
+
+Del export subido se recuperaron las mejoras que el repo no tenía —**fotos de
+hero nuevas con variante móvil** (completan el arreglo del LCP), el padding
+del header y un campo de EComposer— y se conservaron del repo dos cosas que el
+export había perdido: `settings_schema.json` (venía **vacío**, dejaría el
+personalizador sin opciones) y `robots.txt.liquid` (no existía, se perderían
+los permisos explícitos a los rastreadores de IA).
+
+**Decisión de copy (Cesar, 2026-10-26):** manda el texto del tema publicado.
+Vuelven los tres pasos de `how-it-works` y la garantía corta; se retira el
+proceso de cuatro fases con la primera gratuita.
+
+### Cambios por commit
+
+| Commit | Qué |
+|---|---|
+| `bfd5da3` | Base sincronizada + **sección de blog en la home** (destacado + 2 recientes) |
+| `05e388b` | El copy del tema publicado manda en `how-it-works` y en la garantía |
+| `cd327f0` | Campo `Dress` con la URL a la vista → oculto · botones `#006eff` → `#84746c` · fuera Google+ y Fancy · barra del navegador móvil morada → blanca |
+| `4d3e5e3` | Jerarquía y ritmo vertical con tokens (fluidos) · columna de compra reordenada · etiqueta en la talla · cuatro hechos bajo el botón |
+| `fd9f500` | 33 tamaños de letra sueltos → escala del tema · bandas alternas en la home · nombre del vestido visible en tablet |
+| `f27d5c0` | El argumento sube al 3.º, el proceso baja al 5.º |
+| `d80c53e` | Blog y artículo: fuera barras laterales y microdatos duplicados · `Article` con autor, fechas e imagen |
+| `5405da8` | Carrito: quitar línea, fotos con dimensiones, subtotal con rótulo, hechos junto a pagar |
+| `304e303` | El contacto del pie deja de depender de un menú · **ubicación visible en todas las páginas** |
+| `7dc9848` | `page.liquid`, 404 y calidad de confección reescritas |
+
+### Lo que esto mueve respecto al V1
+
+- **Peso**: el hero ya tiene variante móvil y todo lo que se pinta va diferido
+  con dimensiones. La medición real queda pendiente de la preview.
+- **SEO**: `h1` en todas las plantillas, `Article` completo, entidades sin
+  duplicar, errores Liquid fuera del pie.
+- **AEO**: los hechos verificables salen de `/pages/faq` y aparecen donde se
+  decide —ficha y carrito—, la ubicación se repite en todas las páginas y la
+  página de calidad deja de estar rota.
+- **Conversión**: botón de compra a dos pantallas de scroll → inmediato;
+  quitar del carrito sin adivinanzas.
+
+---
+
+## 11. Qué verificar en la preview
+
+Antes de publicar, con el tema subido como **no publicado**.
+
+### Lo que mueve dinero
+- [ ] Añadir un vestido al carrito desde una ficha normal.
+- [ ] Opciones de **Easify** se pintan y viajan con el pedido.
+- [ ] **El atributo `Dress` sigue llegando al pedido** aunque el campo ya no se vea.
+- [ ] Un producto de **Ricca Sposa** muestra *Ask for price*, sin precio.
+- [ ] Formularios de **HulkApps** envían.
+- [ ] Carrito: cambiar cantidad, **quitar una línea**, notas, ir a pago.
+- [ ] Quitar una línea **después** de actualizar cantidades (el enlace vive también en la plantilla que repinta).
+
+### Medición — antes de tocar nada en Ads
+- [ ] Tag Assistant: GTM, Google Ads `AW-11123714202` y GA4 disparan en la preview.
+- [ ] El `<meta>` de verificación de Search Console sigue en el `<head>`.
+- [ ] **Verificar la propiedad también por DNS**, para que no dependa del tema.
+- [ ] Ninguna URL ha cambiado.
+
+### Lo nuevo
+- [ ] Sección de blog en la home: selector de artículo destacado visible en el personalizador (es un tema vintage).
+- [ ] El botón *Read the journal* hereda el estilo (su clase se define en otra sección de la home).
+- [ ] `/blogs/news` usa la misma tarjeta que la home.
+- [ ] Ficha: orden precio → talla → comprar → hechos → descripción; sin campo gris con la URL.
+- [ ] Colección en tablet: el nombre del vestido se lee sin pasar el ratón.
+- [ ] Home: ninguna sección pegada a otra del mismo color.
+- [ ] Pie: contacto y ubicación salen aunque el segundo menú esté vacío.
+- [ ] 404: buscador y los cuatro enlaces.
+- [ ] Calidad de confección: sin iconos de imagen rota; los pies de foto siguen.
+
+### Medición contra el baseline
+Viewport 375 px, sin caché, en home y `/collections/all` — script en
+[DEPLOY.md](DEPLOY.md).
+
+| | V1 | Objetivo |
+|---|---|---|
+| Home, KB de imagen | 1 407 | 68–216 |
+| Colección, KB de imagen | 7 047 | ~230 |
+| `h1` por página | 0 | 1 |
+| Peticiones a fonts.googleapis.com | 2 | 0 |
+
+---
+
+## 12. Lo que depende del cliente
+
+1. **Las ocho fotos de `/pages/quality-construction-of-dresses`.** Devuelven
+   404 y no están en ningún export: hay que volver a subirlas.
+2. **Los textos del `trust-section`.** Ahora están en tercer lugar, que es
+   donde más rinden, y ninguno de los tres dice que los vestidos se hacen en
+   EE. UU. a medida. Cambiarlo son tres campos en el personalizador.
+3. **Reseñas visibles con schema**, para retirar el `aggregateRating` sin
+   respaldo.
+4. **El blog lleva parado desde 2023.** La sección nueva lo pone en la home.
+5. **Google Business Profile, The Knot, WeddingWire** y el NAP de eBay
+   (Chicago → Mililani): el apartado 9 explica por qué esto pesa más que
+   cualquier cambio de código.
+6. **Los colores del checkout** en la configuración de la tienda: el tema no
+   los controla y el salto visual desde el carrito es donde se pierde confianza.
+
+---
+
 ## Anexos
 
 - Baseline V1 de agosto: [BASELINE.md](BASELINE.md)
