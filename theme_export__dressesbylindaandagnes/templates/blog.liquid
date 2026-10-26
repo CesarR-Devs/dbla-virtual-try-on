@@ -1,80 +1,90 @@
-{% paginate blog.articles by 5 %}
+{% comment %}
+  ============================================================================
+  BLOG — listado de articulos
+  ============================================================================
+  Reescrito en V6. Lo que habia era el listado por defecto de Venture:
 
-<h1>
-  {% if current_tags %}
-    {{ current_tags.first }}
-  {% else %}
-    {{ blog.title }}
-  {% endif %}
-  <a href="{{ shop.url }}{{ blog.url }}.atom" class="blog__rss-link link-accent-color">
-    {% include 'icon', name: 'rss' %}
-    <span class="icon__fallback-text">RSS</span>
-  </a>
-</h1>
+    - barra lateral con etiquetas y productos destacados que dejaba el
+      contenido al 75% del ancho, con el hueco vacio al lado;
+    - imagenes a 1024x1024 con `img_tag`, sin `srcset`, sin `width`/`height`
+      y sin diferir: cinco articulos por pagina, cinco imagenes cuadradas
+      descargandose a la vez;
+    - el enlace RSS metido DENTRO del <h1>, asi que el titulo de la pagina
+      incluia la palabra "RSS";
+    - el extracto a 100 palabras, que ocupaba mas que la propia foto.
 
-<div class="grid">
-  <div class="grid__item medium-up--three-quarters large-up--four-fifths">
-    {% for article in blog.articles %}
-      <div class="content-block content-block--large">
+  Ahora usa la misma tarjeta que la seccion de blog de la home
+  (snippets/article-card.liquid): una sola definicion para los dos sitios.
+{% endcomment %}
 
-        <p class="blog__meta">
-          {% if article.tags.size > 0 %}
-            {% for tag in article.tags %}
-              <a href="{{ blog.url }}/tagged/{{ tag | handle }}" class="link-body-color"><strong>{{ tag }}</strong></a>{% if forloop.last %} - {% else %}, {% endif %}
-            {% endfor %}
-          {% endif %}
-          <time datetime="{{ article.published_at | date: '%Y-%m-%d' }}">{{ article.published_at | date: format: 'month_day_year' }}</time>
-        </p>
+{% paginate blog.articles by 12 %}
 
-        <h2 class="blog__title-link"><a href="{{ article.url }}">{{ article.title }}</a></h2>
+  <div class="blog-header">
+    <h1 class="blog-header__title">
+      {% if current_tags %}{{ current_tags.first }}{% else %}{{ blog.title }}{% endif %}
+    </h1>
 
-        {% if article.image %}
-          <div class="content-block__full-image content-block__full-image--large">
-            <a href="{{ article.url }}">
-              {{ article | img_url: '1024x1024' | img_tag: article.title }}
-            </a>
-          </div>
-        {% endif %}
-
-        <div class="rte rte--indented-images">
-          {% if article.excerpt.size > 0 %}
-            {{ article.excerpt }}
-          {% else %}
-            <p>{{ article.content | strip_html | truncatewords: 100 }}</p>
-          {% endif %}
-        </div>
-
-        <p><a href="{{ article.url }}"><strong>{{ 'blogs.article.read_more' | t }}</strong></a></p>
-
-      </div>
-    {% endfor %}
+    {%- if blog.all_tags.size > 0 -%}
+      <nav class="blog-tags" aria-label="Topics">
+        <a href="{{ blog.url }}" class="blog-tags__item{% unless current_tags %} is-active{% endunless %}">All</a>
+        {%- for tag in blog.all_tags -%}
+          <a href="{{ blog.url }}/tagged/{{ tag | handle }}"
+             class="blog-tags__item{% if current_tags contains tag %} is-active{% endif %}">{{ tag }}</a>
+        {%- endfor -%}
+      </nav>
+    {%- endif -%}
   </div>
-  <div class="grid__item medium-up--one-quarter large-up--one-fifth small--hide">
-    {% if blog.all_tags.size > 0 %}
-      <div class="content-block">
-        <h6 class="content-block__title">{{ 'blogs.article.tags' | t }}</h6>
-        <ul class="list--no-bullets list--bold">
-          <li>
-            <a href="{{ blog.url }}">{{ 'blogs.article.all_tags' | t }}</a>
-          </li>
-          {% for tag in blog.all_tags %}
-            {% if current_tags contains tag %}
-            <li>{{ tag }}</li>
-            {% else %}
-            <li>{{ tag | link_to_tag: tag }}</li>
-            {% endif %}
-          {% endfor %}
-        </ul>
+
+  <div class="page-width">
+    <div class="blog-grid">
+      {%- for article in blog.articles -%}
+        {% render 'article-card', article: article, read_more: 'Read more' %}
+      {%- endfor -%}
+    </div>
+
+    {% if paginate.pages > 1 %}
+      <div class="pagination">
+        {{ paginate | default_pagination | replace: '&laquo; Previous', '&larr;' | replace: 'Next &raquo;', '&rarr;' }}
       </div>
     {% endif %}
-    {% include 'featured-products' %}
   </div>
-</div>
-
-{% if paginate.pages > 1 %}
-  <div class="pagination">
-    {{ paginate | default_pagination | replace: '&laquo; Previous', '&larr;' | replace: 'Next &raquo;', '&rarr;' }}
-  </div>
-{% endif %}
 
 {% endpaginate %}
+
+<style>
+  .blog-header {
+    padding: var(--space-lg) var(--space-xs) var(--space-sm);
+    text-align: center;
+  }
+
+  .blog-header__title {
+    font-family: var(--font-heading);
+    font-size: var(--fs-section);
+    font-weight: var(--fw-light);
+    color: var(--ink);
+    letter-spacing: var(--ls-title);
+    margin: 0 0 var(--space-xs);
+  }
+
+  .blog-tags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-xs);
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+  }
+
+  .blog-tags__item { color: var(--ink-faint); text-decoration: none; }
+  .blog-tags__item:hover { color: var(--brand); }
+  .blog-tags__item.is-active { color: var(--brand); border-bottom: 1px solid var(--brand); }
+
+  .blog-grid { padding-bottom: var(--section-y); }
+</style>
+
+{%- comment -%}
+  La tarjeta y su rejilla se comparten con la seccion de blog de la home.
+{%- endcomment -%}
+{% render 'article-card-styles' %}

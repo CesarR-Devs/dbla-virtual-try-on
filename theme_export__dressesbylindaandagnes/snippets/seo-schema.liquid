@@ -161,6 +161,27 @@
       "about": { "@id": {{ shop_url | append: '/#organization' | json }} },
       "inLanguage": "en-US",
       "breadcrumb": { "@id": {{ canonical_url | append: '#breadcrumb' | json }} }
+      {%- comment -%}
+        Un Article sin autor ni fecha es una pagina mas. Con ellos es una
+        fuente citable, que es justo lo que se juega aqui: los articulos son
+        el contenido que un motor de IA puede atribuir a la marca.
+      {%- endcomment -%}
+      {%- if template.name == 'article' -%}
+        ,"headline": {{ article.title | truncate: 110 | json }}
+        ,"datePublished": {{ article.published_at | date: '%Y-%m-%dT%H:%M:%S%z' | json }}
+        ,"dateModified": {{ article.updated_at | default: article.published_at | date: '%Y-%m-%dT%H:%M:%S%z' | json }}
+        ,"author": {
+          "@type": "Person",
+          "name": {{ article.author | default: shop.name | json }}
+        }
+        ,"publisher": { "@id": {{ shop_url | append: '/#organization' | json }} }
+        {%- if article.excerpt_or_content != blank -%}
+          ,"description": {{ article.excerpt_or_content | strip_html | strip_newlines | truncatewords: 40 | json }}
+        {%- endif -%}
+        {%- if article.image -%}
+          ,"image": {{ article.image | img_url: '1200x' | prepend: 'https:' | json }}
+        {%- endif -%}
+      {%- endif -%}
     },
 
     {

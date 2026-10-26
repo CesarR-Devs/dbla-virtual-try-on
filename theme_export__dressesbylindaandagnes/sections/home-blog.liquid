@@ -68,38 +68,17 @@
   </section>
 {% endif %}
 
+{%- comment -%}
+  La tarjeta y su rejilla se comparten con la plantilla del listado de blog.
+{%- endcomment -%}
+{% render 'article-card-styles' %}
+
 <style>
   .home-blog { padding: var(--section-y) 0; background-color: var(--blog-bg, var(--surface-alt)); }
-  .blog-title-premium { font-family: var(--font-heading); font-size: var(--fs-section); font-weight: 300; color: var(--ink); margin-bottom: 20px; }
-  .blog-divider-premium { width: 40px; height: 1px; background-color: var(--brand); margin: 0 auto 30px; }
-  .blog-subheading-premium { font-family: var(--font-brand); font-size: var(--fs-body); color: var(--brand); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 60px !important; }
-
-  .blog-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; align-items: start; }
-
-  .blog-card__link { display: block; color: inherit; text-decoration: none; }
-  .blog-card__media { position: relative; aspect-ratio: 3 / 2; overflow: hidden; margin-bottom: 20px; background: var(--surface-sunken); }
-  .blog-card__img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform var(--dur-image) ease; }
-  .blog-card__img--empty { background: var(--surface-sunken); }
-  .blog-card:hover .blog-card__img { transform: scale(1.05); }
-
-  .blog-card__meta { font-family: var(--font-brand); font-size: var(--fs-button); letter-spacing: 1px; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px; }
-  .blog-card__badge { color: var(--brand); font-weight: 600; margin-right: 10px; }
-  .blog-card__title { font-family: var(--font-heading); font-size: 20px; font-weight: 400; line-height: 1.35; color: var(--ink); margin-bottom: 12px; }
-  .blog-card__excerpt { font-family: var(--font-brand); font-size: var(--fs-small); line-height: 1.7; color: var(--ink-muted); margin-bottom: 14px; }
-  .blog-card__more { font-family: var(--font-brand); font-size: var(--fs-eyebrow); letter-spacing: 1.5px; text-transform: uppercase; color: var(--brand); border-bottom: 1px solid var(--brand-50); padding-bottom: 2px; }
-  .blog-card:hover .blog-card__more { border-bottom-color: var(--brand); }
-
-  .blog-view-all { margin-top: 60px; }
-
-  @media (max-width: 991px) {
-    .blog-grid { grid-template-columns: repeat(2, 1fr); gap: 24px; }
-    .blog-card:last-child:nth-child(odd) { grid-column: 1 / -1; max-width: 60%; margin: 0 auto; }
-  }
-
-  @media (max-width: 767px) {
-    .blog-grid { grid-template-columns: 1fr; gap: 36px; }
-    .blog-card:last-child:nth-child(odd) { max-width: none; }
-  }
+  .blog-title-premium { font-family: var(--font-heading); font-size: var(--fs-section); font-weight: 300; color: var(--ink); margin-bottom: var(--space-sm); }
+  .blog-divider-premium { width: 40px; height: 1px; background-color: var(--brand); margin: 0 auto var(--space-md); }
+  .blog-subheading-premium { font-family: var(--font-brand); font-size: var(--fs-body); color: var(--brand); letter-spacing: 2px; text-transform: uppercase; margin-bottom: var(--space-xl) !important; }
+  .blog-view-all { margin-top: var(--space-xl); }
 </style>
 
 {% schema %}

@@ -1,0 +1,97 @@
+{% comment %}
+  ============================================================================
+  ESTILOS DE LA TARJETA DE ARTICULO
+  ============================================================================
+  Viven aparte del snippet de la tarjeta porque la tarjeta se pinta en bucle:
+  si el CSS fuera con ella, se repetiria una vez por articulo.
+
+  Lo incluyen la seccion de blog de la home y la plantilla del listado. Una
+  sola definicion para los dos sitios, que es lo que evita que se separen con
+  el tiempo.
+{% endcomment %}
+
+<style>
+  .blog-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-md);
+    align-items: start;
+  }
+
+  .blog-card__link { display: block; color: inherit; text-decoration: none; }
+
+  .blog-card__media {
+    position: relative;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    margin-bottom: var(--space-sm);
+    background: var(--surface-sunken);
+  }
+
+  .blog-card__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform var(--dur-image) ease;
+  }
+
+  .blog-card__img--empty { background: var(--surface-sunken); }
+  .blog-card:hover .blog-card__img { transform: scale(1.05); }
+
+  .blog-card__meta {
+    font-family: var(--font-brand);
+    font-size: var(--fs-button);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 10px;
+  }
+
+  .blog-card__badge { color: var(--brand); font-weight: 600; margin-right: 10px; }
+
+  .blog-card__title {
+    font-family: var(--font-heading);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--ink);
+    margin-bottom: 12px;
+  }
+
+  .blog-card__excerpt {
+    font-family: var(--font-brand);
+    font-size: var(--fs-small);
+    line-height: 1.7;
+    color: var(--ink-muted);
+    margin-bottom: 14px;
+  }
+
+  .blog-card__more {
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--brand);
+    border-bottom: 1px solid var(--brand-50);
+    padding-bottom: 2px;
+  }
+
+  .blog-card:hover .blog-card__more { border-bottom-color: var(--brand); }
+
+  @media (max-width: 991px) {
+    .blog-grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-sm); }
+    /* Tres tarjetas en dos columnas dejan una suelta: se centra en vez de
+       quedarse alineada a la izquierda con un hueco al lado. */
+    .blog-grid .blog-card:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+      max-width: 60%;
+      margin: 0 auto;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .blog-grid { grid-template-columns: 1fr; gap: var(--space-lg); }
+    .blog-grid .blog-card:last-child:nth-child(odd) { max-width: none; }
+  }
+</style>
