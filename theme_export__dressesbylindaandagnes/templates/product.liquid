@@ -165,11 +165,13 @@
 
         <hr>
 
-        <div class="rte product-single__description">
-          {{ product.description }}
-        </div>
-
-        <hr>
+        {%- comment -%}
+          ORDEN DE LA COLUMNA (V6)
+          El V1 metia la descripcion entera —tres o cuatro parrafos— entre el
+          precio y el boton de compra. En movil eso dejaba el ADD TO CART a dos
+          pantallas de scroll del precio. Ahora: precio, talla, boton, los
+          hechos que decide el cliente, y la descripcion debajo.
+        {%- endcomment -%}
 
         {% comment %} Show either "Ask for Price" button or normal cart form {% endcomment %}
         {% if show_ask_price_button %}
@@ -184,6 +186,11 @@
           </p>
         {% else %}
           <form action="/cart/add" method="post" enctype="multipart/form-data" class="product-form" id="AddToCartForm">
+            {%- comment -%}
+              El <select> no tenia etiqueta: un lector de pantalla anunciaba
+              "lista desplegable" sin decir de que.
+            {%- endcomment -%}
+            <label for="ProductSelect" class="product-form__label">Size</label>
             <select name="id" id="ProductSelect" class="product-form__variants">
               {% for variant in product.variants %}
                 {% if variant.available %}
@@ -222,7 +229,28 @@
           </form>
         {% endif %}
 
+        {%- comment -%}
+          Los cuatro datos que mas se preguntan antes de comprar un vestido de
+          400-4000 $, y que hasta ahora solo estaban en /pages/faq: donde se
+          hace, desde donde sale, cuanto tarda y que pasa si no gusta.
+          Van en frases cortas y afirmativas a proposito: es el formato que
+          los motores de IA citan literalmente, y responden justo a la duda
+          que arrastra la marca.
+        {%- endcomment -%}
+        <ul class="product-assurances list--no-bullets">
+          {% unless show_ask_price_button %}
+            <li>Made to order in our studio, cut to your measurements.</li>
+          {% endunless %}
+          <li>Ships from the United States.</li>
+          <li>Photos show our own gowns: your dress will match them.</li>
+          <li>Full refund if it is not what you dreamed of.</li>
+        </ul>
+
         <hr>
+
+        <div class="rte product-single__description">
+          {{ product.description }}
+        </div>
 
         {% if settings.social_sharing_products %}
           <hr>
@@ -268,6 +296,44 @@
   .ask-price-button:hover {
     opacity: 0.9;
     transform: translateY(-2px);
+  }
+
+  /* Etiqueta de la talla: misma voz que el resto de rotulos del tema. */
+  .product-form__label {
+    display: block;
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: var(--space-2xs);
+  }
+
+  /* Hechos bajo el boton de compra. Sin iconos: cuatro lineas que se leen
+     de un vistazo pesan menos y envejecen mejor que cuatro pictogramas. */
+  .product-assurances {
+    margin: var(--space-sm) 0 0;
+    padding: 0;
+    font-family: var(--font-brand);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+    color: var(--ink-muted);
+  }
+
+  .product-assurances li {
+    padding-left: 18px;
+    margin-bottom: 6px;
+    position: relative;
+  }
+
+  .product-assurances li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 6px;
+    height: 1px;
+    background: var(--brand);
   }
 
   /* ADDED STYLING FOR RICCA SPOSA TEXT */

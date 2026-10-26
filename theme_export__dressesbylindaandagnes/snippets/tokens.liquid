@@ -123,9 +123,12 @@
     --space-xl:         60px;
     --space-2xl:        80px;
 
-    /* Padding vertical de seccion (desktop / movil) */
-    --section-y:        100px;
-    --section-y-tall:   120px;
+    /* Padding vertical de seccion.
+       Fluido: no hace falta una media query por seccion para encoger el
+       hueco en movil, donde 100px se comian media pantalla. Los valores
+       maximos son los del V1, asi que en escritorio no cambia nada. */
+    --section-y:        clamp(56px, 7.5vw, 100px);
+    --section-y-tall:   clamp(64px, 9vw, 120px);
     --section-y-mobile: 60px;
 
     --content-max:      850px;  /* ancho de lectura de bloques de texto */
