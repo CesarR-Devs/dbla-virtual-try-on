@@ -396,8 +396,6 @@
     .collection-header { padding: var(--space-sm) var(--space-xs); }
     .collection-toolbar { justify-content: center; }
 
-    /* En tactil no hay hover. El velo se queda visible pero suave, anclado
-       abajo, para que el nombre se lea sin tener que tocar la foto. */
     .gown-card__overlay {
       opacity: 1;
       justify-content: flex-end;
@@ -408,6 +406,25 @@
 
     .gown-card__cta { display: none; }
     .gown-card__name { font-size: var(--fs-eyebrow); }
+  }
+
+  {%- comment -%}
+    Donde no hay raton no hay hover, y el nombre del vestido solo salia al
+    pasar por encima: en una tablet de 768-1024px no habia forma de verlo sin
+    entrar en la ficha. La regla va por capacidad del dispositivo, no por
+    ancho de pantalla, que es lo que distingue de verdad un tactil de un
+    escritorio estrecho.
+  {%- endcomment -%}
+  @media (hover: none) {
+    .gown-card__overlay {
+      opacity: 1;
+      justify-content: flex-end;
+      background: linear-gradient(to top, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.15) 45%, rgba(0,0,0,0) 75%);
+      gap: 10px;
+      padding: var(--space-xs);
+    }
+
+    .gown-card__cta { display: none; }
   }
 
   .pagination {

@@ -99,16 +99,16 @@
 
 <style>
   /* Se mantienen los estilos anteriores */
-  .featured-products-luxury { padding: var(--section-y) 0; background-color: #ffffff; }
+  .featured-products-luxury { padding: var(--section-y) 0; background-color: var(--surface); }
   .featured-title-premium { font-family: var(--font-heading); font-size: var(--fs-section); font-weight: 300; color: var(--ink); margin-bottom: 20px; }
   .featured-divider-premium { width: 40px; height: 1px; background-color: var(--brand); margin: 0 auto 30px; }
-  .featured-subheading-premium { font-family: var(--font-brand); font-size: 16px; color: var(--brand); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 60px !important; }
+  .featured-subheading-premium { font-family: var(--font-brand); font-size: var(--fs-body); color: var(--brand); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 60px !important; }
   .products-grid-luxury { display: grid; grid-template-columns: repeat(var(--grid-desktop), 1fr); gap: 30px; }
   .product-image-wrapper-luxury { position: relative; aspect-ratio: 3 / 4; overflow: hidden; margin-bottom: 20px; background: var(--surface-sunken); }
   .product-img-luxury { width: 100%; height: 100%; object-fit: cover; transition: transform var(--dur-image) ease; }
   .product-item-luxury:hover .product-img-luxury { transform: scale(1.05); }
-  .product-title-luxury { font-family: var(--font-brand); font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
-  .product-price-luxury { font-family: var(--font-brand); font-size: 14px; color: var(--brand); font-weight: 300; }
+  .product-title-luxury { font-family: var(--font-brand); font-size: var(--fs-meta); font-weight: 600; color: var(--ink); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+  .product-price-luxury { font-family: var(--font-brand); font-size: var(--fs-meta); color: var(--brand); font-weight: 300; }
   .view-all-container-luxury { margin-top: 60px; }
   @media (max-width: 991px) { .products-grid-luxury { grid-template-columns: repeat(2, 1fr); gap: 20px; } }
 </style>
