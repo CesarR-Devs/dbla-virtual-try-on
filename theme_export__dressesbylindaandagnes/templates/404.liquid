@@ -1,8 +1,72 @@
-<div class="page-empty text-center">
-  <h1>{{ 'general.404.title' | t }}</h1>
-  <p>{{ 'general.404.subtext_html' | t }}</p>
-  <hr>
-  <p>
-    <a href="/" class="btn">{{ 'general.404.404_link' | t }}</a>
-  </p>
+{% comment %}
+  ============================================================================
+  404
+  ============================================================================
+  El V1 ofrecia un unico boton a la home: el visitante que llegaba por un
+  enlace roto tenia que empezar de cero. Con 271 vestidos en catalogo, lo que
+  hace falta es un buscador y las cuatro puertas de entrada reales.
+{% endcomment %}
+
+<div class="page-404">
+  <h1 class="page-404__title">{{ 'general.404.title' | t }}</h1>
+  <p class="page-404__text">{{ 'general.404.subtext_html' | t }}</p>
+
+  <form action="/search" method="get" class="page-404__search" role="search">
+    <label for="Search404" class="visually-hidden">Search</label>
+    <input type="search" name="q" id="Search404" placeholder="Search for a dress" value="{{ search.terms | escape }}">
+    <button type="submit" class="btn">Search</button>
+  </form>
+
+  <nav class="page-404__links" aria-label="Collections">
+    <a href="/collections/all">All dresses</a>
+    <a href="/collections/ready-to-ship">Ready to ship</a>
+    <a href="/pages/the-3-cs-of-custom">Bespoke gowns</a>
+    <a href="/pages/contact-us">Contact us</a>
+  </nav>
 </div>
+
+<style>
+  .page-404 {
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: var(--section-y) var(--space-xs);
+    text-align: center;
+  }
+
+  .page-404__title {
+    font-family: var(--font-heading);
+    font-size: var(--fs-section);
+    font-weight: var(--fw-light);
+    color: var(--ink);
+    margin-bottom: var(--space-xs);
+  }
+
+  .page-404__text {
+    font-family: var(--font-body);
+    font-size: var(--fs-lead);
+    color: var(--ink-muted);
+    margin-bottom: var(--space-md);
+  }
+
+  .page-404__search {
+    display: flex;
+    gap: var(--space-2xs);
+    max-width: 420px;
+    margin: 0 auto var(--space-md);
+  }
+
+  .page-404__search input { flex: 1; min-width: 0; }
+
+  .page-404__links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-sm);
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+  }
+
+  .page-404__links a { color: var(--brand); }
+</style>

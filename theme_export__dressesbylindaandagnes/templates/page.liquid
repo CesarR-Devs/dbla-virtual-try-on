@@ -1,14 +1,61 @@
-<h1 class="small--text-center">{{ page.title }}</h1>
+{% comment %}
+  ============================================================================
+  PAGINA
+  ============================================================================
+  La plantilla que pinta about-us, faq, terminos, privacidad y el resto.
 
-<div class="grid">
-  <div class="grid__item medium-up--three-quarters large-up--four-fifths">
-    <div class="content-block content-block--large">
-      <div class="rte rte--indented-images">
-        {{ page.content }}
-      </div>
-    </div>
-  </div>
-  <div class="grid__item medium-up--one-quarter large-up--one-fifth small--hide">
-    {% include 'featured-products' %}
+  El V1 metia aqui la barra lateral de productos destacados: dejaba el texto
+  al 75-80% del ancho de pantalla —lineas de 150 caracteres, imposibles de
+  seguir— y colaba fichas de vestidos dentro de la politica de privacidad.
+
+  Estas son ademas las paginas que responden a las dudas sobre la marca
+  (donde se fabrica, si se hace a medida, devoluciones). Son el contenido que
+  un motor de IA cita, asi que se leen en una columna, con jerarquia.
+{% endcomment %}
+
+<div class="page-doc">
+  <header class="page-doc__header">
+    <h1 class="page-doc__title">{{ page.title }}</h1>
+  </header>
+
+  <div class="rte rte--indented-images page-doc__body">
+    {{ page.content }}
   </div>
 </div>
+
+<style>
+  .page-doc {
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-xs) var(--section-y);
+  }
+
+  .page-doc__header { text-align: center; margin-bottom: var(--space-md); }
+
+  .page-doc__title {
+    font-family: var(--font-heading);
+    font-size: var(--fs-section);
+    font-weight: var(--fw-light);
+    letter-spacing: var(--ls-title);
+    color: var(--ink);
+    margin: 0;
+  }
+
+  .page-doc__body {
+    font-family: var(--font-body);
+    font-size: var(--fs-lead);
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+
+  .page-doc__body h2,
+  .page-doc__body h3,
+  .page-doc__body h4 {
+    font-family: var(--font-heading);
+    font-weight: var(--fw-light);
+    color: var(--ink);
+    margin-top: var(--space-lg);
+  }
+
+  .page-doc__body img { max-width: 100%; height: auto; }
+</style>

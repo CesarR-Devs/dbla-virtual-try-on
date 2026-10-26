@@ -1,63 +1,161 @@
-{{'modaal.css' | asset_url | stylesheet_tag}}
-{{'modaal.js' | asset_url | script_tag}}
+{% comment %}
+  ============================================================================
+  CALIDAD DE CONFECCION
+  ============================================================================
+  Esta pagina es el mejor material que tiene la marca: varillas, cremalleras
+  YKK, crin en el bajo, pedreria cosida a mano. Son hechos verificables y
+  comparables, justo lo que sostiene el argumento de precio y lo que un motor
+  de IA puede citar. El texto se conserva palabra por palabra.
 
+  Lo que se reescribe es el continente. El V1 traia:
+    - ocho imagenes que devuelven 404 en produccion (no estan en el tema, ni
+      en el actual ni en los exports anteriores: hay que volver a subirlas);
+    - modaal.css + modaal.js cargados solo por un lightbox de esas imagenes
+      rotas, con jQuery por debajo;
+    - estilos en linea con !important, `text-align: -webkit-center`,
+      `display: inline-flex` y margenes de 45px escritos a mano;
+    - un <h4> usado como parrafo de sesenta palabras;
+    - la barra lateral de productos destacados dentro del contenido y varios
+      <div> sin cerrar.
 
-<h1 class="small--text-center">{{ page.title }}</h1>
+  Mientras las fotos no vuelvan, una imagen que falla se retira sola en vez
+  de dejar el icono de imagen rota: un hueco vacio dice menos que un error.
+{% endcomment %}
 
-<div class="grid">
-  <div class="grid__item medium-up--three-quarters large-up--one-whole">
-    <div class="content-block content-block--large">
-      <div class="rte_three_page">
-        <a class="image" href="{{'3_1pages.jpg' | asset_url}}">
-          <img src="{{'3_1pages.jpg' | asset_url}}" style="max-height:510px;max-width:510px;box-shadow:0 10px 16px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19) !important;">
-        </a>
-        <p>All of our dresses are fully lined and made with 8-20 bones, depending on the size and design of the dress. A well structured dress will stay in place when worn and lay smoothly and perfectly on the body. Our dresses also have bust cups and a built in bra if the dress design allows for them </p>
-      </div>
-      <div class="rte_three_page">
-        <a class="image" href="{{'Ykk-zipper.jpg' | asset_url}}">
-          <img src="{{'Ykk-zipper.jpg' | asset_url}}" style="max-width:510px;box-shadow:0 10px 16px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19) !important;">
-        </a>
-        <p>The YKK zippers used on our dresses are the best quality zippers that glide smoothly and don't have to be tugged on. Lower quality zippers could get stuck or break on the big day. </p>
-      </div>
-      <div class="rte_three_page">
-        <a class="image" href="{{'horsehair.jpg' | asset_url}}">
-          <img src="{{'horsehair.jpg' | asset_url}}" style="max-height:510px;max-width:510px;box-shadow:0 10px 16px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19) !important;">
-        </a>
-        <p>We use horsehair trim at the hem of our dresses if possible, which helps to keep the bottom of the dress laying in place properly. </p>
-      </div>
-      <div class="rte_three_page">
-        <a class="image" href="{{'4_3_page.jpg' | asset_url}}">
-          <img src="{{'4_3_page.jpg' | asset_url}}" style="max-height:510px;max-width:510px;box-shadow:0 10px 16px 0 rgba(0,0,0,0.2),0 6px 20px 0 rgba(0,0,0,0.19) !important;">
-        </a>
-        <p>We use the same high quality fabrics as most mid-range designers such as Maggie Sottero and Mori Lee. </p>
-      </div>
-      
-      <h4 style="text-align: -webkit-center;">The beads on our dresses are real crystals and small glass beads, which are sewn on by hand.Beads sewn on by machine cost less but when a thread comes loose all of the beads on that thread which could be up to 100 beads will fall off. This is not the case when beads are sewn on by hand</h4>
-      <div class="row-fluid" style="display: inline-flex;">
-        <div class="small--one-whole medium-up--one-half" style="margin-left:45px;"> <img src="{{'bead_picture_1.JPG' | asset_url}}" /></div>
-        <div class="small--one-whole medium-up--one-half" style="margin-left:45px;"><img src="{{'bead_picture_2.JPG' | asset_url}}"/></div>
-      </div>
-      <div class="row-fluid" style="display: inline-flex;">
-        <div class="small--one-whole medium-up--one-half" style="margin-left:45px;"> <img style="max-width:92.4%;"src="{{'bead_picture_3.JPG' | asset_url}}" /></div>
-        <div class="small--one-whole medium-up--one-half" style="margin-left:5px;"><img style="max-width:92%;" src="{{'bead_picture_4.JPG' | asset_url}}"/></div>
-      </div>
-      
-     
-  <div class="grid__item medium-up--one-quarter large-up--one-fifth small--hide">
-    {% include 'featured-products' %}
+<div class="page-doc">
+  <header class="page-doc__header">
+    <h1 class="page-doc__title">{{ page.title }}</h1>
+  </header>
+
+  <div class="quality">
+    <figure class="quality__item">
+      <a href="{{ '3_1pages.jpg' | asset_url }}">
+        <img src="{{ '3_1pages.jpg' | asset_url }}" alt="Inner structure of one of our gowns" loading="lazy" decoding="async">
+      </a>
+      <figcaption>All of our dresses are fully lined and made with 8-20 bones, depending on the size and design of the dress. A well structured dress will stay in place when worn and lay smoothly and perfectly on the body. Our dresses also have bust cups and a built in bra if the dress design allows for them</figcaption>
+    </figure>
+
+    <figure class="quality__item">
+      <a href="{{ 'Ykk-zipper.jpg' | asset_url }}">
+        <img src="{{ 'Ykk-zipper.jpg' | asset_url }}" alt="YKK zipper on one of our gowns" loading="lazy" decoding="async">
+      </a>
+      <figcaption>The YKK zippers used on our dresses are the best quality zippers that glide smoothly and don't have to be tugged on. Lower quality zippers could get stuck or break on the big day.</figcaption>
+    </figure>
+
+    <figure class="quality__item">
+      <a href="{{ 'horsehair.jpg' | asset_url }}">
+        <img src="{{ 'horsehair.jpg' | asset_url }}" alt="Horsehair trim at the hem of a gown" loading="lazy" decoding="async">
+      </a>
+      <figcaption>We use horsehair trim at the hem of our dresses if possible, which helps to keep the bottom of the dress laying in place properly.</figcaption>
+    </figure>
+
+    <figure class="quality__item">
+      <a href="{{ '4_3_page.jpg' | asset_url }}">
+        <img src="{{ '4_3_page.jpg' | asset_url }}" alt="Fabric used in our gowns" loading="lazy" decoding="async">
+      </a>
+      <figcaption>We use the same high quality fabrics as most mid-range designers such as Maggie Sottero and Mori Lee.</figcaption>
+    </figure>
   </div>
- 
+
+  <section class="quality__beads">
+    <h2 class="quality__beads-title">Beading, sewn on by hand</h2>
+    <p>The beads on our dresses are real crystals and small glass beads, which are sewn on by hand. Beads sewn on by machine cost less but when a thread comes loose all of the beads on that thread which could be up to 100 beads will fall off. This is not the case when beads are sewn on by hand</p>
+
+    <div class="quality__beads-grid">
+      {% for n in (1..4) %}
+        {%- assign bead_image = 'bead_picture_' | append: n | append: '.JPG' -%}
+        <figure class="quality__item">
+          <img src="{{ bead_image | asset_url }}" alt="Hand-sewn beading, detail {{ n }}" loading="lazy" decoding="async">
+        </figure>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<style>
+  .page-doc {
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-xs) var(--section-y);
+  }
+
+  .page-doc__header { text-align: center; margin-bottom: var(--space-md); }
+
+  .page-doc__title {
+    font-family: var(--font-heading);
+    font-size: var(--fs-section);
+    font-weight: var(--fw-light);
+    letter-spacing: var(--ls-title);
+    color: var(--ink);
+    margin: 0;
+  }
+
+  .quality {
+    display: grid;
+    gap: var(--space-lg);
+  }
+
+  .quality__item { margin: 0; }
+
+  .quality__item img {
+    width: 100%;
+    height: auto;
+    display: block;
+    box-shadow: var(--shadow-card);
+  }
+
+  .quality__item figcaption {
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    line-height: 1.8;
+    color: var(--ink-soft);
+    margin-top: var(--space-sm);
+  }
+
+  .quality__beads { margin-top: var(--space-xl); }
+
+  .quality__beads-title {
+    font-family: var(--font-heading);
+    font-size: var(--fs-lead);
+    font-weight: var(--fw-light);
+    color: var(--ink);
+    margin-bottom: var(--space-xs);
+  }
+
+  .quality__beads p {
+    font-family: var(--font-body);
+    font-size: var(--fs-body);
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+
+  .quality__beads-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-sm);
+    margin-top: var(--space-md);
+  }
+
+  @media (min-width: 768px) {
+    .quality { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
 
 <script>
-  $('.image').modaal({
-    type: 'image'
-  });
-</script>
-<script>
-  $(document).ready(function(){
-    $(".lace .medium-up--two-tenths").each(function(){
-      $(this).css('margin-bottom','15px');
-     
+  // Las ocho fotos de esta pagina devuelven 404 desde antes de esta version.
+  // Hasta que se vuelvan a subir: se retira la imagen que falla, nunca su
+  // texto. El icono de imagen rota en la pagina que demuestra la calidad es
+  // peor que nada, pero el pie de foto es el argumento y se queda.
+  document.querySelectorAll('.quality__item img').forEach(function (img) {
+    img.addEventListener('error', function () {
+      var figure = img.closest('.quality__item');
+      var caption = figure ? figure.querySelector('figcaption') : null;
+
+      if (caption) {
+        (img.closest('a') || img).remove();
+      } else if (figure) {
+        figure.remove();
+      }
     });
   });
 </script>
