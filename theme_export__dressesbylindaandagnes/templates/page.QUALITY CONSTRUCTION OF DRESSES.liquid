@@ -8,19 +8,26 @@
   de IA puede citar. El texto se conserva palabra por palabra.
 
   Lo que se reescribe es el continente. El V1 traia:
-    - ocho imagenes que devuelven 404 en produccion (no estan en el tema, ni
-      en el actual ni en los exports anteriores: hay que volver a subirlas);
-    - modaal.css + modaal.js cargados solo por un lightbox de esas imagenes
-      rotas, con jQuery por debajo;
+    - ocho imagenes rotas (no estan en el tema: hay que volver a subirlas);
+    - modaal.css + modaal.js cargados solo por su lightbox, con jQuery debajo;
     - estilos en linea con !important, `text-align: -webkit-center`,
       `display: inline-flex` y margenes de 45px escritos a mano;
     - un <h4> usado como parrafo de sesenta palabras;
     - la barra lateral de productos destacados dentro del contenido y varios
-      <div> sin cerrar.
+      div sin cerrar.
 
-  Mientras las fotos no vuelvan, una imagen que falla se retira sola en vez
-  de dejar el icono de imagen rota: un hueco vacio dice menos que un error.
+  Mientras las fotos no vuelvan: `asset_url` devuelve vacio cuando el fichero
+  no esta en el tema, asi que la figura no se pinta y no deja ni hueco ni
+  icono roto. El pie de foto SI se queda: es el argumento. El `onerror` cubre
+  el otro caso, el del fichero que existe pero no responde.
 {% endcomment %}
+
+{%- liquid
+  assign img_structure = '3_1pages.jpg' | asset_url
+  assign img_zipper    = 'Ykk-zipper.jpg' | asset_url
+  assign img_horsehair = 'horsehair.jpg' | asset_url
+  assign img_fabric    = '4_3_page.jpg' | asset_url
+-%}
 
 <div class="page-doc">
   <header class="page-doc__header">
@@ -29,30 +36,38 @@
 
   <div class="quality">
     <figure class="quality__item">
-      <a href="{{ '3_1pages.jpg' | asset_url }}">
-        <img src="{{ '3_1pages.jpg' | asset_url }}" alt="Inner structure of one of our gowns" loading="lazy" decoding="async">
-      </a>
+      {%- if img_structure != blank -%}
+        <a href="{{ img_structure }}">
+          <img src="{{ img_structure }}" alt="Inner structure of one of our gowns" loading="lazy" decoding="async" onerror="dblaHideImage(this)">
+        </a>
+      {%- endif -%}
       <figcaption>All of our dresses are fully lined and made with 8-20 bones, depending on the size and design of the dress. A well structured dress will stay in place when worn and lay smoothly and perfectly on the body. Our dresses also have bust cups and a built in bra if the dress design allows for them</figcaption>
     </figure>
 
     <figure class="quality__item">
-      <a href="{{ 'Ykk-zipper.jpg' | asset_url }}">
-        <img src="{{ 'Ykk-zipper.jpg' | asset_url }}" alt="YKK zipper on one of our gowns" loading="lazy" decoding="async">
-      </a>
+      {%- if img_zipper != blank -%}
+        <a href="{{ img_zipper }}">
+          <img src="{{ img_zipper }}" alt="YKK zipper on one of our gowns" loading="lazy" decoding="async" onerror="dblaHideImage(this)">
+        </a>
+      {%- endif -%}
       <figcaption>The YKK zippers used on our dresses are the best quality zippers that glide smoothly and don't have to be tugged on. Lower quality zippers could get stuck or break on the big day.</figcaption>
     </figure>
 
     <figure class="quality__item">
-      <a href="{{ 'horsehair.jpg' | asset_url }}">
-        <img src="{{ 'horsehair.jpg' | asset_url }}" alt="Horsehair trim at the hem of a gown" loading="lazy" decoding="async">
-      </a>
+      {%- if img_horsehair != blank -%}
+        <a href="{{ img_horsehair }}">
+          <img src="{{ img_horsehair }}" alt="Horsehair trim at the hem of a gown" loading="lazy" decoding="async" onerror="dblaHideImage(this)">
+        </a>
+      {%- endif -%}
       <figcaption>We use horsehair trim at the hem of our dresses if possible, which helps to keep the bottom of the dress laying in place properly.</figcaption>
     </figure>
 
     <figure class="quality__item">
-      <a href="{{ '4_3_page.jpg' | asset_url }}">
-        <img src="{{ '4_3_page.jpg' | asset_url }}" alt="Fabric used in our gowns" loading="lazy" decoding="async">
-      </a>
+      {%- if img_fabric != blank -%}
+        <a href="{{ img_fabric }}">
+          <img src="{{ img_fabric }}" alt="Fabric used in our gowns" loading="lazy" decoding="async" onerror="dblaHideImage(this)">
+        </a>
+      {%- endif -%}
       <figcaption>We use the same high quality fabrics as most mid-range designers such as Maggie Sottero and Mori Lee.</figcaption>
     </figure>
   </div>
@@ -61,14 +76,23 @@
     <h2 class="quality__beads-title">Beading, sewn on by hand</h2>
     <p>The beads on our dresses are real crystals and small glass beads, which are sewn on by hand. Beads sewn on by machine cost less but when a thread comes loose all of the beads on that thread which could be up to 100 beads will fall off. This is not the case when beads are sewn on by hand</p>
 
-    <div class="quality__beads-grid">
-      {% for n in (1..4) %}
-        {%- assign bead_image = 'bead_picture_' | append: n | append: '.JPG' -%}
-        <figure class="quality__item">
-          <img src="{{ bead_image | asset_url }}" alt="Hand-sewn beading, detail {{ n }}" loading="lazy" decoding="async">
-        </figure>
-      {% endfor %}
-    </div>
+    {%- assign bead_count = 0 -%}
+    {%- capture bead_figures -%}
+      {%- for n in (1..4) -%}
+        {%- assign bead_file = 'bead_picture_' | append: n | append: '.JPG' -%}
+        {%- assign bead_url = bead_file | asset_url -%}
+        {%- if bead_url != blank -%}
+          {%- assign bead_count = bead_count | plus: 1 -%}
+          <figure class="quality__item">
+            <img src="{{ bead_url }}" alt="Hand-sewn beading, detail {{ n }}" loading="lazy" decoding="async" onerror="dblaHideImage(this)">
+          </figure>
+        {%- endif -%}
+      {%- endfor -%}
+    {%- endcapture -%}
+
+    {%- if bead_count > 0 -%}
+      <div class="quality__beads-grid">{{ bead_figures }}</div>
+    {%- endif -%}
   </section>
 </div>
 
@@ -102,6 +126,7 @@
     height: auto;
     display: block;
     box-shadow: var(--shadow-card);
+    margin-bottom: var(--space-sm);
   }
 
   .quality__item figcaption {
@@ -109,7 +134,6 @@
     font-size: var(--fs-body);
     line-height: 1.8;
     color: var(--ink-soft);
-    margin-top: var(--space-sm);
   }
 
   .quality__beads { margin-top: var(--space-xl); }
@@ -142,20 +166,19 @@
 </style>
 
 <script>
-  // Las ocho fotos de esta pagina devuelven 404 desde antes de esta version.
-  // Hasta que se vuelvan a subir: se retira la imagen que falla, nunca su
-  // texto. El icono de imagen rota en la pagina que demuestra la calidad es
-  // peor que nada, pero el pie de foto es el argumento y se queda.
-  document.querySelectorAll('.quality__item img').forEach(function (img) {
-    img.addEventListener('error', function () {
-      var figure = img.closest('.quality__item');
-      var caption = figure ? figure.querySelector('figcaption') : null;
+  // Red de seguridad para el fichero que existe en el tema pero no responde.
+  // Va como atributo onerror y no como listener: una imagen puede fallar
+  // antes de que un listener llegue a engancharse, y entonces no se entera.
+  function dblaHideImage(img) {
+    var figure = img.closest('.quality__item');
+    var link = img.closest('a');
 
-      if (caption) {
-        (img.closest('a') || img).remove();
-      } else if (figure) {
-        figure.remove();
-      }
-    });
-  });
+    if (figure && !figure.querySelector('figcaption')) {
+      figure.remove();
+    } else if (link) {
+      link.remove();
+    } else {
+      img.remove();
+    }
+  }
 </script>

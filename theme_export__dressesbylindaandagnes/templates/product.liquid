@@ -187,10 +187,12 @@
         {% else %}
           <form action="/cart/add" method="post" enctype="multipart/form-data" class="product-form" id="AddToCartForm">
             {%- comment -%}
-              El <select> no tenia etiqueta: un lector de pantalla anunciaba
-              "lista desplegable" sin decir de que.
+              Sin etiqueta a mano. Este <select> queda OCULTO: theme.js lo
+              sustituye por un selector por opcion (#ProductSelect-option-0) y
+              le genera su propia etiqueta visible. La que se anadio en la
+              V6.3 salia debajo, apuntando a un control que no se ve, y en
+              pantalla se leian dos "SIZE" seguidos.
             {%- endcomment -%}
-            <label for="ProductSelect" class="product-form__label">Size</label>
             <select name="id" id="ProductSelect" class="product-form__variants">
               {% for variant in product.variants %}
                 {% if variant.available %}
@@ -296,17 +298,6 @@
   .ask-price-button:hover {
     opacity: 0.9;
     transform: translateY(-2px);
-  }
-
-  /* Etiqueta de la talla: misma voz que el resto de rotulos del tema. */
-  .product-form__label {
-    display: block;
-    font-family: var(--font-brand);
-    font-size: var(--fs-eyebrow);
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-    color: var(--ink-faint);
-    margin-bottom: var(--space-2xs);
   }
 
   /* Hechos bajo el boton de compra. Sin iconos: cuatro lineas que se leen
