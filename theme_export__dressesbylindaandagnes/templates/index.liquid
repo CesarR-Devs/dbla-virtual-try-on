@@ -15,15 +15,35 @@
       al final de la home en movil. El header V2 ya trae su propio menu movil.
 {% endcomment %}
 
+{%- comment -%}
+  ORDEN (V6.5)
+  El V1 ponia el proceso ("How We Create Your Dream Gown") en tercer lugar y
+  el argumento ("Why We Are Different") en quinto, despues de los vestidos.
+  Se intercambian: primero por que elegirles, luego el producto, y el proceso
+  cuando ya hay interes. Un proceso de cuatro meses se lee cuando ya te
+  gusta algo, no antes.
+
+  Queda asi:
+    1-2  quienes son          hero + intro
+    3    por que ellos        trust-section
+    4-5  el producto          featured-products + how-it-works
+    6-7  comprar sin riesgo   collection-carousel + refund-guarantee
+    8-10 prueba social        resenas + instagram + blog
+    11   cierre               final-cta-closure
+
+  Las bandas alternas siguen cuadrando porque cada seccion conserva su propio
+  fondo: alt, blanco, alt, blanco.
+{%- endcomment -%}
+
 {% section 'hero-slider' %}
 
 {% section 'intro-brand' %}
 
-{% section 'how-it-works' %}
+{% section 'trust-section' %}
 
 {% section 'featured-products' %}
 
-{% section 'trust-section' %}
+{% section 'how-it-works' %}
 
 {% section 'collection-carousel' %}
 
