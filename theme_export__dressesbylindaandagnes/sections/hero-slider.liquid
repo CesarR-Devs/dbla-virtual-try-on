@@ -372,6 +372,14 @@
     .content-alignment-wrapper { justify-content: center !important; }
     .slider-watermark-fixed { top: var(--space-sm); left: var(--space-sm); width: 80px; }
     .slider-dots { display: none; }
+
+    /* En movil el texto se centra en el alto del hero y las flechas estaban
+       ancladas a 50px del borde: caian justo encima, con la flecha izquierda
+       sobre la primera palabra. El texto sube y las flechas bajan al borde,
+       centradas, que es donde el pulgar las busca. */
+    .slide-content-premium { padding-bottom: 90px; }
+    .slider-controls-fixed { bottom: 16px; }
+    .controls-flex { justify-content: center; }
   }
 </style>
 

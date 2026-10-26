@@ -469,18 +469,28 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     align-content: center;
     align-items: center;
     flex-wrap: nowrap;
+    /* info@dressesbylindaandagnes.com son 31 caracteres sin un solo punto de
+       corte natural: con la columna de contacto, se salia por la derecha y
+       pasaba por debajo del campo del boletin. Ahora cabe o parte. */
+    max-width: 100%;
   }
   .footer-info a {
     display: inline-flex;
+    align-items: flex-start;
+    max-width: 100%;
   }
   .footer-info p {
     margin-bottom: 0px;
     margin-left: 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .footer-info img {
     opacity: 0.7;
     height: 20px;
     width: 20px;
+    flex: 0 0 auto;
+    margin-top: 2px;
   }
   .footer-location {
     margin-top: var(--space-2xs);
