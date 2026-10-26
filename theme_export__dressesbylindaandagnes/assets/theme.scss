@@ -1193,7 +1193,7 @@ select {
   @include prefix(appearance, none, webkit moz spec);
   background-position: right center;
   background: {
-    image: url('//dressesbylindaandagnes.com/cdn/shop/t/22/assets/ico-select.svg?v=125950638966531308351776180040');
+    image: url('//dressesbylindaandagnes.com/cdn/shop/t/23/assets/ico-select.svg?v=125950638966531308351787342072');
     repeat: no-repeat;
     position: right 10px center;
     color: transparent;
@@ -1403,8 +1403,6 @@ label[for] {
   
     letter-spacing: 0.1em;
   
-  
-    text-transform: uppercase;
   
 }
 
@@ -1640,8 +1638,6 @@ h4 {
   
     letter-spacing: 1.2px;
   
-  
-    text-transform: uppercase;
   
 }
 
@@ -2273,7 +2269,7 @@ $slick-opacity-not-active: 0.25;
 
 // Only called once so make sure proper file is grabbed
 @function slick-image-url($url) {
-  @return url(//dressesbylindaandagnes.com/cdn/shop/t/22/assets/ajax-loader.gif?v=41356863302472015721776180040);
+  @return url(//dressesbylindaandagnes.com/cdn/shop/t/23/assets/ajax-loader.gif?v=41356863302472015721787342061);
 }
 
 // Unused intentionally

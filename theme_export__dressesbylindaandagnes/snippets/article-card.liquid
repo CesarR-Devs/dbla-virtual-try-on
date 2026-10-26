@@ -1,0 +1,64 @@
+{% comment %}
+  ============================================================================
+  ARTICLE CARD — tarjeta de articulo del blog
+  ============================================================================
+  Se usa desde sections/home-blog.liquid y vale para cualquier rejilla.
+
+  Parametros:
+    article    — objeto articulo (obligatorio)
+    badge      — texto opcional sobre la fecha ("Most read"); vacio = sin badge
+    read_more  — texto del enlace de lectura; vacio = "Read more"
+
+  El texto viene por parametro y no de locales/*.json a proposito: el tema
+  arrastra claves sin traducir que salen como "Translation missing" en
+  pantalla, y el filtro `t` no devuelve vacio cuando falla, asi que `default`
+  no lo taparia.
+
+  Decisiones:
+    - La imagen lleva width/height y aspect-ratio fijo: sin ella la tarjeta
+      reserva el hueco igual, asi que la pagina no salta mientras carga.
+    - loading="lazy": la seccion vive al final de la home, por debajo del
+      pliegue en cualquier pantalla.
+    - Un solo enlace envuelve imagen y titulo. "Read more" es un <span>, no un
+      segundo enlace al mismo sitio: un lector de pantalla no lo repite.
+{% endcomment %}
+
+<article class="blog-card">
+  <a href="{{ article.url }}" class="blog-card__link">
+    <div class="blog-card__media">
+      {% if article.image %}
+        <img src="{{ article.image | img_url: '600x400', crop: 'center' }}"
+             srcset="{{ article.image | img_url: '400x267', crop: 'center' }} 400w,
+                     {{ article.image | img_url: '600x400', crop: 'center' }} 600w,
+                     {{ article.image | img_url: '900x600', crop: 'center' }} 900w"
+             sizes="(min-width: 992px) 31vw, (min-width: 600px) 46vw, 92vw"
+             width="600" height="400"
+             alt="{{ article.image.alt | default: article.title | escape }}"
+             loading="lazy"
+             decoding="async"
+             class="blog-card__img">
+      {% else %}
+        <div class="blog-card__img blog-card__img--empty" aria-hidden="true"></div>
+      {% endif %}
+    </div>
+
+    <div class="blog-card__body">
+      <p class="blog-card__meta">
+        {% if badge != blank %}
+          <span class="blog-card__badge">{{ badge | escape }}</span>
+        {% endif %}
+        <time datetime="{{ article.published_at | date: '%Y-%m-%d' }}">
+          {{ article.published_at | date: '%b %d, %Y' }}
+        </time>
+      </p>
+
+      <h3 class="blog-card__title">{{ article.title | escape }}</h3>
+
+      <p class="blog-card__excerpt">
+        {{ article.excerpt_or_content | strip_html | truncatewords: 22 }}
+      </p>
+
+      <span class="blog-card__more">{{ read_more | default: 'Read more' | escape }}</span>
+    </div>
+  </a>
+</article>
