@@ -202,17 +202,17 @@
               {% endfor %}
             </select>
             
-            <div class="product-form__item__full">
-              <label for="dress">Dress</label>
-              <input
-                class="product-form__input__full"
-                id="dress"
-                type="text"
-                name="attributes[Dress]"
-                value="{{ product.title }}({{ shop.url }}{{ product.url }})"
-                readonly
-              >
-            </div>
+            {%- comment -%}
+              El pedido sigue llevando el nombre y el enlace del vestido como
+              atributo, que es lo que usa el taller. Lo que cambia es que deja
+              de pintarse como un campo de texto gris con la URL a la vista en
+              mitad del formulario de compra: era lo primero que se leia bajo
+              la talla y no le decia nada al cliente.
+            {%- endcomment -%}
+            <input
+              type="hidden"
+              name="attributes[Dress]"
+              value="{{ product.title }}({{ shop.url }}{{ product.url }})">
             
             <div class="product-form__item product-form__item--submit">
               <button type="submit" name="add" id="AddToCart" class="btn btn--full product-form__cart-submit">
