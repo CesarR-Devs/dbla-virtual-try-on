@@ -13,7 +13,18 @@
           <tr class="cart__row responsive-table__row">
             <td class="cart__cell--image text-center">
               <a href="{{ item.url | within: collections.all }}" class="cart__image">
-                <img src="{{ item | img_url: 'medium' }}" alt="{{ item.title | escape }}">
+                {%- comment -%}
+                  Sin dimensiones la fila saltaba al cargar cada foto, justo
+                  mientras el cliente intenta tocar el boton de pagar.
+                {%- endcomment -%}
+                <img src="{{ item | img_url: '200x' }}"
+                     srcset="{{ item | img_url: '200x' }} 200w,
+                             {{ item | img_url: '400x' }} 400w"
+                     sizes="100px"
+                     width="200" height="267"
+                     alt="{{ item.title | escape }}"
+                     loading="lazy"
+                     decoding="async">
               </a>
             </td>
             <td>
@@ -59,6 +70,12 @@
             <td class="cart__cell--quantity">
               <label for="Updates_{{ item.id }}" class="cart__quantity-label medium-up--hide">{{ 'cart.label.quantity' | t }}</label>
               <input type="number" name="updates[]" id="Updates_{{ item.id }}" class="cart__quantity" value="{{ item.quantity }}" min="0" data-line="{{ forloop.index }}">
+
+              {%- comment -%}
+                Para quitar un vestido habia que poner la cantidad a 0 y luego
+                acordarse de pulsar "Update". Nadie lo adivina.
+              {%- endcomment -%}
+              <a href="/cart/change?line={{ forloop.index }}&quantity=0" class="cart__remove">Remove</a>
             </td>
             <td class="cart__cell--total">
               <span class="cart__item-total">
@@ -77,10 +94,29 @@
         </div>
       {% endif %}
       <div class="grid__item cart__buttons text-right small--text-center{% if settings.cart_notes_enable %} medium-up--one-half{% endif %}">
+        {%- comment -%}
+          El importe salia solo, sin decir de que era. Ahora lleva rotulo.
+        {%- endcomment -%}
+        <p class="cart__subtotal-label">Subtotal</p>
         <p class="h3 cart__subtotal" id="CartSubtotal">{{ cart.total_price | money }}</p>
         <p class="cart__taxes">{{ 'cart.general.shipping_at_checkout' | t }}</p>
         <input type="submit" name="update" class="btn--secondary update-cart" value="{{ 'cart.general.update' | t }}">
         <input type="submit" name="checkout" class="btn" value="{{ 'cart.general.checkout' | t }}">
+
+        {%- comment -%}
+          Los mismos hechos que en la ficha, en el momento en que el cliente
+          esta a punto de pagar varios cientos de dolares por un vestido que
+          todavia no existe. Es donde mas pesa la duda.
+        {%- endcomment -%}
+        <ul class="cart__assurances list--no-bullets">
+          <li>Made to order, cut to your measurements.</li>
+          <li>Ships from the United States.</li>
+          <li>Full refund if it is not what you dreamed of.</li>
+        </ul>
+
+        <p class="cart__continue">
+          <a href="/collections/all">{{ 'cart.general.continue_browsing' | t }}</a>
+        </p>
       </div>
     </div>
   </form>
@@ -101,7 +137,7 @@
     <tr class="cart__row responsive-table__row">
       <td class="cart__cell--image text-center">
         <a href="{{ url }}" class="cart__image">
-          <img src="{{ img }}" alt="{{ name }}">
+          <img src="{{ img }}" alt="{{ name }}" width="200" height="267" loading="lazy" decoding="async">
         </a>
       </td>
       <td>
@@ -127,7 +163,8 @@
       <td class="cart__cell--quantity">
         <label for="Updates_{{ id }}" class="cart__quantity-label medium-up--hide">
           {% endraw %}{{ 'cart.label.quantity' | t }}</label>{% raw %}
-        <input type="number" name="updates[]" id="Updates_{{ id }}" value="{{ itemQty }}" min="0" data-line="{{ line }}">
+        <input type="number" name="updates[]" id="Updates_{{ id }}" class="cart__quantity" value="{{ itemQty }}" min="0" data-line="{{ line }}">
+        <a href="/cart/change?line={{ line }}&quantity=0" class="cart__remove">Remove</a>
       </td>
       <td class="cart__cell--total">
         <span class="cart__item-total">
@@ -145,3 +182,57 @@
   // quantity-selectors.js
   window.cartObject = {{ cart | json }};
 </script>
+
+<style>
+  .cart__image img { width: 100px; height: auto; display: block; margin: 0 auto; }
+
+  .cart__remove {
+    display: inline-block;
+    margin-top: var(--space-2xs);
+    font-family: var(--font-brand);
+    font-size: var(--fs-button);
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    text-decoration: underline;
+  }
+
+  .cart__remove:hover { color: var(--brand); }
+
+  .cart__subtotal-label {
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin-bottom: 0;
+  }
+
+  .cart__subtotal { font-family: var(--font-heading); font-weight: var(--fw-light); }
+
+  .cart__assurances {
+    margin: var(--space-sm) 0 0;
+    padding: 0;
+    font-family: var(--font-brand);
+    font-size: var(--fs-small);
+    line-height: 1.6;
+    color: var(--ink-muted);
+  }
+
+  .cart__assurances li { margin-bottom: 4px; }
+
+  .cart__continue {
+    margin-top: var(--space-sm);
+    font-family: var(--font-brand);
+    font-size: var(--fs-eyebrow);
+    letter-spacing: var(--ls-wide);
+    text-transform: uppercase;
+  }
+
+  .cart__continue a { color: var(--brand); }
+
+  @media (max-width: 767px) {
+    .cart__assurances,
+    .cart__continue { text-align: center; }
+  }
+</style>
