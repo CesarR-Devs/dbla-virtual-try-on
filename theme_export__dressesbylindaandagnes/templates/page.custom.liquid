@@ -36,7 +36,14 @@
         El formulario es el paso siguiente de la fase gratuita, asi que se
         anuncia como tal en vez de aparecer suelto al final.
       {%- endcomment -%}
-      <div class="custom-form-intro text-center">
+      {%- comment -%}
+        El boton flotante de movil apunta a #custom-consultation-form, asi que
+        el ancla tiene que existir. Se pone en la entradilla y no en el
+        formulario: al aterrizar conviene leer "esto es gratis" antes de ver
+        los campos. scroll-margin-top evita que el header pegajoso tape el
+        titular al saltar.
+      {%- endcomment -%}
+      <div class="custom-form-intro text-center" id="custom-consultation-form">
         <h2 class="custom-form-title">Start with phase one</h2>
         <p class="custom-form-note">
           Tell us what you have in mind. This first conversation is free and
@@ -55,6 +62,7 @@
   .custom-form-intro {
     max-width: var(--content-max);
     margin: 0 auto var(--space-md);
+    scroll-margin-top: 90px;
   }
 
   .custom-form-title {
