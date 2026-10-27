@@ -130,9 +130,32 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 
     comment
       Lo que se ponga a mano en el SEO de Shopify manda sobre la plantilla.
+
+      La descripcion ya lo hacia. El titulo no: la plantilla lo construia
+      siempre y se comia lo que se escribiera en "Page title" del admin, asi
+      que ese campo no servia para nada en articulos, productos, colecciones
+      ni paginas. Ahora, si esta escrito, gana.
     endcomment
     if page_description != blank
       assign seo_desc = page_description
+    endif
+
+    assign seo_title_manual = ''
+    case template.name
+      when 'article'
+        assign seo_title_manual = article.metafields.global.title_tag
+      when 'product'
+        assign seo_title_manual = product.metafields.global.title_tag
+      when 'collection'
+        assign seo_title_manual = collection.metafields.global.title_tag
+      when 'page'
+        assign seo_title_manual = page.metafields.global.title_tag
+      when 'blog'
+        assign seo_title_manual = blog.metafields.global.title_tag
+    endcase
+
+    if seo_title_manual != blank
+      assign seo_title = seo_title_manual
     endif
   -%}
 
