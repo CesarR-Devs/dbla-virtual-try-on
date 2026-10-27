@@ -12,7 +12,7 @@ Cadencia recomendada: uno cada dos semanas. Siete meses de blog con esto.
 | 1 | How to Spot a Drop-Shipped Wedding Dress Before You Pay | [blog-01-drop-shipped-wedding-dress.html](blog-01-drop-shipped-wedding-dress.html) |
 | 2 | What a Custom Wedding Dress Actually Costs, and Why | [blog-02-custom-wedding-dress-cost.html](blog-02-custom-wedding-dress-cost.html) |
 | 3 | Wedding Dresses Made in the USA: What to Ask Before You Buy | [blog-03-wedding-dresses-made-in-usa.html](blog-03-wedding-dresses-made-in-usa.html) |
-| 4 | Custom or Off the Rack: What You Get for the Money | `blog-04-custom-vs-off-the-rack.html` |
+| 4 | Custom or Off the Rack: What You Get for the Money | [blog-04-custom-vs-off-the-rack.html](blog-04-custom-vs-off-the-rack.html) |
 | 5 | Is It Safe to Buy a Wedding Dress Online? | `blog-05-buying-a-wedding-dress-online.html` |
 | 6 | How to Measure Yourself for a Wedding Dress | `blog-06-how-to-measure-yourself.html` |
 | 7 | How Long a Custom Wedding Dress Takes, Month by Month | `blog-07-custom-dress-timeline.html` |
