@@ -119,23 +119,23 @@
     if (!cta) return;
 
     var SHOW_AFTER = 320;
-    var ticking = false;
     var formOnScreen = false;
 
+    {%- comment -%}
+      Sin requestAnimationFrame a proposito. El navegador lo congela cuando la
+      pestana no esta en primer plano, y entonces el boton no aparece nunca
+      —se comprobo en vivo: el rAF no llegaba a dispararse—. Es el mismo fallo
+      que ya tuvo el watchdog del hero en el V1. Leer pageYOffset y alternar
+      una clase es barato de sobra para hacerlo en el propio evento.
+    {%- endcomment -%}
     function update() {
-      ticking = false;
       var show = window.pageYOffset > SHOW_AFTER && !formOnScreen;
       cta.classList.toggle('is-visible', show);
     }
 
-    function onScroll() {
-      if (ticking) return;
-      ticking = true;
-      window.requestAnimationFrame(update);
-    }
-
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    window.addEventListener('load', update);
 
     // En la propia pagina de destino: en cuanto el formulario entra en
     // pantalla, el boton sobra.
