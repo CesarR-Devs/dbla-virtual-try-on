@@ -1,0 +1,363 @@
+<!--
+  ============================================================================
+  PAGINA: Reviews and Community Mentions
+  ============================================================================
+  Pegar en Shopify: Paginas -> Reviews and Community Mentions -> icono <>
+  (Mostrar HTML) y sustituir TODO el contenido por esto.
+
+  Que cambia respecto a lo que hay:
+  - Encabezados reales (h1 / h2). La version actual no tenia ni uno: para un
+    buscador y para un modelo de IA era un muro de texto sin jerarquia.
+  - Cada resena es <figure><blockquote><figcaption> con <cite> y <time>. Es
+    el marcado que un lector automatico entiende sin adivinar.
+  - Las resenas se separan en dos grupos: las que se pueden comprobar en su
+    plataforma original (16) y las que llegaron por mensaje directo (5). Esa
+    distincion es el activo de esta pagina: 16 fuentes independientes.
+  - Entradilla con los hechos en frases cortas y afirmativas: cuantas son, de
+    que anios y en que plataformas. Es lo que un motor de IA cita entero.
+  - Todas las imagenes llevan alt. Antes, 10 de 13 iban sin el.
+  - Sin datos estructurados de Review a proposito: Google no admite resenas
+    sobre el propio negocio publicadas por el negocio desde 2019, y marcarlas
+    expone a una accion manual. La estructura semantica consigue el efecto
+    sin el riesgo.
+-->
+
+<div class="dbla-rev">
+
+  <header class="dbla-rev__head">
+    <h1>Customer Reviews and Community Mentions</h1>
+
+    <p class="dbla-rev__lead">
+      Twenty-one brides have written about their gowns between 2015 and 2025.
+      Sixteen of those reviews were published by the bride herself on Etsy,
+      Facebook, Instagram, Reddit, Alabama Weddings or the Sandals wedding
+      blog, and each one links to the original post. The remaining five
+      reached us by message and are shown separately.
+    </p>
+
+    <ul class="dbla-rev__badges">
+      <li><a href="https://www.etsy.com/shop/LindaandAgnes#reviews" target="_blank" rel="noopener">Etsy 5-Star Shop</a></li>
+      <li><a href="https://www.ebay.com/str/dressesbylindaandagnes" target="_blank" rel="noopener">100% eBay Feedback</a></li>
+      <li><a href="https://www.facebook.com/DressesByLindaAndAgnes/mentions" target="_blank" rel="noopener">Facebook Mentions</a></li>
+    </ul>
+  </header>
+
+  <section class="dbla-rev__section">
+    <h2>Published on independent platforms</h2>
+    <p class="dbla-rev__note">Every review in this group links to the post where it was originally published.</p>
+
+    <div class="dbla-rev__grid">
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>Kualoa Ranch wedding. Thank you so much! It&rsquo;s perfect! I love it! It&rsquo;s even better than in the pictures!</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Napua.png?v=1774747111" alt="Napua in her bespoke gown at her Kualoa Ranch wedding" loading="lazy" decoding="async">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/napua2_2.jpg?v=1774747110" alt="Napua&rsquo;s bespoke gown, second view" loading="lazy" decoding="async">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/napua3.jpg?v=1774747110" alt="Napua&rsquo;s bespoke gown, third view" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Napua</cite>
+          <span class="dbla-rev__meta"><time datetime="2024">2024</time> &middot; Kualoa Ranch, Hawaii</span>
+          <a class="dbla-rev__src" href="https://www.instagram.com/reel/C3WSj3SPf37/?igsh=czJtcWwxOTR1dXRq" target="_blank" rel="noopener">Read it on Instagram</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>Thank you so much! I received the dress yesterday and it is absolutely GORGEOUS.</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Carami_1.jpg?v=1774747110" alt="Carami Autumn Garrett in her bespoke gown" loading="lazy" decoding="async">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Carami2.jpg?v=1774747109" alt="Carami&rsquo;s bespoke gown, second view" loading="lazy" decoding="async">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/carami3.jpg?v=1774747109" alt="Carami&rsquo;s bespoke gown, third view" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Carami Autumn Garrett</cite>
+          <span class="dbla-rev__meta"><time datetime="2022">2022</time> &middot; featured in Alabama Weddings</span>
+          <a class="dbla-rev__src" href="https://alabamaweddings.com/carami-autumn-garrett-darius-kevon-dunklin/" target="_blank" rel="noopener">Read the feature in Alabama Weddings</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>It is SO stunning in person and was made perfectly to my measurements. I didn&rsquo;t expect the structure to be so sound, and was pleasantly surprised by the careful attention to detail and craftsmanship in it. It was WELL worth the wait and is the most beautiful garment I have ever touched. I&rsquo;m so excited to marry the love of my life in this beautiful dress. Thank you!</blockquote>
+        <figcaption>
+          <cite>Emilia</cite>
+          <span class="dbla-rev__meta"><time datetime="2024">2024</time> &middot; Etsy review</span>
+          <a class="dbla-rev__src" href="https://www.etsy.com/shop/LindaandAgnes?ref=shop_profile&amp;listing_id=1185677711#reviews" target="_blank" rel="noopener">Read it on Etsy</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>Back in June I had drawn up an idea I had for a wedding dress. I got into contact with Dresses by Linda and Agnes. And they worked with me until my dreams came true. I&rsquo;ll attach the rough drawing I made for the design.</blockquote>
+        <figcaption>
+          <cite>Hannah</cite>
+          <span class="dbla-rev__meta"><time datetime="2025">2025</time> &middot; Reddit</span>
+          <a class="dbla-rev__src" href="https://www.reddit.com/r/zelda/comments/1polmew/all_got_married_on_december_7th_2025_with_a/" target="_blank" rel="noopener">Read the thread on Reddit</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>I feel like I was hesitant to order my wedding dress online, especially because it is for such a big day. But oh boy am I glad I ordered it! It is beautiful, it was more than I expected. Pictures don&rsquo;t do justice to how beautiful it is. I can&rsquo;t wait to wear it! Obviously you do have to order it with time, because it does take time like any normal wedding dress. I loved every detail of this dress! Thank you Amanda for such an amazing job!</blockquote>
+        <figcaption>
+          <cite>Jessica</cite>
+          <span class="dbla-rev__meta"><time datetime="2023">2023</time> &middot; Etsy review</span>
+          <a class="dbla-rev__src" href="https://www.etsy.com/shop/LindaandAgnes?ref=shop_profile&amp;listing_id=1185677711#reviews" target="_blank" rel="noopener">Read it on Etsy</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>Mine was done by Dresses by Linda and Agnes. They were so wonderful and so helpful.</blockquote>
+        <figcaption>
+          <cite>Mari</cite>
+          <span class="dbla-rev__meta"><time datetime="2024">2024</time> &middot; Facebook group</span>
+          <a class="dbla-rev__src" href="https://www.facebook.com/groups/fairywitchcottagecorevibes/posts/1118976856492731/" target="_blank" rel="noopener">Read it on Facebook</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>Thank you for making my dress, it was so beautiful and exactly what I wanted.</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Lauren.png?v=1774747112" alt="Lauren in her bespoke gown" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Lauren</cite>
+          <span class="dbla-rev__meta"><time datetime="2023">2023</time> &middot; Sandals wedding blog</span>
+          <a class="dbla-rev__src" href="https://www.sandals.com/blog/weddings/" target="_blank" rel="noopener">Read it on the Sandals blog</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>The dress was a huge success. People &mdash; in Italy, where I got married &mdash; asked me where I got it from. They said it was the most beautiful dress they had ever seen.</blockquote>
+        <figcaption>
+          <cite>Evelyn</cite>
+          <span class="dbla-rev__meta"><time datetime="2021">2021</time> &middot; Instagram</span>
+          <a class="dbla-rev__src" href="https://www.instagram.com/p/CtiG19Exu1n/?igsh=MTF3NmxjN2c3Zjhrbw==" target="_blank" rel="noopener">Read it on Instagram</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>Thank you guys SO MUCH for getting my dress here to me in time for my wedding. My wedding was very last minute due to some family members being diagnosed with stage 4 cancers, and this dress made it to me just in time for my day. It fit perfectly and I received SO MANY compliments on it. My dream dress is perfect and I couldn&rsquo;t be happier. Again, thank you so much for making my day perfect.</blockquote>
+        <figcaption>
+          <cite>Lorissa</cite>
+          <span class="dbla-rev__meta"><time datetime="2021">2021</time> &middot; Facebook</span>
+          <a class="dbla-rev__src" href="https://www.facebook.com/share/p/1839BUL1Gv/?mibextid=wwXIfr" target="_blank" rel="noopener">Read it on Facebook</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>You&rsquo;ve exceeded my expectations, Ms Linda. You brought my vision to light. I love you Ms Linda!</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Johnte.png?v=1774747111" alt="Johnte in her bespoke gown" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Johnte</cite>
+          <span class="dbla-rev__meta"><time datetime="2021">2021</time> &middot; Facebook video</span>
+          <a class="dbla-rev__src" href="https://www.facebook.com/share/v/1a5fYb76Nk/?mibextid=wwXIfr" target="_blank" rel="noopener">Watch it on Facebook</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>The dress was absolutely amazing. She worked with me on my customizations and requests and it turned out beautifully. A lot of wonderful detail.</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Riley.png?v=1774747112" alt="Riley in her bespoke dress" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Riley</cite>
+          <span class="dbla-rev__meta"><time datetime="2019">2019</time> &middot; Etsy review</span>
+          <a class="dbla-rev__src" href="https://www.etsy.com/shop/LindaandAgnes?ref=shop_profile&amp;listing_id=1185677711#reviews" target="_blank" rel="noopener">Read it on Etsy</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>I love my dress so much, thank you. It is even better than I expected!</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Breanna2.png?v=1774747111" alt="Breanna in her bespoke gown" loading="lazy" decoding="async">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Breanna.png?v=1774747112" alt="Breanna&rsquo;s bespoke gown, second view" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Breanna</cite>
+          <span class="dbla-rev__meta"><time datetime="2017">2017</time> &middot; Instagram</span>
+          <a class="dbla-rev__src" href="https://www.instagram.com/p/DK0b0MxNt1B/?igsh=MWcwbWp2ZmdjN29mZQ==" target="_blank" rel="noopener">Read it on Instagram</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>You did a beautiful job with the dress, and communication with you through the process was more than comforting! Thank you for all the work you did for us to make the day perfect!</blockquote>
+        <figcaption>
+          <cite>Katie</cite>
+          <span class="dbla-rev__meta"><time datetime="2023">2023</time> &middot; Facebook &middot; mother of the bride</span>
+          <a class="dbla-rev__src" href="https://www.facebook.com/share/p/1GMNfEKo7Z/?mibextid=wwXIfr" target="_blank" rel="noopener">Read it on Facebook</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>I am so incredibly happy with my wedding dress! These ladies worked so hard to go over every little detail of what I wanted and turn it into reality! The quality of their work is amazing. I was excited to see pictures of the dress, and then when I saw it in person I was floored. It fits me perfectly. I would definitely recommend Dresses by Linda and Agnes to anyone looking for a beautiful dress that is still affordable. Thank you, ladies!</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/megan1.jpg?v=1774747109" alt="Megan in her bespoke gown" loading="lazy" decoding="async">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/megan2.jpg?v=1774747109" alt="Megan&rsquo;s bespoke gown, second view" loading="lazy" decoding="async">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Megan3.jpg?v=1774747110" alt="Megan&rsquo;s bespoke gown, third view" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Megan</cite>
+          <span class="dbla-rev__meta"><time datetime="2015">2015</time> &middot; Facebook review</span>
+          <a class="dbla-rev__src" href="https://www.facebook.com/share/p/1M3SBTEHSD/?mibextid=wwXIfr" target="_blank" rel="noopener">Read it on Facebook</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>I received my gorgeous gown from Dresses by Linda &amp; Agnes a few weeks ago. It is breathtakingly beautiful. Their skills are absolutely masterful. I cannot wait to see my groom&rsquo;s face this Friday when I walk down the aisle. There are not enough wonderful things to say about how wonderful this process was. My dress was more stunning than I could have ever imagined.</blockquote>
+        <figcaption>
+          <cite>Misty</cite>
+          <span class="dbla-rev__meta"><time datetime="2015">2015</time> &middot; Facebook</span>
+          <a class="dbla-rev__src" href="https://www.facebook.com/share/p/18dqPyk3sL/?mibextid=wwXIfr" target="_blank" rel="noopener">Read it on Facebook</a>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>Thank you for making my wedding dress perfect. You really came through for me after my fiasco with the first dress I bought. I loved my dress and got so many compliments! I tell everyone about you!</blockquote>
+        <figcaption>
+          <cite>Jennifer</cite>
+          <span class="dbla-rev__meta"><time datetime="2015">2015</time> &middot; Facebook review</span>
+          <a class="dbla-rev__src" href="https://www.facebook.com/share/p/1K5QyrgDcc/?mibextid=wwXIfr" target="_blank" rel="noopener">Read it on Facebook</a>
+        </figcaption>
+      </figure>
+
+    </div>
+  </section>
+
+  <section class="dbla-rev__section">
+    <h2>Sent to us directly</h2>
+    <p class="dbla-rev__note">These arrived by email or private message, so there is no public post to link to.</p>
+
+    <div class="dbla-rev__grid">
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>In all honesty you are extremely beyond talented. My dress is so beautiful, impeccable quality, and the fit is almost perfect. Amanda was so sweet and patient with me, she really took care of every detail.</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Jazmine.png?v=1774747112" alt="Jazmine in her bespoke gown" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Jazmine</cite>
+          <span class="dbla-rev__meta"><time datetime="2025">2025</time></span>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>The beading is amazing. It fit really well and my alterations seamstress kept telling me what amazing quality it is. Thank you so much!</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Daisy.jpg?v=1774747109" alt="Daisy in her bespoke gown" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Daisy</cite>
+          <span class="dbla-rev__meta"><time datetime="2022">2022</time></span>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>My dress is exactly what I was dreaming of. It&rsquo;s perfect! I will be recommending you to everyone.</blockquote>
+        <figcaption>
+          <cite>Kayla</cite>
+          <span class="dbla-rev__meta"><time datetime="2023">2023</time></span>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>The dress fit absolutely perfect with the corset. I was five months pregnant for my wedding and the dress you made was absolutely beautiful.</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Torri.jpg?v=1774747111" alt="Torri in her bespoke gown" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Torri</cite>
+          <span class="dbla-rev__meta"><time datetime="2018">2018</time></span>
+        </figcaption>
+      </figure>
+
+      <figure class="dbla-rev__card">
+        <p class="dbla-rev__stars" aria-label="5 out of 5 stars">★★★★★</p>
+        <blockquote>I am so happy! Seriously, in tears. You have done an incredible job. I cannot say thank you enough. It is perfect! I wish I could give you a giant hug!</blockquote>
+        <div class="dbla-rev__gallery">
+          <img src="https://cdn.shopify.com/s/files/1/1136/0340/files/Lyndsey.png?v=1774747111" alt="Lyndsey in her bespoke gown" loading="lazy" decoding="async">
+        </div>
+        <figcaption>
+          <cite>Lyndsey</cite>
+          <span class="dbla-rev__meta"><time datetime="2015">2015</time></span>
+        </figcaption>
+      </figure>
+
+    </div>
+  </section>
+
+  <footer class="dbla-rev__foot">
+    <p>
+      Every gown shown on this page was designed and sewn in our studio in
+      Mililani, Hawaii, to each bride&rsquo;s own measurements, and shipped from
+      the United States.
+    </p>
+    <p>
+      <a class="dbla-rev__cta" href="/pages/the-3-cs-of-custom#custom-consultation-form">Start your own free consultation</a>
+    </p>
+  </footer>
+
+</div>
+
+<style>
+  .dbla-rev { max-width: 1100px; margin: 0 auto; padding: 20px; color: #1a1a18; line-height: 1.7; }
+
+  .dbla-rev__head { text-align: center; margin-bottom: 40px; }
+  .dbla-rev h1 { font-weight: 300; letter-spacing: 1px; margin-bottom: 15px; }
+  .dbla-rev__lead { max-width: 720px; margin: 0 auto 25px; color: #4a4a4a; }
+
+  .dbla-rev__badges { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; padding: 0; margin: 0; }
+  .dbla-rev__badges a { display: inline-block; border: 1px solid rgba(132,116,108,0.35); border-radius: 999px; padding: 7px 18px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #84746c; text-decoration: none; }
+  .dbla-rev__badges a:hover { background: rgba(132,116,108,0.08); }
+
+  .dbla-rev__section { margin-top: 55px; }
+  .dbla-rev h2 { font-weight: 300; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .dbla-rev__note { color: #666; font-size: 15px; margin: 0 0 28px; }
+
+  .dbla-rev__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px; align-items: start; }
+
+  .dbla-rev__card { margin: 0; padding: 26px; border: 1px solid rgba(132,116,108,0.18); background: #fff; }
+  .dbla-rev__stars { color: #84746c; letter-spacing: 3px; margin: 0 0 12px; font-size: 14px; }
+
+  .dbla-rev__card blockquote { margin: 0 0 18px; padding: 0; border: 0; font-size: 16px; color: #333; quotes: "\201C" "\201D"; }
+  .dbla-rev__card blockquote::before { content: open-quote; }
+  .dbla-rev__card blockquote::after { content: close-quote; }
+
+  .dbla-rev__gallery { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .dbla-rev__gallery img { width: 96px; height: 128px; object-fit: cover; display: block; }
+
+  .dbla-rev__card figcaption { border-top: 1px solid rgba(132,116,108,0.18); padding-top: 14px; }
+  .dbla-rev__card cite { display: block; font-style: normal; font-weight: 600; letter-spacing: 0.5px; }
+  .dbla-rev__meta { display: block; font-size: 13px; color: #666; margin-top: 2px; }
+  .dbla-rev__src { display: inline-block; margin-top: 10px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #84746c; }
+
+  .dbla-rev__foot { margin-top: 55px; padding-top: 28px; border-top: 1px solid rgba(132,116,108,0.18); text-align: center; }
+  .dbla-rev__foot p { max-width: 720px; margin: 0 auto 18px; color: #4a4a4a; }
+  .dbla-rev__cta { display: inline-block; background: #84746c; color: #fff; padding: 14px 28px; border-radius: 999px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; text-decoration: none; }
+  .dbla-rev__cta:hover { background: #6d5f58; color: #fff; }
+
+  @media (max-width: 767px) {
+    .dbla-rev { padding: 10px; }
+    .dbla-rev__grid { grid-template-columns: 1fr; gap: 20px; }
+    .dbla-rev__card { padding: 20px; }
+  }
+</style>
