@@ -1,3 +1,14 @@
+{%- comment -%}
+  Esta regla va arriba del todo, no en el <style> del final del fichero, para
+  que el navegador conozca el estado oculto antes de pintar el boton. Con la
+  hoja al final se ve un parpadeo del boton de pago antes de desaparecer, que
+  es justo lo que no puede pasar en una puerta de aceptacion.
+{%- endcomment -%}
+<style>
+  .cart__checkout-gate { display: none; }
+  #CartAgree:checked ~ .cart__checkout-gate { display: inline-block; }
+</style>
+
 {% if cart.item_count > 0 %}
 
   <h1 class="small--text-center">{{ 'cart.general.title' | t }}</h1>
@@ -100,8 +111,46 @@
         <p class="cart__subtotal-label">Subtotal</p>
         <p class="h3 cart__subtotal" id="CartSubtotal">{{ cart.total_price | money }}</p>
         <p class="cart__taxes">{{ 'cart.general.shipping_at_checkout' | t }}</p>
-        <input type="submit" name="update" class="btn--secondary update-cart" value="{{ 'cart.general.update' | t }}">
-        <input type="submit" name="checkout" class="btn" value="{{ 'cart.general.checkout' | t }}">
+
+        {%- comment -%}
+          ACEPTACION DE CONDICIONES
+          ----------------------------------------------------------------
+          El boton de pago no existe hasta que se marca la casilla. Se
+          resuelve en CSS con el selector hermano (#CartAgree:checked ~ ...),
+          sin JavaScript: si un bloqueador o un error de otro script matara
+          el JS de la pagina, un boton de pago que depende de JS para
+          aparecer dejaria el carrito inservible.
+
+          La casilla se llama attributes[Terms accepted], asi que la
+          aceptacion viaja con el pedido y queda registrada en el admin de
+          Shopify. Sin eso seria decoracion: lo que vale ante una disputa es
+          el registro, no el click.
+
+          Queda marcada sola si ya se acepto antes, para que pulsar "Update"
+          no obligue a volver a marcarla.
+
+          El <input name="checkout"> NO se toca: se queda como input de envio
+          con su name, porque snippets/analytics-events.liquid engancha ahi
+          el evento begin_checkout de GA4 y Ads.
+        {%- endcomment -%}
+        <div class="cart__agree">
+          <input type="checkbox"
+                 id="CartAgree"
+                 name="attributes[Terms accepted]"
+                 value="Yes"
+                 class="cart__agree-box"
+                 {% if cart.attributes['Terms accepted'] != blank %}checked{% endif %}>
+          <label for="CartAgree" class="cart__agree-label">
+            I have read and agreed to the
+            <a href="/pages/terms-of-service" target="_blank" rel="noopener">terms and conditions</a>
+          </label>
+
+          <input type="submit" name="update" class="btn--secondary update-cart" value="{{ 'cart.general.update' | t }}">
+
+          <span class="cart__checkout-gate">
+            <input type="submit" name="checkout" class="btn" value="{{ 'cart.general.checkout' | t }}">
+          </span>
+        </div>
 
         {%- comment -%}
           Los mismos hechos que en la ficha, en el momento en que el cliente
@@ -209,6 +258,40 @@
   }
 
   .cart__subtotal { font-family: var(--font-heading); font-weight: var(--fw-light); }
+
+  /* Aceptacion de condiciones. El area tactil es la etiqueta entera, no solo
+     el cuadrito de 13px: en movil, un objetivo de ese tamano se falla. */
+  .cart__agree {
+    margin-top: var(--space-sm);
+    text-align: right;
+  }
+
+  .cart__agree-box {
+    width: 18px;
+    height: 18px;
+    margin: 0 8px 0 0;
+    vertical-align: middle;
+    accent-color: var(--brand);
+  }
+
+  .cart__agree-label {
+    display: inline;
+    font-family: var(--font-brand);
+    font-size: var(--fs-small);
+    color: var(--ink-muted);
+    cursor: pointer;
+    vertical-align: middle;
+  }
+
+  .cart__agree-label a { color: var(--brand); text-decoration: underline; }
+
+  .cart__agree .update-cart,
+  .cart__checkout-gate { margin-top: var(--space-sm); }
+
+  @media (max-width: 767px) {
+    .cart__agree { text-align: center; }
+    .cart__agree-label { font-size: var(--fs-meta); }
+  }
 
   .cart__assurances {
     margin: var(--space-sm) 0 0;
