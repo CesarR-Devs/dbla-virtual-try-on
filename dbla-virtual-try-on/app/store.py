@@ -1,0 +1,146 @@
+"""What has been done to each photograph, and what may be done next.
+
+Keyed by the SHA-256 of the image, not its path, so a file Drive renames stays the same
+job. One rule is enforced here and nowhere else: APPROVED is reachable only from
+NEEDS_REVIEW, because the whole design rests on a person having looked.
+"""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+
+from app.scanner import Job
+
+
+class State(str, Enum):
+    NEW = "NEW"
+    CLEANED = "CLEANED"
+    LOCKED = "LOCKED"
+    GENERATED = "GENERATED"
+    CHECKED = "CHECKED"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+    APPROVED = "APPROVED"
+    DELIVERED = "DELIVERED"
+    NEEDS_PHOTO = "NEEDS_PHOTO"
+    BLOCKED = "BLOCKED"
+    FAILED = "FAILED"
+
+
+@dataclass(frozen=True)
+class Row:
+    sha256: str
+    key: str
+    primary: str
+    kind: str
+    state: State
+    note: str
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS jobs (
+    sha256  TEXT PRIMARY KEY,
+    key     TEXT NOT NULL,
+    primary_path TEXT NOT NULL,
+    kind    TEXT NOT NULL,
+    state   TEXT NOT NULL,
+    note    TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS paths (
+    sha256 TEXT NOT NULL,
+    key    TEXT NOT NULL,
+    PRIMARY KEY (sha256, key)
+);
+CREATE TABLE IF NOT EXISTS history (
+    sha256 TEXT NOT NULL,
+    state  TEXT NOT NULL,
+    note   TEXT NOT NULL DEFAULT '',
+    at     TEXT NOT NULL
+);
+"""
+
+
+class Store:
+    def __init__(self, db: Path) -> None:
+        self.db = Path(db)
+        self.db.parent.mkdir(parents=True, exist_ok=True)
+        with self._conn() as conn:
+            conn.executescript(SCHEMA)
+
+    def _conn(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def upsert(self, job: Job) -> str:
+        """Record the job, or update the path of one already known by its bytes."""
+        with self._conn() as conn:
+            existing = conn.execute("SELECT sha256 FROM jobs WHERE sha256 = ?",
+                                    (job.sha256,)).fetchone()
+            if existing:
+                conn.execute("UPDATE jobs SET key = ?, primary_path = ? WHERE sha256 = ?",
+                             (job.key, str(job.primary), job.sha256))
+            else:
+                conn.execute(
+                    "INSERT INTO jobs (sha256, key, primary_path, kind, state) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (job.sha256, job.key, str(job.primary), job.kind, State.NEW.value))
+                conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
+                             (job.sha256, State.NEW.value, "", _now()))
+            conn.execute("INSERT OR IGNORE INTO paths (sha256, key) VALUES (?, ?)",
+                         (job.sha256, job.key))
+        return job.sha256
+
+    def set_state(self, key: str, state: State, note: str = "") -> None:
+        row = self.get(key)
+        if row is None:
+            raise KeyError(key)
+        if state is State.APPROVED and row.state is not State.NEEDS_REVIEW:
+            raise ValueError(
+                f"{key} is {row.state.value}; APPROVED is reachable only from "
+                f"NEEDS_REVIEW, because approval means a person looked at it.")
+        with self._conn() as conn:
+            conn.execute("UPDATE jobs SET state = ?, note = ? WHERE sha256 = ?",
+                         (state.value, note, row.sha256))
+            conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
+                         (row.sha256, state.value, note, _now()))
+
+    def get(self, key: str) -> Row | None:
+        """By current key, by sha, or by any path these bytes have ever had.
+
+        Two files with identical bytes are one job — that is what identity by content
+        means — but both names have to keep resolving. Drive produces duplicates, and
+        a job that vanishes because another copy was scanned later is a job the
+        operator cannot open.
+        """
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT * FROM jobs WHERE key = ? OR sha256 = ?", (key, key)).fetchone()
+            if row is None:
+                row = conn.execute(
+                    "SELECT j.* FROM jobs j JOIN paths p ON p.sha256 = j.sha256 "
+                    "WHERE p.key = ?", (key,)).fetchone()
+        return _row(row) if row else None
+
+    def all(self) -> list[Row]:
+        with self._conn() as conn:
+            return [_row(r) for r in conn.execute("SELECT * FROM jobs ORDER BY key")]
+
+    def history(self, key: str) -> list[tuple[State, str, str]]:
+        row = self.get(key)
+        if row is None:
+            return []
+        with self._conn() as conn:
+            return [(State(r["state"]), r["note"], r["at"]) for r in conn.execute(
+                "SELECT * FROM history WHERE sha256 = ? ORDER BY rowid", (row.sha256,))]
+
+
+def _row(r: sqlite3.Row) -> Row:
+    return Row(sha256=r["sha256"], key=r["key"], primary=r["primary_path"],
+               kind=r["kind"], state=State(r["state"]), note=r["note"])
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBLA Virtual Try-On</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- In a native window there is no browser chrome above this, so the menu bar is the
+     title bar: it carries the drag region and sits flush with the top edge. -->
+<header class="bar" id="titlebar">
+  <div class="mark">◍ <strong>DBLA</strong> <span class="muted" id="set-name">—</span></div>
+  <nav class="pills" role="tablist">
+    <button class="pill active" data-view="review" role="tab">Revisar</button>
+    <button class="pill" data-view="sets" role="tab">Sets</button>
+    <button class="pill" data-view="settings" role="tab">Ajustes</button>
+  </nav>
+  <div class="status"><span class="dot ok" id="env-dot"></span><span id="env-text">—</span></div>
+</header>
+
+<section class="strip card" aria-label="Fotos">
+  <div class="rail" id="rail"></div>
+  <p class="counters" id="counters"></p>
+</section>
+
+<!-- Flat neutral grey, never the gradient: an ivory gown judged against a coloured
+     surround is not judged. -->
+<main class="stage" id="stage">
+  <figure class="pane">
+    <figcaption class="tag">Original</figcaption>
+    <img id="img-original" alt="Foto original del vestido">
+  </figure>
+  <div class="divider" aria-hidden="true"></div>
+  <figure class="pane">
+    <figcaption class="tag">Try-on</figcaption>
+    <img id="img-result" alt="Imagen generada">
+  </figure>
+  <div class="stagebar">
+    <button id="zoom-fit" class="chip active">Ajustar</button>
+    <button id="zoom-1to1" class="chip">1:1</button>
+    <button id="pick-skin" class="chip">Marcar piel</button>
+    <span class="muted" id="zoom-hint">rueda para acercar, arrastra para mover</span>
+  </div>
+</main>
+
+<footer class="controls card">
+  <div class="measures" id="measures"></div>
+  <div class="asks" id="asks"></div>
+  <div class="actions">
+    <button id="btn-rescan" class="chip">Reescanear</button>
+    <button id="btn-generate" class="chip">Preparar generación</button>
+    <button id="btn-reject" class="btn ghost-red">Rechazar</button>
+    <button id="btn-approve" class="btn primary">Aprobar</button>
+  </div>
+</footer>
+
+<dialog id="reject-dialog" class="card">
+  <h2>Por qué se rechaza</h2>
+  <form method="dialog">
+    <label><input type="checkbox" value="piel de plástico"> Piel de plástico</label>
+    <label><input type="checkbox" value="pelo demasiado perfecto"> Pelo demasiado perfecto</label>
+    <label><input type="checkbox" value="encaje distinto"> El encaje no es el mismo</label>
+    <label><input type="checkbox" value="detalle inventado"> Hay detalle inventado</label>
+    <label><input type="checkbox" value="manos o brazos mal"> Manos o brazos mal</label>
+    <label><input type="checkbox" value="marca de agua"> Queda marca de agua</label>
+    <label><input type="checkbox" value="union visible"> Se nota la unión</label>
+    <menu>
+      <button value="cancel">Cancelar</button>
+      <button value="confirm" class="btn primary">Rechazar</button>
+    </menu>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
