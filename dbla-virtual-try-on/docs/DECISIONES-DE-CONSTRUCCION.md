@@ -147,3 +147,13 @@ profile or pretending not to be automated. Attaching needs no sign-in because th
 session already exists. Cost: the path cannot run unattended — Chrome has to be started
 with tools/chrome_attach.py and left open — and while that port is open any program on
 the machine can act as the signed-in user. Stated in both tools and in settings.
+
+Added: Ruling: the debugging port is opened on a DEDICATED profile, never on the
+everyday one. Flagged by the automated security review, and the suggestion was better
+than the first version: anything on the machine can attach to that port and act as
+whoever is signed in, so on the everyday profile the blast radius is every account the
+person uses, and on a profile holding only the Gemini account it is that one. It also
+dissolved the blocker — a separate profile runs alongside the person's own Chrome, so
+nothing has to be closed. The sign-in is done once by hand in plain Chrome
+(--signin, no port): a profile is not "automated" because it is new, so Google allows
+it there. --stop closes the browser and the port rather than leaving it listening.
