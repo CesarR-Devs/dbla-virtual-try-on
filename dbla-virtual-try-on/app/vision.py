@@ -21,6 +21,7 @@ import numpy as np
 MASK_WIDTH = 600       # grabCut runs here, then the mask is scaled back
 BORDER_INSET = 0.04    # of each side: the rect grabCut starts from
 ITERATIONS = 3
+RNG_SEED = 20261125    # any fixed value; the point is that it does not change
 
 
 def load(path: Path | str) -> np.ndarray:
@@ -45,6 +46,10 @@ def foreground_mask(image: np.ndarray) -> np.ndarray:
     sh, sw = small.shape[:2]
 
     inset_x, inset_y = int(sw * BORDER_INSET), int(sh * BORDER_INSET)
+    # grabCut seeds its colour models with k-means, which draws from OpenCV's RNG, so
+    # two calls on the same photograph return slightly different masks. A cutout that
+    # changes between runs cannot be reproduced, compared or argued about; seed it.
+    cv2.setRNGSeed(RNG_SEED)
     bg, fg = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
     mask = np.zeros((sh, sw), np.uint8)
     rect = (inset_x, inset_y, sw - 2 * inset_x, sh - 2 * inset_y)
