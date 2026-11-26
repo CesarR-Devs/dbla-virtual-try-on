@@ -46,7 +46,13 @@ def _view_sentence(view: str) -> str:
                 "gown, at the same scale, now on a real body.")
     if "three-quarter" in v or "side" in v or "lateral" in v:
         return "Keep the reference's three-quarter angle and framing exactly."
-    return "Keep the reference's front-facing view and framing exactly."
+    if "front" in v or "frente" in v or "delantero" in v:
+        return "Keep the reference's front-facing view and framing exactly."
+    # An unrecognised view must not fall through to "front-facing": that is an
+    # instruction to show the side nobody photographed, which is the one thing the
+    # whole design forbids. Say nothing about direction instead.
+    return ("Keep the reference's own view and framing exactly, whatever it shows. Do "
+            "not turn her round and do not change the angle.")
 
 
 def build(job: Job, sheet: LockSheet, scene: str, source_is_cut: bool) -> str:

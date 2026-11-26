@@ -11,15 +11,24 @@ idea is enforced: nothing reaches the team that a person has not looked at.
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from app.settings import Settings
 from app.store import State, Store
 
 
 def delivered_name(key: str, suffix: str) -> str:
-    """`set/E2343` -> `set__E2343.png`, so the team can match an image to a gown."""
-    return key.replace("/", "__").replace("\\", "__").rsplit(".", 1)[0] + suffix
+    """`set/E2343` -> `set__E2343.png`, so the team can match an image to a gown.
+
+    The suffix is stripped from the last path segment only. Stripping at the last dot
+    in the whole flattened key turned `Set 11.6.25/E2343` and `Set 11.6.25/E9999` into
+    the same filename, and the team publishes what it finds in this folder: that is one
+    gown's photograph on another gown's product page. Set names with dates in them are
+    ordinary here.
+    """
+    parts = PurePosixPath(key.replace("\\", "/")).parts
+    stem = PurePosixPath(parts[-1]).stem if "." in parts[-1] else parts[-1]
+    return "__".join([*parts[:-1], stem]) + suffix
 
 
 def deliver(key: str, image: Path | str, settings: Settings, store: Store) -> Path:
@@ -34,6 +43,10 @@ def deliver(key: str, image: Path | str, settings: Settings, store: Store) -> Pa
     image = Path(image)
     settings.output.mkdir(parents=True, exist_ok=True)
     target = settings.output / delivered_name(row.key, image.suffix)
+    if target.exists():
+        raise FileExistsError(
+            f"{target} already exists. Delivering over it would replace a photograph "
+            f"the team may already have published; move or rename it first.")
     shutil.copy2(image, target)
     store.set_state(key, State.DELIVERED, str(target))
     return target

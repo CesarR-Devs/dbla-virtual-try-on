@@ -21,7 +21,7 @@ def reviewed(api, tmp_path):
     result = tmp_path / "result.png"
     Image.new("RGB", (40, 60), (210, 200, 190)).save(result)
     api.attach_result(key, result)
-    api.store.set_state(key, State.NEEDS_REVIEW)
+    api.run_checks(key)
     return key
 
 
@@ -62,7 +62,7 @@ def test_checks_report_the_watermark_number(api):
 
 
 def test_the_crop_question_is_asked_because_nothing_can_detect_it(api):
-    assert api.open_job("set/a.jpg")["crop_choice"] == ["same_crop", "needs_photo"]
+    assert api.open_job("set/a.jpg")["crop_choice"] == ["not_cut", "same_crop", "needs_photo"]
 
 
 def test_choosing_needs_photo_names_the_shot_to_ask_for(api):

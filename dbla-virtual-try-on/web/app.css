@@ -146,7 +146,9 @@ body {
 .measures { display: flex; gap: 22px; flex-wrap: wrap; }
 .measure b { font-size: 26px; font-variant-numeric: tabular-nums; font-weight: 700; }
 .measure small { display: block; color: var(--label-2); font-size: 12px; }
-.verdict-ok   { color: var(--green); }
+/* Green is the approved badge and nothing else, so a passing measurement is blue:
+   the moment a green number exists, a green check stops meaning "this one is done". */
+.verdict-pass { color: var(--blue); }
 .verdict-bad  { color: var(--red); }
 .verdict-none { color: var(--label-2); }
 

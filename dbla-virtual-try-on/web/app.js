@@ -77,8 +77,11 @@ function drawAsks(job) {
   const label = document.createElement('span');
   label.className = 'muted';
   label.textContent = '¿El encuadre corta el vestido?';
+  const no = document.createElement('button');
+  no.className = 'chip'; no.textContent = 'No, está entero';
+  no.onclick = async () => { await api().choose_crop(current, 'not_cut'); select(current); };
   const same = document.createElement('button');
-  same.className = 'chip'; same.textContent = 'No, genera igual';
+  same.className = 'chip'; same.textContent = 'Sí, genera con el mismo recorte';
   same.onclick = async () => { await api().choose_crop(current, 'same_crop'); select(current); };
   const ask = document.createElement('button');
   ask.className = 'chip'; ask.textContent = 'Sí, pedir foto';
@@ -87,21 +90,23 @@ function drawAsks(job) {
     alert('Pídele a la costurera: ' + r.ask_for);
     refresh();
   };
-  asks.append(label, same, ask);
+  asks.append(label, no, same, ask);
 }
 
 function drawMeasures(report) {
   if (report.error) { $('measures').textContent = report.error; return; }
   const skin = report.skin;
-  const cls = skin.verdict === 'real-like' ? 'verdict-ok'
+  const cls = skin.verdict === 'real-like' ? 'verdict-pass'
     : skin.verdict === 'too smooth' ? 'verdict-bad' : 'verdict-none';
   const water = report.watermark;
-  const waterCls = water.value < water.clean_below ? 'verdict-ok' : 'verdict-bad';
+  /* A check that could not measure is never painted as a pass. */
+  const waterCls = water.verdict === 'not measurable' ? 'verdict-none'
+    : water.verdict === 'clean' ? 'verdict-pass' : 'verdict-bad';
   $('measures').innerHTML =
     `<span class="measure"><b class="${cls}">${skin.value === null ? '—' : skin.value.toFixed(1)}</b>` +
-    `<small>piel · ${skin.verdict}${skin.anchored_on === 'face' ? ' (sin umbral)' : ''}</small></span>` +
-    `<span class="measure"><b class="${waterCls}">${water.value.toFixed(1)}</b>` +
-    `<small>cielo · limpio por debajo de ${water.clean_below}</small></span>`;
+    `<small>piel · ${skin.verdict}${skin.anchored_on === 'face' ? ' (sin umbral, marca la piel)' : ''}</small></span>` +
+    `<span class="measure"><b class="${waterCls}">${water.value === null ? '—' : water.value.toFixed(1)}</b>` +
+    `<small>cielo · ${water.verdict}</small></span>`;
 }
 
 /* ---- shared zoom and pan: both panes move together, because lace is compared ---- */
@@ -143,6 +148,47 @@ addEventListener('pointermove', (event) => {
 });
 
 /* ---- deciding ---- */
+/* Preparing a generation builds the instruction in Python — the fail conditions and
+   the garment lock are not retyped here, and cannot be forgotten. */
+$('btn-generate').onclick = async () => {
+  const r = await api().generate(current);
+  if (r.error) { alert(r.error); return; }
+  alert('Listo en:
+' + r.staged_in +
+        (r.has_lock_sheet ? '' : '
+
+Aviso: este vestido no tiene hoja de bloqueo todavía.'));
+};
+
+$('btn-rescan').onclick = () => location.reload();
+
+/* The skin check only gives a verdict for a region a person chose, so the operator
+   has to be able to choose one. Drag a box on the result pane. */
+let picking = false;
+$('pick-skin').onclick = () => {
+  picking = !picking;
+  $('pick-skin').classList.toggle('active', picking);
+};
+$('img-result').addEventListener('pointerdown', (event) => {
+  if (!picking) return;
+  event.stopPropagation();
+  const box = $('img-result').getBoundingClientRect();
+  const start = { x: event.clientX, y: event.clientY };
+  const finish = async (up) => {
+    removeEventListener('pointerup', finish, true);
+    const region = [
+      (Math.min(start.x, up.clientX) - box.left) / box.width,
+      (Math.min(start.y, up.clientY) - box.top) / box.height,
+      Math.abs(up.clientX - start.x) / box.width,
+      Math.abs(up.clientY - start.y) / box.height,
+    ];
+    picking = false;
+    $('pick-skin').classList.remove('active');
+    if (region[2] > 0.01 && region[3] > 0.01) drawMeasures(await api().run_checks(current, region));
+  };
+  addEventListener('pointerup', finish, true);
+}, true);
+
 $('btn-approve').onclick = async () => {
   const r = await api().approve(current);
   if (r.error) alert(r.error); else refresh();

@@ -24,10 +24,26 @@ def test_the_frame_is_not_extended(tmp_path):
     assert Image.open(out).size == Image.open(SOURCE).size
 
 
-def test_the_background_becomes_grey(tmp_path):
+def test_the_background_becomes_grey_away_from_the_frame_edge(tmp_path):
+    """The outer band keeps its original pixels on purpose — see isolate_on_grey.
+
+    Painting it grey would let the cutout state that the gown ends at the frame, which
+    is the invention the whole mechanical approach exists to avoid.
+    """
     out = isolate_on_grey(SOURCE, tmp_path / "out.png")
-    corner = np.asarray(Image.open(out).convert("RGB"))[:20, :20]
-    assert abs(int(corner.mean()) - GREY) < 3
+    image = np.asarray(Image.open(out).convert("RGB"))
+    band = max(1, int(min(image.shape[:2]) * 0.05))
+    interior = image[band:-band, band:-band]
+    grey_share = float((interior == GREY).all(axis=2).mean())
+    assert grey_share > 0.20, f"only {grey_share:.0%} of the interior became grey"
+
+
+def test_the_frame_edge_keeps_its_original_pixels(tmp_path):
+    out = isolate_on_grey(SOURCE, tmp_path / "out.png")
+    src = np.asarray(Image.open(SOURCE).convert("RGB"))
+    res = np.asarray(Image.open(out).convert("RGB"))
+    band = max(1, int(min(src.shape[:2]) * 0.04))
+    assert np.array_equal(src[:band], res[:band])
 
 
 def test_nothing_is_written_to_the_source(tmp_path):
