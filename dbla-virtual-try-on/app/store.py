@@ -48,6 +48,11 @@ CREATE TABLE IF NOT EXISTS jobs (
     state   TEXT NOT NULL,
     note    TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS paths (
+    sha256 TEXT NOT NULL,
+    key    TEXT NOT NULL,
+    PRIMARY KEY (sha256, key)
+);
 CREATE TABLE IF NOT EXISTS history (
     sha256 TEXT NOT NULL,
     state  TEXT NOT NULL,
@@ -84,6 +89,8 @@ class Store:
                     (job.sha256, job.key, str(job.primary), job.kind, State.NEW.value))
                 conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
                              (job.sha256, State.NEW.value, "", _now()))
+            conn.execute("INSERT OR IGNORE INTO paths (sha256, key) VALUES (?, ?)",
+                         (job.sha256, job.key))
         return job.sha256
 
     def set_state(self, key: str, state: State, note: str = "") -> None:
@@ -101,9 +108,20 @@ class Store:
                          (row.sha256, state.value, note, _now()))
 
     def get(self, key: str) -> Row | None:
+        """By current key, by sha, or by any path these bytes have ever had.
+
+        Two files with identical bytes are one job — that is what identity by content
+        means — but both names have to keep resolving. Drive produces duplicates, and
+        a job that vanishes because another copy was scanned later is a job the
+        operator cannot open.
+        """
         with self._conn() as conn:
             row = conn.execute(
                 "SELECT * FROM jobs WHERE key = ? OR sha256 = ?", (key, key)).fetchone()
+            if row is None:
+                row = conn.execute(
+                    "SELECT j.* FROM jobs j JOIN paths p ON p.sha256 = j.sha256 "
+                    "WHERE p.key = ?", (key,)).fetchone()
         return _row(row) if row else None
 
     def all(self) -> list[Row]:
