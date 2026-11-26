@@ -12,6 +12,12 @@ recorded here rather than argued again:
   are not available here.
 - Automated use of the web app is against Google's terms of service. The account
   carrying that risk is the shop's.
+- **Google refuses sign-in in an automated browser.** A fresh Playwright profile is
+  met with "this browser or app may not be secure", deliberately, and there is no way
+  past it that is not an attempt to look like something else. So this adapter never
+  signs in: it attaches over CDP to the Chrome the shop already uses, already signed
+  in. That means Chrome must be started with `tools/chrome_attach.py` first, and it
+  means the path depends on a browser a person has open — it cannot run at 3am.
 
 What it is good for: it costs nothing beyond the subscription, and the two best images
 anyone has produced for this shop came through this page. Until the API is verified
@@ -30,6 +36,7 @@ from typing import Protocol
 from app.generators import GenResult
 
 GEMINI_URL = "https://gemini.google.com/app"
+CDP_PORT = 9222
 WAIT_FOR_IMAGE_S = 300
 TYPE_DELAY_MS = 0
 
@@ -66,11 +73,12 @@ def _playwright_available() -> bool:
 class ChromeGenerator:
     name = "chrome"
 
-    def __init__(self, profile: Path | str, page: Page | None = None,
-                 timeout_s: int = WAIT_FOR_IMAGE_S) -> None:
-        self.profile = Path(profile)
+    def __init__(self, profile: Path | str | None = None, page: Page | None = None,
+                 timeout_s: int = WAIT_FOR_IMAGE_S, cdp_port: int = CDP_PORT) -> None:
+        self.profile = Path(profile) if profile else None
         self.page = page
         self.timeout_s = timeout_s
+        self.cdp_port = cdp_port
 
     def guard_live_profile(self, in_use: bool) -> None:
         """Refuse to drive the Chrome profile the person is using.
@@ -91,7 +99,7 @@ class ChromeGenerator:
                     "Playwright is not installed, so the Chrome path cannot run. "
                     "Install it with: pip install playwright && playwright install "
                     "chromium"))
-            page = _PlaywrightPage(self.profile)
+            page = _PlaywrightPage(self.cdp_port)
         try:
             page.open()
             if references:
@@ -111,21 +119,29 @@ class ChromeGenerator:
 
 
 class _PlaywrightPage:  # pragma: no cover - needs a real browser
-    """The real browser. Untested by the suite, by nature; kept thin for that reason."""
+    """The real browser, attached over CDP. Untested by the suite, so kept thin."""
 
-    def __init__(self, profile: Path, selectors: type[GeminiSelectors] = GeminiSelectors):
-        self.profile = Path(profile)
+    def __init__(self, cdp_port: int = CDP_PORT,
+                 selectors: type[GeminiSelectors] = GeminiSelectors):
+        self.cdp_port = cdp_port
         self.selectors = selectors
-        self._context = None
+        self._browser = None
         self._page = None
 
     def open(self) -> None:
         from playwright.sync_api import sync_playwright
         self._pw = sync_playwright().start()
-        self._context = self._pw.chromium.launch_persistent_context(
-            user_data_dir=str(self.profile), headless=False, channel="chrome",
-            accept_downloads=True)
-        self._page = self._context.pages[0] if self._context.pages else self._context.new_page()
+        try:
+            self._browser = self._pw.chromium.connect_over_cdp(
+                f"http://127.0.0.1:{self.cdp_port}")
+        except Exception as error:
+            raise RuntimeError(
+                f"nothing is listening on {self.cdp_port}. Start Chrome with "
+                f"tools/chrome_attach.py first — this adapter attaches to a browser "
+                f"you are already signed in to, because Google refuses sign-in in an "
+                f"automated one ({error})") from error
+        context = self._browser.contexts[0]
+        self._page = context.new_page()
         self._page.goto(GEMINI_URL, wait_until="domcontentloaded")
 
     def attach(self, files: list[Path]) -> None:
@@ -162,6 +178,9 @@ class _PlaywrightPage:  # pragma: no cover - needs a real browser
         return None
 
     def close(self) -> None:
-        if self._context is not None:
-            self._context.close()
+        # The browser belongs to the person, not to this run: close our tab only.
+        if self._page is not None:
+            self._page.close()
+        if self._browser is not None:
+            self._browser.close()
             self._pw.stop()

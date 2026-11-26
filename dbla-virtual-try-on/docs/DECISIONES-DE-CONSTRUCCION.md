@@ -138,3 +138,12 @@ the shop's account carrying that risk. Mitigations: every selector is in one
 page cannot take a batch down with it, and it refuses to drive a live Chrome profile
 because two processes on one profile directory corrupt it. Cost if wrong: a run that
 produces nothing and looks like a timeout. Suite 102/102.
+
+Added: Ruling: the Chrome adapter attaches over CDP to the browser the shop already
+uses, instead of driving a profile of its own. Google refuses sign-in in an automated
+browser on purpose ("this browser or app may not be secure"), so a fresh Playwright
+profile can never reach Gemini, and the alternatives are copying a 2.78 GB locked
+profile or pretending not to be automated. Attaching needs no sign-in because the
+session already exists. Cost: the path cannot run unattended — Chrome has to be started
+with tools/chrome_attach.py and left open — and while that port is open any program on
+the machine can act as the signed-in user. Stated in both tools and in settings.

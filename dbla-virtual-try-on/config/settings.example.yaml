@@ -15,15 +15,18 @@ inbox: "G:/My Drive/Dresses By Linda and Agnes/DBLA-Studio"
 #   manual  the app writes the prompt and references into a staging folder, you run
 #           the generation yourself and drop the result back. Costs nothing, always
 #           works, and is what both of the good results so far came through.
-#   chrome  drives the Gemini web app in a real Chrome on the shop's Pro
-#           subscription. Costs nothing extra. It breaks silently whenever Google
-#           moves a button, has no negative prompt or parameter control, and
-#           automated use is against Google's terms — the account at risk is yours.
-#           Needs: pip install playwright && playwright install chromium
+#   chrome  drives the Gemini web app in YOUR OWN Chrome, already signed in, over a
+#           debugging port. Costs nothing extra. Google refuses sign-in in an
+#           automated browser, so it cannot use a profile of its own and cannot run
+#           unattended: start Chrome with tools/chrome_attach.py first and leave it
+#           open. It also breaks silently whenever Google moves a button, has no
+#           negative prompt or parameter control, and automated use is against
+#           Google's terms — the account at risk is yours.
+#           Needs: pip install playwright
 #   gemini  the API. Clean context per image, about $0.13 each, needs GEMINI_API_KEY
 #           and billing enabled on that project. Not yet verified to match the web.
 generator: manual
 
-# For generator: chrome. A COPY of a Chrome profile that is signed in to Gemini —
-# never the profile Chrome has open, which two processes would corrupt.
+# For generator: chrome. Kept for the record; the adapter attaches over the debugging
+# port instead, because a profile of its own cannot be signed in to Google at all.
 # chrome_profile: "D:/DBLA-VTO/chrome-profile"
