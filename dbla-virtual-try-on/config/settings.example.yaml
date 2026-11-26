@@ -1,0 +1,11 @@
+# Copy to config/settings.yaml. That file is not committed: it holds machine paths.
+
+# Where Google Drive syncs the uploads on this machine. READ-ONLY input: the tool reads
+# gown photos from here and writes nothing, with one exception — approved images go to
+# the "Aprobadas" subfolder, which the scanner always skips so delivered work never
+# comes back round as new input. The sibling folders in that Drive hold supplier
+# catalogue exports and are out of scope; the tool never reads them.
+inbox: "G:/My Drive/Dresses By Linda and Agnes/DBLA-Studio"
+
+# Database, thumbnails and staging. Defaults to %LOCALAPPDATA%/DBLA-VTO.
+# work: "D:/DBLA-VTO"
