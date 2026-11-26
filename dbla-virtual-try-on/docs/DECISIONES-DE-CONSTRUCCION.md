@@ -124,3 +124,17 @@ Final: minor (deferred): no per-batch cost ceiling and no pass counter (spec 7 l
 Final: minor (deferred): _pick_primary calls stat() unguarded on paths that may vanish
   mid-scan.
 Final review: fresh reviewer (opus subagent), one fix pass, no re-review per the skill.
+
+## After the merge: the Chrome adapter (2026-11-25, at the client's request)
+
+Added: Ruling: `app/generators/chrome.py` drives the Gemini web app on the shop's Pro
+subscription, selected with `generator: chrome` in settings. The trade was put to the
+client and he chose it as an option while Google billing is off. The reasons it is not
+the default stand and are written into the module: the page is not an interface anyone
+promised to keep and it breaks SILENTLY when Google moves a button; there is no
+negative prompt or parameter control; and automated use is against Google's terms, with
+the shop's account carrying that risk. Mitigations: every selector is in one
+`GeminiSelectors` class so a repair is one edit, the adapter never raises so a moved
+page cannot take a batch down with it, and it refuses to drive a live Chrome profile
+because two processes on one profile directory corrupt it. Cost if wrong: a run that
+produces nothing and looks like a timeout. Suite 102/102.

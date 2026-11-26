@@ -219,3 +219,38 @@ def test_a_back_only_folder_asks_for_a_back_photograph(tmp_path):
     _photo(settings.inbox / "Set 1" / "E2343" / "espalda.jpg")
     api = Api(settings)
     assert "back" in api.choose_crop("Set 1/E2343", "needs_photo")["ask_for"]
+
+
+# --- the generator is chosen in settings, not hardcoded -----------------------------
+
+def test_the_generator_defaults_to_manual(tmp_path):
+    settings = _inbox(tmp_path)
+    _photo(settings.inbox / "Set 1" / "E1" / "front.jpg")
+    assert Api(settings).generate("Set 1/E1")["generator"] == "manual"
+
+
+def test_chrome_can_be_chosen_in_settings(tmp_path):
+    from app.settings import load_settings
+    cfg = tmp_path / "settings.yaml"
+    cfg.write_text(f'inbox: "{(tmp_path / "in").as_posix()}"\ngenerator: chrome\n'
+                   f'chrome_profile: "{(tmp_path / "prof").as_posix()}"\n', encoding="utf-8")
+    s = load_settings(cfg)
+    assert s.generator == "chrome" and s.chrome_profile is not None
+
+
+def test_an_unknown_generator_name_is_refused_at_load(tmp_path):
+    from app.settings import load_settings
+    cfg = tmp_path / "settings.yaml"
+    cfg.write_text(f'inbox: "{(tmp_path / "in").as_posix()}"\ngenerator: magic\n',
+                   encoding="utf-8")
+    with pytest.raises(ValueError, match="magic"):
+        load_settings(cfg)
+
+
+def test_chrome_without_a_profile_is_refused_at_load(tmp_path):
+    from app.settings import load_settings
+    cfg = tmp_path / "settings.yaml"
+    cfg.write_text(f'inbox: "{(tmp_path / "in").as_posix()}"\ngenerator: chrome\n',
+                   encoding="utf-8")
+    with pytest.raises(ValueError, match="chrome_profile"):
+        load_settings(cfg)

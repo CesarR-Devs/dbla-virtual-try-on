@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.2"]
+chrome = ["playwright>=1.47"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -16,6 +16,8 @@ from app.checks import artifacts
 from app.checks import skin as skin_check
 from app.cleanup import isolate_on_grey
 from app.deliver import deliver
+from app.generators.chrome import ChromeGenerator
+from app.generators.gemini import GeminiGenerator
 from app.generators.manual import ManualGenerator
 from app.locksheet import LockSheet, load as load_sheet
 from app.prompt import build as build_prompt_text
@@ -143,10 +145,26 @@ class Api:
         if "error" in built:
             return built
         staging = self.settings.work / "staging" / key.replace("/", "__")
-        generator = ManualGenerator(staging)
-        generator.generate(built["prompt"], list(job.references), staging / "result.png")
+        generator = self._generator(staging)
+        result = generator.generate(built["prompt"], list(job.references),
+                                    staging / "result.png")
+        if result.image is not None:
+            self.attach_result(key, result.image)
         return {"key": key, "staged_in": str(staging), "generator": generator.name,
-                "has_lock_sheet": built["has_lock_sheet"]}
+                "has_lock_sheet": built["has_lock_sheet"],
+                "image": str(result.image) if result.image else "",
+                "error": result.error} if result.error else {
+                "key": key, "staged_in": str(staging), "generator": generator.name,
+                "has_lock_sheet": built["has_lock_sheet"],
+                "image": str(result.image) if result.image else ""}
+
+    def _generator(self, staging: Path):
+        """Whichever engine settings name. The slot the design asked for."""
+        if self.settings.generator == "chrome":
+            return ChromeGenerator(self.settings.chrome_profile)
+        if self.settings.generator == "gemini":
+            return GeminiGenerator()
+        return ManualGenerator(staging)
 
     def attach_result(self, key: str, image: Path | str) -> dict:
         """Record the image a generation produced, however it was produced."""
