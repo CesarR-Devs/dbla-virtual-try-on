@@ -7,7 +7,7 @@ dependencies = [
     # The FULL OpenCV build, never opencv-python-headless: the headless wheel ships
     # without cv2.CascadeClassifier, and the skin check anchors its region on a
     # detected face.
-    "opencv-python>=4.10",
+    "opencv-python>=4.10,<5",   # 5.x dropped CascadeClassifier and bundles no cascade files
     "numpy>=1.26",
     "pillow>=10.3",
     "pyyaml>=6.0",
