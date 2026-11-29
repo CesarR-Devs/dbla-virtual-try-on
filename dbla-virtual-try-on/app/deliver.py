@@ -41,12 +41,24 @@ def deliver(key: str, image: Path | str, settings: Settings, store: Store) -> Pa
             f"the team pulls from this folder and publishes what it finds.")
 
     image = Path(image)
-    settings.output.mkdir(parents=True, exist_ok=True)
-    target = settings.output / delivered_name(row.key, image.suffix)
-    if target.exists():
+    relative = PurePosixPath(key.replace("\\", "/"))
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ValueError("Invalid catalog path")
+    folder = relative if row.kind == "angles" else relative.parent
+    target = settings.output.joinpath(*folder.parts, delivered_name(key, image.suffix))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        destination = target.open("xb")
+    except FileExistsError:
         raise FileExistsError(
             f"{target} already exists. Delivering over it would replace a photograph "
-            f"the team may already have published; move or rename it first.")
-    shutil.copy2(image, target)
-    store.set_state(key, State.DELIVERED, str(target))
+            f"the team may already have published; move or rename it first.") from None
+    try:
+        with destination, image.open("rb") as source:
+            shutil.copyfileobj(source, destination)
+        shutil.copystat(image, target)
+        store.set_state(key, State.DELIVERED, str(target))
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
     return target

@@ -34,6 +34,7 @@ from pathlib import Path
 PORT = 9222
 PROFILE = Path("D:/DBLA-VTO/chrome-profile")
 GEMINI = "https://gemini.google.com/app"
+CHATGPT = "https://chatgpt.com/"
 CHROME_PATHS = (
     Path(os.environ.get("PROGRAMFILES", "C:/Program Files"))
     / "Google/Chrome/Application/chrome.exe",
@@ -59,12 +60,12 @@ def _pid_file(profile: Path) -> Path:
     return profile.parent / "chrome-attach.pid"
 
 
-def _launch(exe: Path, profile: Path, port: int | None) -> subprocess.Popen:
+def _launch(exe: Path, profile: Path, port: int | None, site: str = GEMINI) -> subprocess.Popen:
     args = [str(exe), f"--user-data-dir={profile}", "--no-first-run",
             "--no-default-browser-check"]
     if port is not None:
         args.append(f"--remote-debugging-port={port}")
-    args.append(GEMINI)
+    args.append(site)
     return subprocess.Popen(args)
 
 
@@ -72,12 +73,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--profile", type=Path, default=PROFILE)
     parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--site", choices=("gemini", "chatgpt"), default="gemini")
     parser.add_argument("--signin", action="store_true",
                         help="open the profile WITHOUT the port, to sign in by hand")
     parser.add_argument("--stop", action="store_true",
                         help="close it, so nothing is listening any more")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    site = CHATGPT if args.site == "chatgpt" else GEMINI
 
     if args.check:
         found = listening(args.port)
@@ -104,9 +107,9 @@ def main() -> int:
 
     if args.signin:
         print(f"opening {args.profile} as an ordinary Chrome, with no debugging port.")
-        print("sign in to the Google account you use for Gemini, then close the window.")
+        print(f"sign in at {site}, then close the dedicated Chrome window.")
         print("your everyday Chrome can stay open: this is a separate profile.")
-        _launch(exe, args.profile, port=None).wait()
+        _launch(exe, args.profile, port=None, site=site).wait()
         print("done. now run this again without --signin to work.")
         return 0
 
@@ -118,7 +121,7 @@ def main() -> int:
               f"cannot sign in for you, Google blocks that deliberately.", file=sys.stderr)
         return 1
 
-    process = _launch(exe, args.profile, args.port)
+    process = _launch(exe, args.profile, args.port, site=site)
     _pid_file(args.profile).write_text(str(process.pid), encoding="utf-8")
     for _ in range(30):
         time.sleep(1)

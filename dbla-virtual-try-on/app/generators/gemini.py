@@ -38,11 +38,12 @@ def _post(url: str, body: bytes, key: str) -> dict:
 class GeminiGenerator:
     name = "gemini"
 
-    def __init__(self, model: str = DEFAULT_MODEL) -> None:
+    def __init__(self, model: str = DEFAULT_MODEL, *, key: str | None = None) -> None:
         self.model = model
+        self.key = key
 
     def generate(self, prompt: str, references: list[Path], out: Path) -> GenResult:
-        key = os.environ.get("GEMINI_API_KEY", "")
+        key = self.key if self.key is not None else os.environ.get("GEMINI_API_KEY", "")
         if not key:
             return GenResult(None, error="GEMINI_API_KEY is not set in this process.")
 

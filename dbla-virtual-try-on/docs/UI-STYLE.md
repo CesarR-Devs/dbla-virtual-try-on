@@ -1,5 +1,13 @@
 # UI style
 
+## Interfaz actual
+
+La ventana usa una bandeja lateral con búsqueda y filtro, un visor central de comparación y un panel de generación y revisión. Los estados tienen etiquetas en español. El visor conserva el gris neutro `#808080`, el zoom paralelo y la visualización 1:1. Las superficies de trabajo usan tonos crema y el color ciruela identifica la acción principal.
+
+El diseño anterior queda documentado debajo como referencia histórica.
+
+---
+
 The reference is a light frosted-glass dashboard: a soft pastel gradient behind
 translucent cards, a pill-shaped top menu, generous radii, big numbers with small muted
 labels, a lot of air. What is adopted is **the visual language of the elements and the

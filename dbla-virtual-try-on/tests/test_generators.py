@@ -1,11 +1,69 @@
+import base64
+import json
 import shutil
+from io import BytesIO
 from pathlib import Path
+from urllib.error import HTTPError
+
+from PIL import Image
 
 from app.generators import GenResult
+from app.generators.chatgpt_web import ChatGPTWebGenerator
 from app.generators.gemini import GeminiGenerator
 from app.generators.manual import ManualGenerator
+from app.generators.openai_images import OpenAIImageGenerator
+from app.window import Api
 
 EVIDENCE = Path(__file__).resolve().parent.parent / "docs" / "evidencia" / "referencias"
+
+
+def test_chatgpt_web_prepares_ordered_references_without_a_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    first = tmp_path / "client" / "photo.webp"
+    second = tmp_path / "dress" / "photo.jpg"
+    for path in (first, second):
+        path.parent.mkdir()
+        Image.new("RGB", (10, 15), "white").save(path)
+    stage = tmp_path / "chatgpt"
+    result = ChatGPTWebGenerator(stage).generate("Review these two images.", [first, second], stage / "out.png")
+    assert not result.error and result.image is None
+    assert sorted(p.name for p in (stage / "references").iterdir()) == ["001-photo.png", "002-photo.jpg"]
+    assert (stage / "prompt.txt").read_text(encoding="utf-8") == "Review these two images."
+    assert (stage / "references" / "002-photo.jpg").read_bytes() == second.read_bytes()
+
+
+def test_chatgpt_web_in_catalog_stages_a_fresh_job_and_opens_public_page(tree, monkeypatch):
+    api = Api(tree.settings)
+    assert "chatgpt_web" in api.available_generators()
+    result = api.generate("set/E2343", engine="chatgpt_web")
+    assert result["generator"] == "chatgpt_web"
+    assert not result["image"]
+    assert (Path(result["staged_in"]) / "prompt.txt").is_file()
+    assert api.open_job("set/E2343")["state"] == "NEW"
+    assert api.import_chatgpt_download("catalog", "set/E2343") == {"pending": True}
+    download = Path(result["staged_in"]) / "descarga" / "finished.png"
+    explored = []
+    monkeypatch.setattr("app.window.os.startfile", explored.append, raising=False)
+    assert api.open_chatgpt_download_folder("catalog", "set/E2343") == {"path": str(download.parent)}
+    assert explored == [download.parent]
+    copied = []
+    monkeypatch.setattr("app.window.subprocess.run", lambda *args, **kwargs: copied.append(kwargs["input"]))
+    prompt = Path(result["staged_in"]) / "prompt.txt"
+    assert api.copy_chatgpt_prompt("catalog", "set/E2343") == {"path": str(prompt)}
+    assert copied == [prompt.read_bytes()]
+    assert api.copy_chatgpt_download_path("catalog", "set/E2343") == {"path": str(download.parent)}
+    assert copied[-1] == str(download.parent).encode("utf-8")
+    download.write_bytes(b"unfinished")
+    assert api.import_chatgpt_download("catalog", "set/E2343") == {"pending": True}
+    Image.new("RGB", (40, 60), "blue").save(download)
+    imported = api.import_chatgpt_download("catalog", "set/E2343")
+    assert imported["filename"] == download.name
+    assert Path(imported["result"]).read_bytes() == download.read_bytes()
+    assert api.import_chatgpt_download("catalog", "set/E2343") == {"pending": True}
+    opened = []
+    monkeypatch.setattr("app.window.webbrowser.open_new_tab", lambda url: opened.append(url) or True)
+    assert api.open_chatgpt()
+    assert opened == ["https://chatgpt.com/"]
 
 
 def test_the_manual_adapter_stages_the_prompt_and_references(tmp_path):
@@ -43,3 +101,53 @@ def test_the_gemini_adapter_needs_a_key(monkeypatch, tmp_path):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     r = GeminiGenerator().generate("P", [], tmp_path / "o.png")
     assert r.image is None and "GEMINI_API_KEY" in r.error
+
+
+def test_openai_uses_the_shared_prompt_and_ordered_references(monkeypatch, tree):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    api = Api(tree.settings)
+    key = "set/E2343"
+    api.choose_crop(key, "same_crop")
+    job = api.open_job(key)
+    output = BytesIO()
+    Image.new("RGB", (40, 60), "blue").save(output, format="PNG")
+
+    def edit(request, timeout):
+        assert request.full_url == "https://api.openai.com/v1/images/edits"
+        assert request.get_header("Authorization") == "Bearer test-key"
+        body = json.loads(request.data)
+        assert body["prompt"] == api.build_prompt(key)["prompt"]
+        assert (body["quality"], body["size"], body["output_format"], body["n"]) == (
+            "high", "auto", "png", 1
+        )
+        assert [entry["image_url"] for entry in body["images"]] == [
+            "data:image/jpeg;base64," + base64.b64encode(Path(path).read_bytes()).decode()
+            for path in job["references"]
+        ]
+        encoded = base64.b64encode(output.getvalue()).decode()
+        return BytesIO(json.dumps({"data": [{"b64_json": encoded}]}).encode())
+
+    monkeypatch.setattr("app.generators.openai_images.urlopen", edit)
+    result = api.generate(key, None, "openai")
+    assert result["generator"] == "openai"
+    assert Path(result["image"]).read_bytes() == output.getvalue()
+    assert api.open_job(key)["state"] == "GENERATED"
+    api.run_checks(key)
+    assert api.open_job(key)["state"] == "NEEDS_REVIEW"
+    assert api.settings.generator == "manual"
+
+
+def test_openai_handles_missing_key_and_http_errors(monkeypatch, tmp_path):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    out = tmp_path / "result.png"
+    generator = OpenAIImageGenerator()
+    assert "OPENAI_API_KEY" in generator.generate("prompt", [], out).error
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+
+    def reject(request, timeout):
+        raise HTTPError(request.full_url, 429, "Quota", None, None)
+
+    monkeypatch.setattr("app.generators.openai_images.urlopen", reject)
+    result = generator.generate("prompt", [EVIDENCE / "taller-original.jpg"], out)
+    assert not result.ok and "429" in result.error
+    assert not out.exists()

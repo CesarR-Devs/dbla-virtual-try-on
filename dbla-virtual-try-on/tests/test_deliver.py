@@ -28,7 +28,8 @@ def approved(tree, image):
 def test_an_approved_image_lands_in_aprobadas(tree, approved, image):
     store, job = approved
     out = deliver(job.key, image, tree.settings, store)
-    assert out.parent.name == "Aprobadas" and out.exists()
+    assert out.relative_to(tree.settings.output).parts == ("set", "E2343", "set__E2343.png")
+    assert out.exists()
 
 
 def test_a_delivered_image_is_not_picked_up_as_new_input(tree, approved, image):

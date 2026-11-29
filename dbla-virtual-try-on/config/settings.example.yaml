@@ -10,7 +10,8 @@ inbox: "G:/My Drive/Dresses By Linda and Agnes/DBLA-Studio"
 # Database, thumbnails and staging. Defaults to %LOCALAPPDATA%/DBLA-VTO.
 # work: "D:/DBLA-VTO"
 
-# Which engine makes the image: manual | chrome | gemini
+# Default engine: manual | chatgpt_web | chrome | gemini | openai
+# You can switch engines for the current session in the review window.
 #
 #   manual  the app writes the prompt and references into a staging folder, you run
 #           the generation yourself and drop the result back. Costs nothing, always
@@ -25,6 +26,11 @@ inbox: "G:/My Drive/Dresses By Linda and Agnes/DBLA-Studio"
 #           Needs: pip install playwright
 #   gemini  the API. Clean context per image, about $0.13 each, needs GEMINI_API_KEY
 #           and billing enabled on that project. Not yet verified to match the web.
+#   chatgpt_web  Open ChatGPT in your regular browser with a staged prompt and ordered
+#                references. Use your web session, then import the downloaded image.
+#   openai  OpenAI Images API. Use Settings or OPENAI_API_KEY in the process environment.
+#           Sends the same prompt and references and returns one high-quality PNG.
+#           Uses API billing. Compare the garment fidelity before publishing.
 generator: manual
 
 # For generator: chrome. Kept for the record; the adapter attaches over the debugging

@@ -1,12 +1,12 @@
-/* The page talks to Python directly through pywebview's js_api: no server, no port. */
+/* The page calls Python through pywebview's js_api. */
 
 const BADGE = {
-  NEW: ['pending', ''], CLEANED: ['pending', ''], LOCKED: ['pending', ''],
-  GENERATED: ['processing', '·'], CHECKED: ['processing', '·'],
-  NEEDS_REVIEW: ['review', '!'],
-  APPROVED: ['approved', '✓'], DELIVERED: ['approved', '✓'],
-  NEEDS_PHOTO: ['review', '?'], BLOCKED: ['review', '?'],
-  FAILED: ['failed', '✕'],
+  NEW: ['pending', 'Sin generar'], CLEANED: ['pending', 'Preparado'], LOCKED: ['pending', 'Preparado'],
+  GENERATED: ['processing', 'Generado'], CHECKED: ['processing', 'Comprobado'],
+  NEEDS_REVIEW: ['review', 'Por revisar'],
+  APPROVED: ['approved', 'Por entregar'], DELIVERED: ['approved', 'Entregado'],
+  NEEDS_PHOTO: ['review', 'Espera foto'], BLOCKED: ['review', 'Bloqueado'],
+  FAILED: ['failed', 'Rechazado'],
 };
 
 let jobs = [];
@@ -15,82 +15,608 @@ const view = { scale: 1, x: 0, y: 0, mode: 'fit' };
 
 const $ = (id) => document.getElementById(id);
 const api = () => window.pywebview.api;
+const stagesFiles = (engine) => engine === 'manual' || engine === 'chatgpt_web';
+const chatgptDownloads = new Map();
 
-async function refresh() {
+function updateDownloadFolder(mode) {
+  const panel = $(`${mode}-download-folder`);
+  const pending = chatgptDownloads.get(mode);
+  panel.hidden = !pending || (mode === 'catalog' && pending.key !== current);
+  if (panel.hidden) return;
+  const [label, address, buttons] = panel.children;
+  label.textContent = t('Guarda la imagen descargada aquí', 'Save the downloaded image here');
+  address.textContent = pending.path;
+  buttons.children[0].textContent = t('Copiar prompt', 'Copy prompt');
+  buttons.children[1].textContent = t('Copiar ruta de guardado', 'Copy save path');
+  buttons.children[2].textContent = t('Abrir carpeta de descarga', 'Open download folder');
+}
+
+for (const mode of ['catalog', 'client', 'reference']) {
+  const panel = $(`${mode}-download-folder`);
+  const show = (message) => ({ catalog: feedback, client: clientFeedback, reference: referenceFeedback })[mode](message);
+  const copy = document.createElement('button');
+  copy.className = 'button compact';
+  copy.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending) return;
+    try {
+      const response = await api().copy_chatgpt_prompt(pending.apiMode, pending.key);
+      show(response.error
+        ? [response.error, response.path].filter(Boolean).join(' ')
+        : t('Prompt copiado. Pégalo en ChatGPT con Ctrl+V.', 'Prompt copied. Paste it into ChatGPT with Ctrl+V.'));
+    } catch {
+      show(t('No se pudo copiar el prompt.', 'Could not copy the prompt.'));
+    }
+  };
+  const open = document.createElement('button');
+  const copyPath = document.createElement('button');
+  copyPath.className = 'button compact';
+  copyPath.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending) return;
+    try {
+      const response = await api().copy_chatgpt_download_path(pending.apiMode, pending.key);
+      show(response.error || t('Ruta de guardado copiada.', 'Save path copied.'));
+    } catch {
+      show(t('No se pudo copiar la ruta de guardado.', 'Could not copy the save path.'));
+    }
+  };
+  open.className = 'button compact';
+  open.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending) return;
+    try {
+      const response = await api().open_chatgpt_download_folder(pending.apiMode, pending.key);
+      if (response.error) show(response.error);
+    } catch {
+      show(t('No se pudo abrir la carpeta.', 'Could not open the folder.'));
+    }
+  };
+  const buttons = document.createElement('div');
+  buttons.className = 'download-actions';
+  buttons.append(copy, copyPath, open);
+  panel.append(document.createElement('strong'), document.createElement('code'), buttons);
+}
+
+async function chatgptInstructions(directory, mode, key = null, apiMode = mode) {
+  const slash = directory.includes('\\') ? '\\' : '/';
+  const download = directory + slash + 'descarga';
+  chatgptDownloads.set(mode, { key, path: download, apiMode });
+  updateDownloadFolder(mode);
+  const promptPath = directory + slash + 'prompt.txt';
+  let copied = false;
+  try {
+    const response = await api().copy_chatgpt_prompt(apiMode, key);
+    copied = !response.error;
+  } catch {
+    // The file remains available if the clipboard is temporarily busy.
+  }
+  let draft = { opened: false, attached: 0, prepared: false };
+  try {
+    draft = await api().prepare_chatgpt_tab(apiMode, key);
+  } catch {
+    // The ordinary browser handoff is available if the connected session fails.
+  }
+  const save = t('Guarda la imagen en la carpeta indicada para que DBLA la importe automáticamente.',
+    'Save the image to the indicated folder and DBLA will import it automatically.');
+  if (draft.prepared) {
+    let pathCopied = false;
+    try {
+      pathCopied = !(await api().copy_chatgpt_download_path(apiMode, key)).error;
+    } catch {
+      // The folder remains visible in the download panel.
+    }
+    return [
+      t(`ChatGPT está en esfuerzo Medio y tiene el prompt y ${draft.attached} fotos adjuntas. Revisa y pulsa Enviar.`,
+        `ChatGPT is set to Medium and has the prompt and ${draft.attached} attached photos. Review and click Send.`),
+      pathCopied ? t('Ruta de descarga copiada. Pégala con Ctrl+V al guardar.',
+        'Download folder copied. Paste it with Ctrl+V when saving.') : '',
+      save,
+    ].filter(Boolean).join(' ');
+  }
+  const opened = draft.opened || await api().open_chatgpt();
+  const diagnosis = {
+    connection: t('DBLA no pudo conectar con el Chrome dedicado.', 'DBLA could not connect to its dedicated Chrome.'),
+    signin: t('Inicia sesión en el Chrome dedicado y vuelve a preparar el borrador.',
+      'Sign in in the dedicated Chrome and prepare the draft again.'),
+    composer: t('DBLA no encontró el cuadro de mensaje de ChatGPT.', 'DBLA could not find the ChatGPT composer.'),
+    effort: t('DBLA no pudo confirmar el esfuerzo Medio en ChatGPT.',
+      'DBLA could not confirm Medium reasoning effort in ChatGPT.'),
+    attachments: t('El prompt quedó escrito. Revisa cuáles fotos llegaron antes de añadir otras.',
+      'The prompt is in the composer. Check which photos arrived before adding more.'),
+    playwright: t('Falta Playwright en el entorno de DBLA.', 'Playwright is missing from the DBLA environment.'),
+  }[draft.step];
+  const instructions = [
+    diagnosis,
+    draft.attached > 0
+      ? t(`DBLA confirmó ${draft.attached} adjuntos. Revisa el borrador y añade los que falten desde ${directory}${slash}references.`,
+        `DBLA confirmed ${draft.attached} attachments. Check the draft and add any missing photos from ${directory}${slash}references.`)
+      : t(`Adjunta las fotos de ${directory}${slash}references en orden numérico. Si ya hay un borrador, añade solo las que falten.`,
+        `Attach the photos from ${directory}${slash}references in numeric order. If a draft is already open, add only any missing photos.`),
+    draft.step === 'attachments' ? '' : copied ? t('El prompt ya está copiado. Pégalo en ChatGPT con Ctrl+V.',
+      'The prompt is copied. Paste it into ChatGPT with Ctrl+V.')
+      : t(`Puedes reintentar con Copiar prompt o abrir ${promptPath}.`,
+        `You can retry with Copy prompt or open ${promptPath}.`),
+    save,
+  ].filter(Boolean).join(' ');
+  return opened ? instructions : [
+    t('Abre chatgpt.com en tu navegador.', 'Open chatgpt.com in your browser.'), instructions,
+  ].join(' ');
+}
+
+const checkable = new Set(['GENERATED', 'CHECKED', 'NEEDS_REVIEW']);
+let busy = false;
+let selectedJob = null;
+let catalogSeries = {};
+let previewedSeriesAngle = null;
+let catalogAngle = 0;
+let generator = '';
+let picking = false;
+const thumbnails = new Map();
+const angleThumbnails = new Map();
+
+function visibleJobs() {
+  const filter = $('job-filter').value;
+  const query = $('job-search').value.trim().toLocaleLowerCase('es');
+  return jobs.filter((job) =>
+    (!filter || job.state === filter) && job.key.toLocaleLowerCase('es').includes(query));
+}
+
+function feedback(message) {
+  $('job-feedback').textContent = message;
+  $('job-feedback').hidden = !message;
+}
+
+function updateActions() {
+  updateDownloadFolder('catalog');
+  const state = selectedJob?.state;
+  const canGenerate = Boolean(state) && state !== 'NEEDS_PHOTO';
+  const reviewing = state === 'NEEDS_REVIEW' && Boolean(selectedJob?.result);
+  $('btn-generate').disabled = busy || !canGenerate;
+  updateCatalogSeriesActions(canGenerate);
+  $('choose-catalog-background').disabled = busy || !canGenerate;
+  $('clear-catalog-background').disabled = busy || !canGenerate;
+  $('use-catalog-library').disabled = busy || !canGenerate;
+  $('btn-import').disabled = busy || !canGenerate;
+  $('btn-import').hidden = !stagesFiles(generator);
+  $('btn-generate').textContent = selectedJob?.result
+    ? t('Regenerar imagen principal', 'Regenerate main image')
+    : t(generator === 'chatgpt_web' ? 'Preparar y abrir ChatGPT'
+      : generator === 'manual' ? 'Preparar generación' : 'Generar imagen');
+  $('btn-generate').classList.toggle('primary', !reviewing);
+  $('review-hint').textContent = state === 'DELIVERED'
+    ? t('La imagen aprobada ya está en Aprobadas.', 'The approved image is in Aprobadas.')
+    : reviewing ? t('Compara encaje, silueta y cola antes de entregar.', 'Compare lace, silhouette, and train before delivering.')
+      : selectedJob?.result ? '' : t('Los controles aparecerán al cargar un resultado.');
+  $('review-hint').hidden = !$('review-hint').textContent;
+  $('generator-hint').textContent = generator === 'chatgpt_web'
+    ? t('Usa tu sesión de ChatGPT en el navegador. Adjunta las fotos y vuelve con la imagen descargada.',
+        'Use your ChatGPT browser session. Attach your photos and return with the downloaded image.')
+    : generator === 'manual'
+    ? t('Prepara el prompt y las fotos. Después elige el archivo generado.', 'Prepare the prompt and photos, then choose the generated file.')
+    : generator ? t('El motor recibe el prompt y las fotos del vestido.', 'The engine receives the prompt and dress photos.') : '';
+  $('generator').disabled = busy || !generator;
+  $('btn-approve').disabled = busy || !(reviewing || (state === 'APPROVED' && selectedJob.result));
+  $('btn-approve').textContent = t(state === 'APPROVED' ? 'Reintentar entrega' : 'Aprobar y entregar');
+  $('btn-reject').disabled = busy || !reviewing;
+  $('catalog-supervise').disabled = busy || !selectedJob?.result;
+  $('pick-skin').disabled = busy || !reviewing;
+  $('btn-rescan').disabled = busy;
+  $('job-filter').disabled = busy;
+  for (const button of $('asks').querySelectorAll('button')) button.disabled = busy;
+}
+
+async function operate(action) {
+  if (busy) return;
+  busy = true;
+  updateActions();
+  try {
+    await action();
+  } catch (error) {
+    feedback(error.message || String(error));
+  } finally {
+    busy = false;
+    updateActions();
+  }
+}
+
+async function refresh(key = current) {
   jobs = await api().list_jobs();
-  drawRail();
   drawCounters();
-  if (!current && jobs.length) select(jobs[0].key);
+  const visible = visibleJobs();
+  await select(visible.some((job) => job.key === key) ? key : visible[0]?.key);
 }
 
 function drawRail() {
   const rail = $('rail');
-  rail.replaceChildren(...jobs.map((job) => {
-    const [cls, glyph] = BADGE[job.state] || BADGE.NEW;
+  const focusedKey = rail.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const visible = visibleJobs();
+  rail.replaceChildren(...visible.map((job) => {
+    const [cls, label] = BADGE[job.state] || BADGE.NEW;
+    const row = document.createElement('div');
+    row.className = 'queue-row';
+    row.setAttribute('role', 'listitem');
     const button = document.createElement('button');
     button.className = 'thumb';
-    button.setAttribute('aria-selected', String(job.key === current));
+    button.dataset.key = job.key;
+    button.setAttribute('aria-current', String(job.key === current));
     button.title = job.warnings.length ? job.warnings.join('\n') : job.key;
     // Built with DOM methods, not innerHTML: the key and the path are filenames from a
     // synced Drive folder, so they are untrusted input, and this page holds a handle
     // to the Python API.
     const image = document.createElement('img');
-    image.src = 'file:///' + job.primary.replace(/\\/g, '/');
-    image.alt = job.key;
+    image.alt = '';
+    if (!thumbnails.has(job.key)) {
+      thumbnails.set(job.key, api().preview(job.key, 'thumbnail'));
+    }
+    thumbnails.get(job.key).then((src) => {
+      if (src) image.src = src;
+    }).catch(() => thumbnails.delete(job.key));
     const badge = document.createElement('span');
     badge.className = 'badge ' + cls;
-    badge.textContent = glyph;
-    button.append(image, badge);
-    button.onclick = () => select(job.key);
-    return button;
+    badge.textContent = t(label);
+    const description = document.createElement('span');
+    const name = document.createElement('span');
+    name.className = 'thumb-name';
+    name.textContent = job.key.split('/').at(-1);
+    description.append(name, badge);
+    button.append(image, description);
+    button.onclick = () => operate(() => select(job.key));
+    row.append(button);
+    return row;
   }));
+  if (focusedKey) {
+    [...rail.querySelectorAll('.thumb')].find((button) => button.dataset.key === focusedKey)?.focus();
+  }
+  drawCounters(visible.length);
 }
 
-function drawCounters() {
-  const count = (...states) => jobs.filter((j) => states.includes(j.state)).length;
-  $('counters').textContent =
-    `${jobs.length} fotos · ${count('APPROVED', 'DELIVERED')} aprobadas · ` +
-    `${count('NEEDS_REVIEW')} por revisar · ${count('FAILED')} fallidas · ` +
-    `${count('NEEDS_PHOTO')} esperan foto`;
+function drawCounters(visible = visibleJobs().length) {
+  const review = jobs.filter((job) => job.state === 'NEEDS_REVIEW').length;
+  $('counters').textContent = visible === jobs.length
+    ? t(`${visible} ${visible === 1 ? 'trabajo' : 'trabajos'} · ${review} por revisar`,
+        `${visible} ${visible === 1 ? 'job' : 'jobs'} · ${review} to review`)
+    : t(`${visible} de ${jobs.length} trabajos`, `${visible} of ${jobs.length} jobs`);
 }
 
 async function select(key) {
   current = key;
-  const job = await api().open_job(key);
-  $('set-name').textContent = key;
-  $('img-original').src = 'file:///' + job.primary.replace(/\\/g, '/');
-  $('img-result').src = job.result ? 'file:///' + job.result.replace(/\\/g, '/') : '';
-  $('btn-approve').disabled = !job.result;
+  setPicking(false);
+  let job = key ? await api().open_job(key) : null;
+  const needsChecks = job?.result && checkable.has(job.state) &&
+    (job.state !== 'NEEDS_REVIEW' || !job.report);
+  let checkError = '';
+  if (needsChecks) {
+    const report = await api().run_checks(key);
+    checkError = report.error || '';
+    job = await api().open_job(key);
+    jobs = await api().list_jobs();
+    drawCounters();
+  }
+  const parts = key?.split('/') || [];
+  $('set-name').textContent = parts.pop() || t('Mesa de revisión');
+  $('set-context').textContent = parts.join(' / ');
+  $('set-context').hidden = !parts.length;
+  const [stateClass, stateLabel] = BADGE[job?.state] || BADGE.NEW;
+  $('job-state').className = 'badge ' + stateClass;
+  $('job-state').textContent = t(stateLabel);
+  $('job-state').hidden = !job;
+  catalogAngle = job?.use_saved_reference ? -1 : (job?.primary_index ?? 0);
+  const [original, result, background, libraryImage, series] = await Promise.all([
+    job ? (catalogAngle === -1 ? api().preview_catalog_library(key, false)
+      : api().preview_catalog_angle(key, catalogAngle, false)) : '',
+    job?.result ? api().preview(key, 'result') : '',
+    job?.background ? api().preview_catalog_background(key) : '',
+    job?.saved_reference ? api().preview_catalog_library(key, true) : '',
+    job ? api().catalog_series(key) : {},
+  ]);
+  selectedJob = job && { ...job, result };
+  catalogSeries = series;
+  const watchedDownload = chatgptDownloads.get('catalog');
+  if (series.download_folder && watchedDownload?.key !== key) {
+    chatgptDownloads.set('catalog', { key, path: series.download_folder, apiMode: 'series' });
+  }
+  renderCatalogSeries();
+  $('stage').hidden = !job;
+  $('viewer-tools').hidden = !job;
+  $('workspace-empty').hidden = Boolean(job);
+  $('result-empty').hidden = Boolean(result);
+  $('empty-title').textContent = t(jobs.length ? 'No hay coincidencias' : 'La bandeja está vacía');
+  $('empty-detail').textContent = jobs.length
+    ? t('Cambia el filtro o el texto de búsqueda para ver otros trabajos.', 'Change the filter or search text to see other jobs.')
+    : t('Añade las fotos a la carpeta DBLA-Studio y pulsa Reescanear.', 'Add photos to the DBLA-Studio folder and click Rescan.');
+  for (const [id, src] of [['img-original', original], ['img-result', result]]) {
+    if (src) $(id).src = src;
+    else $(id).removeAttribute('src');
+  }
+  drawCatalogAngles(job);
+  showCatalogBackground(job?.background, background);
+  $('catalog-library').hidden = !job?.saved_reference;
+  $('catalog-library-label').textContent = t('Usar referencia guardada', 'Use saved reference');
+  $('catalog-library-name').textContent = job?.saved_reference || '';
+  $('use-catalog-library').checked = Boolean(job?.use_saved_reference);
+  if (libraryImage) $('catalog-library-image').src = libraryImage;
+  else $('catalog-library-image').removeAttribute('src');
+  $('catalog-library-image').hidden = !libraryImage;
   drawAsks(job);
   drawRail();
   resetZoom();
-  $('measures').innerHTML = job.result
-    ? '<span class="muted">pulsa 1:1 y mira el encaje · comprobando…</span>' : '';
-  if (job.result) drawMeasures(await api().run_checks(key));
+  $('measures').replaceChildren();
+  if (job?.report) drawMeasures(job.report);
+  const previewError = job && (!original || (job.result && !result))
+    ? t('No se pudo mostrar una de las imágenes.', 'One of the images could not be displayed.') : '';
+  feedback(previewError || checkError || job?.ask_for || job?.reasons.join(' · ') ||
+    job?.warnings.join(' · ') || '');
+  updateActions();
 }
 
-/* Nothing detects a gown cut by the frame reliably, so the operator answers it once. */
+function updateCatalogAngleSelection(job) {
+  const filename = job?.references[catalogAngle]?.split(/[\\/]/).at(-1);
+  const caption = catalogAngle === -1
+    ? t(`Referencia · ${job.saved_reference}`, `Reference · ${job.saved_reference}`)
+    : job?.references.length > 1 ? `${t('Original')} · ${filename}` : t('Original');
+  $('catalog-original-caption').textContent = caption;
+  $('catalog-original-caption').title = caption;
+  [...$('catalog-angle-list').children].forEach((button, index) => {
+    const primary = index === catalogAngle;
+    button.setAttribute('aria-pressed', String(primary));
+    button.querySelector('strong').textContent = primary
+      ? t('Principal', 'Primary') : t(`Ángulo ${index + 1}`, `Angle ${index + 1}`);
+  });
+}
+
+function updateCatalogSeriesActions(canGenerate) {
+  $('catalog-series').hidden = !(selectedJob?.references.length > 1);
+  $('catalog-series-start').disabled = busy || !(canGenerate || selectedJob?.result);
+  $('catalog-series-restart').disabled = busy || !canGenerate;
+  for (const action of ['confirm', 'next', 'import', 'cancel', 'open-folder']) {
+    $(`catalog-series-${action}`).disabled = busy;
+  }
+}
+
+function renderCatalogSeries() {
+  const series = catalogSeries;
+  $('catalog-series-title').textContent = t('Serie de ángulos', 'Angle series');
+  const hasResult = Boolean(selectedJob?.result);
+  $('catalog-series-start').textContent = hasResult
+    ? t('Usar resultado actual y continuar', 'Use current result and continue')
+    : series.total ? t('Nueva serie', 'New series') : t('Generar todos los ángulos', 'Generate all angles');
+  $('catalog-series-restart').textContent = series.total
+    ? t('Regenerar toda la serie', 'Regenerate entire series')
+    : t('Generar otra toma base', 'Generate a new anchor');
+  $('catalog-series-restart').hidden = !hasResult && !series.total;
+  $('catalog-series-confirm').textContent = t('Usar primera imagen y continuar', 'Use first image and continue');
+  $('catalog-series-next').textContent = t('Preparar siguiente ángulo', 'Prepare next angle');
+  $('catalog-series-import').textContent = t('Elegir resultado del ángulo', 'Choose angle result');
+  $('catalog-series-confirm').hidden = !series.needs_anchor_confirmation;
+  $('catalog-series-import').hidden = !series.waiting;
+  $('catalog-series-cancel').textContent = t('Cancelar ángulo pendiente', 'Cancel pending angle');
+  $('catalog-series-cancel').hidden = !series.waiting;
+  $('catalog-series-open-folder').textContent = t('Abrir carpeta de resultados', 'Open results folder');
+  $('catalog-series-next').hidden = !series.total || series.waiting ||
+    series.needs_anchor_confirmation || series.results.length === series.total;
+  const completed = series.results?.length || 0;
+  $('catalog-series-status').textContent = series.total
+    ? t(`${completed} de ${series.total} imágenes`, `${completed} of ${series.total} images`)
+    : hasResult
+      ? t('El resultado que ves será la primera toma. DBLA generará los otros ángulos.',
+        'The result shown will be the first shot. DBLA will generate the other angles.')
+      : t('Una foto por ángulo con la misma modelo y el mismo lugar.',
+        'One image per angle with the same model and location.');
+  if (series.needs_anchor_confirmation) {
+    $('catalog-series-status').textContent += t(' · Revisa la primera toma.', ' · Review the first shot.');
+  }
+  if (series.waiting) $('catalog-series-status').textContent += t(' · Esperando imagen.', ' · Waiting for image.');
+  $('catalog-series-folder').textContent = completed ? series.results_folder : '';
+  $('catalog-series-folder').hidden = !completed;
+  $('catalog-series-open-folder').hidden = !completed;
+  const list = $('catalog-series-results');
+  list.replaceChildren();
+  for (const [index, filename] of (series.angles || []).entries()) {
+    if (index >= completed) break;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button compact';
+    button.textContent = index === 0 ? t(`Base · ${filename}`, `Anchor · ${filename}`) : filename;
+    button.onclick = () => operate(async () => {
+      const originalIndex = selectedJob.references.findIndex((path) => path.split(/[\\/]/).at(-1) === filename);
+      const [original, result] = await Promise.all([
+        api().preview_catalog_angle(current, originalIndex, false),
+        api().preview_catalog_series_angle(current, index),
+      ]);
+      for (const [id, src] of [['series-source-image', original], ['series-result-image', result]]) {
+        if (src) $(id).src = src;
+        else $(id).removeAttribute('src');
+      }
+      $('series-preview-title').textContent = button.textContent;
+      previewedSeriesAngle = index;
+      const regenerate = $('catalog-series-regenerate-angle');
+      regenerate.textContent = t('Regenerar este ángulo', 'Regenerate this angle');
+      regenerate.disabled = Boolean(catalogSeries.waiting);
+      $('catalog-series-preview').showModal();
+    });
+    list.append(button);
+  }
+}
+
+async function applyCatalogSeries(key, result) {
+  while (!result.cancelled) {
+    if (result.series) {
+      catalogSeries = result.series;
+      renderCatalogSeries();
+    }
+    if (result.error) { feedback(result.error); return; }
+    if (result.replaced) {
+      feedback(t('Se guardó una nueva versión de este ángulo.', 'A new version of this angle was saved.'));
+      return;
+    }
+    if (result.staged_in) {
+      feedback(catalogSeries.engine === 'chatgpt_web'
+        ? await chatgptInstructions(result.staged_in, 'catalog', key, 'series')
+        : t(`Ángulo preparado en ${result.staged_in}.`, `Angle prepared in ${result.staged_in}.`));
+      return;
+    }
+    if (catalogSeries.needs_anchor_confirmation || catalogSeries.waiting ||
+        catalogSeries.results.length === catalogSeries.total) {
+      feedback(catalogSeries.needs_anchor_confirmation
+        ? t('Abre la primera toma y confirma la modelo y el fondo para continuar.',
+          'Open the first shot and confirm the model and background to continue.')
+        : t('Resultados guardados en la carpeta de la serie.', 'Results saved in the series folder.'));
+      return;
+    }
+    result = await api().next_catalog_series_angle(key);
+  }
+}
+
+$('catalog-series-cancel').onclick = () => operate(async () => {
+  const result = await api().cancel_catalog_series_pending(current);
+  if (result.error) { feedback(result.error); return; }
+  if (chatgptDownloads.get('catalog')?.apiMode === 'series') chatgptDownloads.delete('catalog');
+  catalogSeries = result.series;
+  renderCatalogSeries();
+  feedback(t('Ángulo pendiente cancelado. Se conservaron los resultados guardados.',
+    'Pending angle canceled. Saved results were kept.'));
+});
+$('catalog-series-open-folder').onclick = () => operate(async () => {
+  const result = await api().open_catalog_series_results(current);
+  if (result.error) feedback(result.error);
+});
+$('catalog-series-regenerate-angle').onclick = () => operate(async () => {
+  $('catalog-series-preview').close();
+  feedback(t('Regenerando el ángulo…', 'Regenerating the angle…'));
+  await applyCatalogSeries(current, await api().regenerate_catalog_series_angle(current, previewedSeriesAngle, generator));
+});
+
+for (const [action, method] of [['start', 'start_catalog_series'], ['restart', 'start_catalog_series'],
+  ['confirm', 'confirm_catalog_series_anchor'],
+  ['next', 'next_catalog_series_angle'], ['import', 'choose_catalog_series_image']]) {
+  $(`catalog-series-${action}`).onclick = () => operate(async () => {
+    const key = current;
+    feedback(t('Preparando la serie…', 'Preparing the series…'));
+    const starting = action === 'start' || action === 'restart';
+    const response = starting ? await api()[method](key, generator, action === 'start') : await api()[method](key);
+    if (!response.cancelled) chatgptDownloads.delete('catalog');
+    if (response.reused_current) {
+      catalogSeries = response.series;
+      renderCatalogSeries();
+      await applyCatalogSeries(key, await api().confirm_catalog_series_anchor(key));
+      return;
+    }
+    await applyCatalogSeries(key, response);
+  });
+}
+
+function drawCatalogAngles(job) {
+  const panel = $('catalog-angles');
+  const list = $('catalog-angle-list');
+  panel.hidden = !job || job.references.length < 2;
+  list.replaceChildren();
+  if (!panel.hidden) {
+    const count = job.references.length;
+    $('catalog-angles-title').textContent = t(`Ángulos del vestido · ${count}`, `Dress angles · ${count}`);
+    list.append(...job.references.map((path, index) => {
+      const filename = path.split(/[\\/]/).at(-1);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button catalog-angle';
+      button.title = filename;
+      const thumb = document.createElement('img');
+      thumb.alt = '';
+      const description = document.createElement('span');
+      const label = document.createElement('strong');
+      const name = document.createElement('small');
+      name.textContent = filename;
+      description.append(label, name);
+      button.append(thumb, description);
+      const token = JSON.stringify([job.key, index, path]);
+      if (!angleThumbnails.has(token)) angleThumbnails.set(token, api().preview_catalog_angle(job.key, index, true));
+      angleThumbnails.get(token).then((src) => {
+        if (src) thumb.src = src;
+        else angleThumbnails.delete(token);
+      }).catch(() => angleThumbnails.delete(token));
+      button.onclick = () => operate(async () => {
+        const preview = await api().preview_catalog_angle(job.key, index, false);
+        if (!preview) {
+          feedback(t('No se pudo mostrar este ángulo.', 'This angle could not be displayed.'));
+          return;
+        }
+        const selected = await api().choose_catalog_angle(job.key, index);
+        if (selected.error) { feedback(selected.error); return; }
+        catalogAngle = index;
+        $('use-catalog-library').checked = false;
+        $('img-original').src = preview;
+        setPicking(false);
+        resetZoom();
+        updateCatalogAngleSelection(job);
+      });
+      return button;
+    }));
+  }
+  updateCatalogAngleSelection(job);
+}
+
+function showCatalogBackground(name, preview) {
+  $('catalog-background').hidden = !selectedJob;
+  $('catalog-background-label').textContent = t('Foto de ambiente (opcional)', 'Background photo (optional)');
+  $('catalog-background-picked').hidden = !name;
+  $('catalog-background-name').textContent = name || '';
+  if (preview) $('catalog-background-image').src = preview;
+  else $('catalog-background-image').removeAttribute('src');
+  $('catalog-background-image').hidden = !preview;
+  $('choose-catalog-background').textContent = name
+    ? t('Cambiar foto', 'Change photo') : t('Elegir foto', 'Choose photo');
+  $('clear-catalog-background').textContent = t('Quitar', 'Remove');
+  $('clear-catalog-background').hidden = !name;
+}
+
+$('choose-catalog-background').onclick = () => operate(async () => {
+  const response = await api().choose_catalog_background(current);
+  if (response.error) feedback(response.error);
+  else if (!response.cancelled) showCatalogBackground(response.name, response.preview);
+});
+$('clear-catalog-background').onclick = () => operate(async () => {
+  await api().clear_catalog_background(current);
+  showCatalogBackground('', '');
+});
+$('use-catalog-library').onchange = () => operate(async () => {
+  const use = $('use-catalog-library').checked;
+  const response = await api().choose_catalog_library(current, use);
+  if (response.error) {
+    $('use-catalog-library').checked = !use;
+    feedback(response.error);
+    return;
+  }
+  await select(current);
+});
+
 function drawAsks(job) {
   const asks = $('asks');
   asks.replaceChildren();
-  if (!job.crop_choice.length) return;
-  const label = document.createElement('span');
-  label.className = 'muted';
-  label.textContent = '¿El encuadre corta el vestido?';
-  const no = document.createElement('button');
-  no.className = 'chip'; no.textContent = 'No, está entero';
-  no.onclick = async () => { await api().choose_crop(current, 'not_cut'); select(current); };
-  const same = document.createElement('button');
-  same.className = 'chip'; same.textContent = 'Sí, genera con el mismo recorte';
-  same.onclick = async () => { await api().choose_crop(current, 'same_crop'); select(current); };
-  const ask = document.createElement('button');
-  ask.className = 'chip'; ask.textContent = 'Sí, pedir foto';
-  ask.onclick = async () => {
-    const r = await api().choose_crop(current, 'needs_photo');
-    alert('Pídele a la costurera: ' + r.ask_for);
-    refresh();
-  };
-  asks.append(label, no, same, ask);
+  asks.hidden = !job?.crop_choice.length || ['APPROVED', 'DELIVERED'].includes(job.state);
+  if (asks.hidden) return;
+  const label = document.createElement('p');
+  label.textContent = job.references.length > 1
+    ? t('¿La foto principal corta el vestido?', 'Does the primary photo crop the dress?')
+    : t('¿El encuadre corta el vestido?');
+  asks.append(label);
+  for (const [choice, text] of [
+    ['not_cut', 'El vestido está entero'],
+    ['same_crop', 'Conservar el recorte'],
+    ['needs_photo', 'Pedir otra foto'],
+  ]) {
+    const button = document.createElement('button');
+    button.className = 'button';
+    button.textContent = t(text);
+    button.onclick = () => operate(async () => {
+      const result = await api().choose_crop(job.key, choice);
+      if (result.error) feedback(result.error);
+      else {
+        await refresh(job.key);
+        if (result.ask_for) feedback(result.ask_for);
+      }
+    });
+    asks.append(button);
+  }
 }
 
 function drawMeasures(report) {
@@ -102,44 +628,74 @@ function drawMeasures(report) {
   /* A check that could not measure is never painted as a pass. */
   const waterCls = water.verdict === 'not measurable' ? 'verdict-none'
     : water.verdict === 'clean' ? 'verdict-pass' : 'verdict-bad';
-  $('measures').innerHTML =
-    `<span class="measure"><b class="${cls}">${skin.value === null ? '—' : skin.value.toFixed(1)}</b>` +
-    `<small>piel · ${skin.verdict}${skin.anchored_on === 'face' ? ' (sin umbral, marca la piel)' : ''}</small></span>` +
-    `<span class="measure"><b class="${waterCls}">${water.value === null ? '—' : water.value.toFixed(1)}</b>` +
-    `<small>cielo · ${water.verdict}</small></span>`;
+  const labels = {
+    'real-like': 'Textura natural', 'too smooth': 'Demasiado lisa',
+    'not measurable': 'No medible', clean: 'Sin halo detectado', 'ghost found': 'Halo detectado',
+  };
+  $('measures').replaceChildren(...[
+    ['Textura de piel', skin, cls, skin.anchored_on === 'face' ? 'Marca una zona para evaluarla' : ''],
+    ['Marca de agua', water, waterCls, ''],
+  ].map(([title, measurement, style, guidance]) => {
+    const row = document.createElement('div');
+    const description = document.createElement('span');
+    const heading = document.createElement('strong');
+    const verdict = document.createElement('small');
+    const value = document.createElement('b');
+    row.className = 'measure';
+    heading.textContent = t(title);
+    verdict.textContent = t(guidance || labels[measurement.verdict] || 'Sin evaluar');
+    value.className = style;
+    value.textContent = measurement.value === null ? '—' : measurement.value.toFixed(1);
+    description.append(heading, verdict);
+    row.append(description, value);
+    return row;
+  }));
 }
 
 /* ---- shared zoom and pan: both panes move together, because lace is compared ---- */
 function applyZoom() {
   for (const id of ['img-original', 'img-result']) {
-    $(id).style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+    const image = $(id);
+    const scale = view.mode === '1:1' && image.clientWidth
+      ? image.naturalWidth / image.clientWidth : view.scale;
+    image.style.transform = `translate(${view.x}px, ${view.y}px) scale(${scale})`;
   }
-  $('zoom-fit').classList.toggle('active', view.mode === 'fit');
-  $('zoom-1to1').classList.toggle('active', view.mode === '1:1');
+  $('zoom-fit').setAttribute('aria-pressed', String(view.mode === 'fit'));
+  $('zoom-1to1').setAttribute('aria-pressed', String(view.mode === '1:1'));
 }
 function resetZoom() { Object.assign(view, { scale: 1, x: 0, y: 0, mode: 'fit' }); applyZoom(); }
 
 $('zoom-fit').onclick = resetZoom;
 $('zoom-1to1').onclick = () => {
   const img = $('img-original');
-  view.scale = img.naturalWidth ? img.naturalWidth / img.clientWidth : 2;
+  if (!img.clientWidth) return;
+  view.scale = img.naturalWidth / img.clientWidth;
   view.mode = '1:1';
   applyZoom();
 };
 
-$('stage').addEventListener('wheel', (event) => {
-  event.preventDefault();
-  view.scale = Math.min(12, Math.max(1, view.scale * (event.deltaY < 0 ? 1.12 : 0.89)));
+function zoomBy(factor) {
+  view.scale = Math.min(12, Math.max(1, view.scale * factor));
   view.mode = 'libre';
   applyZoom();
+}
+$('zoom-in').onclick = () => zoomBy(1.25);
+$('zoom-out').onclick = () => zoomBy(0.8);
+$('stage').addEventListener('wheel', (event) => {
+  if (picking) return;
+  event.preventDefault();
+  zoomBy(event.deltaY < 0 ? 1.12 : 0.89);
 }, { passive: false });
+addEventListener('resize', () => { if (view.mode === '1:1') applyZoom(); });
 
 let dragging = null;
 $('stage').addEventListener('pointerdown', (event) => {
+  if (picking || event.button !== 0 || !event.target.closest('.image-space')) return;
   dragging = { x: event.clientX - view.x, y: event.clientY - view.y };
   $('stage').classList.add('panning');
 });
 addEventListener('pointerup', () => { dragging = null; $('stage').classList.remove('panning'); });
+addEventListener('pointercancel', () => { dragging = null; $('stage').classList.remove('panning'); });
 addEventListener('pointermove', (event) => {
   if (!dragging) return;
   view.x = event.clientX - dragging.x;
@@ -150,66 +706,672 @@ addEventListener('pointermove', (event) => {
 /* ---- deciding ---- */
 /* Preparing a generation builds the instruction in Python — the fail conditions and
    the garment lock are not retyped here, and cannot be forgotten. */
-$('btn-generate').onclick = async () => {
-  const r = await api().generate(current);
-  if (r.error) { alert(r.error); return; }
-  alert('Listo en:
-' + r.staged_in +
-        (r.has_lock_sheet ? '' : '
-
-Aviso: este vestido no tiene hoja de bloqueo todavía.'));
-};
-
-$('btn-rescan').onclick = () => location.reload();
-
-/* The skin check only gives a verdict for a region a person chose, so the operator
-   has to be able to choose one. Drag a box on the result pane. */
-let picking = false;
-$('pick-skin').onclick = () => {
-  picking = !picking;
-  $('pick-skin').classList.toggle('active', picking);
-};
-$('img-result').addEventListener('pointerdown', (event) => {
-  if (!picking) return;
-  event.stopPropagation();
-  const box = $('img-result').getBoundingClientRect();
-  const start = { x: event.clientX, y: event.clientY };
-  const finish = async (up) => {
-    removeEventListener('pointerup', finish, true);
-    const region = [
-      (Math.min(start.x, up.clientX) - box.left) / box.width,
-      (Math.min(start.y, up.clientY) - box.top) / box.height,
-      Math.abs(up.clientX - start.x) / box.width,
-      Math.abs(up.clientY - start.y) / box.height,
-    ];
-    picking = false;
-    $('pick-skin').classList.remove('active');
-    if (region[2] > 0.01 && region[3] > 0.01) drawMeasures(await api().run_checks(current, region));
-  };
-  addEventListener('pointerup', finish, true);
-}, true);
-
-$('btn-approve').onclick = async () => {
-  const r = await api().approve(current);
-  if (r.error) alert(r.error); else refresh();
-};
-$('btn-reject').onclick = () => $('reject-dialog').showModal();
-$('reject-dialog').addEventListener('close', async (event) => {
-  const dialog = event.target;
-  if (dialog.returnValue !== 'confirm') return;
-  const reasons = [...dialog.querySelectorAll('input:checked')].map((i) => i.value);
-  if (reasons.length) { await api().reject(current, reasons); refresh(); }
-  dialog.querySelectorAll('input').forEach((i) => { i.checked = false; });
+$('btn-generate').onclick = () => operate(async () => {
+  const key = current;
+  chatgptDownloads.delete('catalog');
+  feedback(t(stagesFiles(generator) ? 'Preparando archivos…' : 'Generando imagen…'));
+  const result = await api().generate(key, null, generator);
+  if (result.error) { feedback(result.error); return; }
+  if (result.image) await refresh(key);
+  else if (generator === 'chatgpt_web') feedback(await chatgptInstructions(result.staged_in, 'catalog', key));
+  else feedback(t(`Archivos preparados en ${result.staged_in}. Cuando tengas la imagen, pulsa Elegir archivo de resultado.`,
+    `Files prepared in ${result.staged_in}. When the image is ready, click Choose result file.`));
+  if (!result.has_lock_sheet) {
+    const status = $('job-feedback').textContent;
+    feedback([status, t('Este vestido usa una hoja de bloqueo provisional.',
+      'This dress uses a provisional garment specification.')].filter(Boolean).join(' '));
+  }
 });
 
-for (const pill of document.querySelectorAll('.pill')) {
-  pill.onclick = () => {
-    document.querySelectorAll('.pill').forEach((p) => p.classList.remove('active'));
-    pill.classList.add('active');
-  };
-}
+$('btn-import').onclick = () => operate(async () => {
+  const key = current;
+  const result = await api().choose_result(key);
+  if (result.error) feedback(result.error);
+  else if (!result.cancelled) {
+    chatgptDownloads.delete('catalog');
+    await refresh(key);
+    feedback(t(`Archivo importado: ${result.filename}`, `Imported file: ${result.filename}`));
+  }
+});
 
-window.addEventListener('pywebviewready', async () => {
-  $('env-text').textContent = 'listo';
+$('btn-rescan').onclick = () => operate(async () => {
+  feedback(t('Buscando fotos nuevas…'));
+  await api().rescan();
+  angleThumbnails.clear();
+  thumbnails.clear();
   await refresh();
 });
+$('job-filter').onchange = () => operate(() => refresh());
+$('job-search').addEventListener('input', drawRail);
+$('job-search').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') operate(() => refresh());
+});
+
+function setPicking(active) {
+  picking = active;
+  $('pick-skin').setAttribute('aria-pressed', String(active));
+  $('stage').classList.toggle('picking', active);
+  if (!active) $('skin-region').hidden = true;
+  $('zoom-hint').textContent = active
+    ? t('Dibuja un recuadro sobre la piel del resultado', 'Draw a box over skin in the result')
+    : t('Arrastra para mover ambas imágenes');
+}
+$('pick-skin').onclick = () => setPicking(!picking);
+addEventListener('keydown', (event) => { if (event.key === 'Escape' && picking) setPicking(false); });
+$('img-result').addEventListener('pointerdown', (event) => {
+  if (!picking || busy || event.button !== 0) return;
+  const key = current;
+  event.stopPropagation();
+  const overlay = $('skin-region');
+  const pane = overlay.parentElement.getBoundingClientRect();
+  const box = $('img-result').getBoundingClientRect();
+  const start = { x: event.clientX, y: event.clientY };
+  const endPoint = (pointer) => ({
+    x: Math.min(box.right, Math.max(box.left, pointer.clientX)),
+    y: Math.min(box.bottom, Math.max(box.top, pointer.clientY)),
+  });
+  const controller = new AbortController();
+  const options = { capture: true, signal: controller.signal };
+  addEventListener('pointermove', (move) => {
+    if (!picking || move.pointerId !== event.pointerId) return;
+    const end = endPoint(move);
+    overlay.hidden = false;
+    overlay.style.left = `${Math.min(start.x, end.x) - pane.left}px`;
+    overlay.style.top = `${Math.min(start.y, end.y) - pane.top}px`;
+    overlay.style.width = `${Math.abs(end.x - start.x)}px`;
+    overlay.style.height = `${Math.abs(end.y - start.y)}px`;
+  }, options);
+  addEventListener('pointercancel', () => {
+    controller.abort();
+    setPicking(false);
+  }, options);
+  addEventListener('pointerup', (up) => {
+    if (up.pointerId !== event.pointerId) return;
+    controller.abort();
+    if (!picking) return;
+    const end = endPoint(up);
+    const region = [
+      (Math.min(start.x, end.x) - box.left) / box.width,
+      (Math.min(start.y, end.y) - box.top) / box.height,
+      Math.abs(end.x - start.x) / box.width,
+      Math.abs(end.y - start.y) / box.height,
+    ];
+    setPicking(false);
+    if (region[2] > 0.01 && region[3] > 0.01 && key === current) {
+      void operate(async () => drawMeasures(await api().run_checks(key, region)));
+    }
+  }, options);
+}, true);
+
+$('btn-approve').onclick = () => operate(async () => {
+  const key = current;
+  const result = await api().approve(key);
+  await refresh(key);
+  feedback(result.error || t(`Entregada en ${result.delivered}`, `Delivered to ${result.delivered}`));
+});
+
+let rejectingKey = null;
+const rejectDialog = $('reject-dialog');
+const confirmRejection = rejectDialog.querySelector('[value="confirm"]');
+rejectDialog.addEventListener('change', () => {
+  confirmRejection.disabled = !rejectDialog.querySelector('input:checked');
+});
+$('btn-reject').onclick = () => {
+  rejectingKey = current;
+  $('reject-dialog').returnValue = '';
+  $('reject-dialog').showModal();
+};
+$('reject-dialog').addEventListener('close', () => {
+  const dialog = $('reject-dialog');
+  const checked = [...dialog.querySelectorAll('input:checked')];
+  const reasons = checked.map((input) => input.value);
+  checked.forEach((input) => { input.checked = false; });
+  confirmRejection.disabled = true;
+  if (dialog.returnValue !== 'confirm' || !reasons.length) return;
+  const key = rejectingKey;
+  void operate(async () => {
+    const result = await api().reject(key, reasons);
+    if (result.error) feedback(result.error);
+    else {
+      await refresh(key);
+      feedback(result.reasons.join(' · '));
+    }
+  });
+});
+
+window.addEventListener('pywebviewready', () => operate(async () => {
+  generator = await api().generator_name();
+  applyPreferences(await api().preferences());
+  $('open-settings').disabled = false;
+  $('env-text').textContent = t('Listo');
+  await refresh();
+}));
+
+$('generator').onchange = () => {
+  generator = $('generator').value;
+  updateActions();
+};
+
+let clientBusy = false;
+let clientManualRun = false;
+let clientHasResult = false;
+const clientPhotos = new Set();
+const clientEngine = () => $('client-generator').value;
+
+function openMode(mode) {
+  for (const name of ['catalog', 'client', 'reference']) {
+    $(`${name}-view`).hidden = name !== mode;
+    $(`mode-${name}`).setAttribute('aria-pressed', String(name === mode));
+  }
+  if (mode !== 'catalog') $(`${mode}-title`).focus();
+  else if (generator) void operate(() => refresh(current));
+}
+for (const mode of ['catalog', 'client', 'reference']) {
+  $(`mode-${mode}`).onclick = () => openMode(mode);
+}
+
+function clientFeedback(message) {
+  $('client-feedback').textContent = message;
+  $('client-feedback').hidden = !message;
+}
+
+function updateClientActions() {
+  updateDownloadFolder('client');
+  const engine = clientEngine();
+  const needsPermission = Boolean(engine) && engine !== 'manual';
+  $('client-generator').disabled = clientBusy || !engine;
+  $('client-consent-label').hidden = !needsPermission;
+  $('client-consent').disabled = clientBusy;
+  $('client-generator-hint').textContent = engine === 'chatgpt_web'
+    ? t('Abre ChatGPT para adjuntar las fotos en tu sesión del navegador.',
+        'Open ChatGPT to attach the photos in your browser session.')
+    : needsPermission
+    ? t('Las dos fotos se enviarán al motor seleccionado al generar.', 'Both photos will be sent to the selected engine.')
+    : t('Prepara los archivos localmente y elige el resultado cuando lo tengas.', 'Prepare the files locally and choose the result when it is ready.');
+  $('client-generate').disabled = clientBusy || !engine || clientPhotos.size !== 2 ||
+    (needsPermission && !$('client-consent').checked);
+  $('client-generate').textContent = t(engine === 'chatgpt_web' ? 'Preparar y abrir ChatGPT'
+    : stagesFiles(engine) ? 'Preparar muestra' : 'Generar muestra');
+  $('client-clear').disabled = clientBusy || !clientPhotos.size;
+  $('client-import').disabled = clientBusy;
+  $('client-supervise').disabled = clientBusy || !clientHasResult;
+  $('client-import').hidden = !stagesFiles(engine) || !clientManualRun;
+  $('choose-clienta').disabled = clientBusy || !engine;
+  $('choose-vestido').disabled = clientBusy || !engine;
+  $('choose-library').disabled = clientBusy || !engine;
+}
+
+async function operateClient(action) {
+  if (clientBusy) return;
+  clientBusy = true;
+  updateClientActions();
+  try {
+    await action();
+  } catch (error) {
+    clientFeedback(error.message || String(error));
+  } finally {
+    clientBusy = false;
+    updateClientActions();
+  }
+}
+
+function clientPreview(role, src) {
+  const image = $(`sample-${role}`);
+  if (src) image.src = src;
+  else image.removeAttribute('src');
+  image.hidden = !src;
+  $(`empty-${role}`).hidden = Boolean(src);
+  if (role === 'result') clientHasResult = Boolean(src);
+}
+
+function chooseClientPhoto(role, fromLibrary = false) {
+  return operateClient(async () => {
+    const result = await api().choose_client_image(role, fromLibrary);
+    if (result.cancelled) return;
+    if (result.error) { clientFeedback(result.error); return; }
+    clientPhotos.add(role);
+    $(`name-${role}`).textContent = result.filename;
+    clientPreview(role, result.preview);
+    clientPreview('result', '');
+    $('client-consent').checked = false;
+    clientManualRun = false;
+    chatgptDownloads.delete('client');
+    clientFeedback('');
+  });
+}
+$('choose-clienta').onclick = () => chooseClientPhoto('clienta');
+$('choose-vestido').onclick = () => chooseClientPhoto('vestido');
+$('choose-library').onclick = () => chooseClientPhoto('vestido', true);
+
+$('client-generator').onchange = () => {
+  $('client-consent').checked = false;
+  updateClientActions();
+};
+$('client-consent').onchange = updateClientActions;
+$('client-clear').onclick = () => operateClient(async () => {
+  await api().clear_client_sample();
+  chatgptDownloads.delete('client');
+  clientPhotos.clear();
+  for (const role of ['clienta', 'vestido']) {
+    $(`name-${role}`).textContent = '';
+    clientPreview(role, '');
+  }
+  clientPreview('result', '');
+  $('client-consent').checked = false;
+  clientManualRun = false;
+  clientFeedback('');
+});
+
+$('client-generate').onclick = () => operateClient(async () => {
+  const engine = clientEngine();
+  chatgptDownloads.delete('client');
+  clientManualRun = false;
+  clientFeedback(t(stagesFiles(engine) ? 'Preparando archivos…' : 'Generando muestra…'));
+  const result = await api().generate_client_sample(engine, $('client-consent').checked);
+  if (result.error) { clientFeedback(result.error); return; }
+  if (result.preview) {
+    clientPreview('result', result.preview);
+    clientFeedback(t(`Muestra guardada en ${result.path}`, `Preview saved to ${result.path}`));
+  } else {
+    clientManualRun = true;
+    clientPreview('result', '');
+    clientFeedback(engine === 'chatgpt_web' ? await chatgptInstructions(result.staged_in, 'client') : t(
+      `Archivos preparados en ${result.staged_in}. Usa primero la foto de la clienta y luego la del vestido. Cuando tengas la muestra, elige el archivo.`,
+      `Files prepared in ${result.staged_in}. Use the client photo first, then the dress. Choose the result file when ready.`,
+    ));
+  }
+});
+
+$('client-import').onclick = () => operateClient(async () => {
+  const result = await api().choose_client_result();
+  if (result.cancelled) return;
+  if (result.error) { clientFeedback(result.error); return; }
+  chatgptDownloads.delete('client');
+  clientPreview('result', result.preview);
+  clientFeedback(t(`Muestra guardada en ${result.path}`, `Preview saved to ${result.path}`));
+});
+updateClientActions();
+
+let referenceBusy = false;
+let referenceFolder = null;
+let referenceManualRun = false;
+let referenceCanSave = false;
+let referenceHasResult = false;
+let referenceFilename = '';
+
+function updateReferenceActions() {
+  updateDownloadFolder('reference');
+  const name = referenceFilename || referenceFolder?.filename_stem;
+  $('reference-filename').hidden = !name;
+  $('reference-filename').textContent = name ? t(`Nombre en biblioteca: ${name}`, `Library filename: ${name}`) : '';
+  const engine = $('reference-generator').value;
+  $('reference-folder').disabled = referenceBusy || !engine;
+  $('reference-rescan').disabled = referenceBusy || !referenceFolder;
+  $('reference-generator').disabled = referenceBusy || !engine;
+  $('reference-primary').disabled = referenceBusy || !referenceFolder?.angles.length;
+  $('reference-generate').disabled = referenceBusy || !engine || !$('reference-primary').value ||
+    Boolean(referenceFolder?.unreadable.length);
+  $('reference-generate').textContent = t(engine === 'chatgpt_web' ? 'Preparar y abrir ChatGPT'
+    : stagesFiles(engine) ? 'Preparar referencias' : 'Generar referencia');
+  $('reference-import').hidden = !referenceManualRun || !stagesFiles(engine);
+  $('reference-import').disabled = referenceBusy;
+  $('reference-save').disabled = referenceBusy || !referenceCanSave;
+  $('reference-supervise').disabled = referenceBusy || !referenceHasResult;
+}
+
+function referenceFeedback(message) {
+  $('reference-feedback').textContent = message;
+  $('reference-feedback').hidden = !message;
+}
+
+async function operateReference(action) {
+  if (referenceBusy) return;
+  referenceBusy = true;
+  updateReferenceActions();
+  try {
+    await action();
+  } catch (error) {
+    referenceFeedback(error.message || String(error));
+  } finally {
+    referenceBusy = false;
+    updateReferenceActions();
+  }
+}
+
+function showReferenceImage(role, src) {
+  const image = $(`reference-${role}`);
+  if (src) image.src = src;
+  else image.removeAttribute('src');
+  image.hidden = !src;
+  $(`empty-reference-${role}`).hidden = Boolean(src);
+  if (role === 'result') referenceHasResult = Boolean(src);
+}
+
+async function showPrimaryAngle() {
+  const name = $('reference-primary').value;
+  showReferenceImage('source', name ? await api().preview_reference_angle(name) : '');
+}
+
+function resetReferenceResult() {
+  chatgptDownloads.delete('reference');
+  referenceManualRun = false;
+  referenceCanSave = false;
+  referenceFilename = '';
+  showReferenceImage('result', '');
+}
+
+function updateReferenceCount() {
+  const { name, angles } = referenceFolder;
+  const count = angles.length;
+  $('reference-count').textContent = t(
+    `${name} · ${count} ${count === 1 ? 'ángulo' : 'ángulos'}`,
+    `${name} · ${count} ${count === 1 ? 'angle' : 'angles'}`,
+  );
+  $('empty-reference-source').textContent = count
+    ? t('No se pudo mostrar este ángulo.', 'This angle could not be displayed.')
+    : t('La carpeta no contiene imágenes disponibles.', 'The folder contains no available images.');
+}
+
+async function applyReferenceFolder(result) {
+  if (result.cancelled) return;
+  if (result.error) { referenceFeedback(result.error); return; }
+  referenceFolder = result;
+  resetReferenceResult();
+  $('reference-primary').replaceChildren(...result.angles.map((name) => new Option(name, name)));
+  $('reference-primary').selectedIndex = result.angles.length ? result.primary : -1;
+  updateReferenceCount();
+  const unreadable = result.unreadable.join(', ');
+  referenceFeedback(unreadable
+    ? t(`Revisa estos archivos y vuelve a escanear: ${unreadable}`,
+        `Check these files and rescan: ${unreadable}`) : '');
+  await showPrimaryAngle();
+}
+
+$('reference-folder').onclick = () => operateReference(async () => {
+  await applyReferenceFolder(await api().choose_reference_folder());
+});
+$('reference-rescan').onclick = () => operateReference(async () => {
+  await applyReferenceFolder(await api().refresh_reference_folder());
+});
+$('reference-primary').onchange = () => operateReference(async () => {
+  resetReferenceResult();
+  await showPrimaryAngle();
+});
+$('reference-generator').onchange = updateReferenceActions;
+
+$('reference-generate').onclick = () => operateReference(async () => {
+  const engine = $('reference-generator').value;
+  resetReferenceResult();
+  referenceFeedback(t(stagesFiles(engine) ? 'Preparando los ángulos…' : 'Generando referencia…'));
+  const result = await api().generate_dress_reference(engine, $('reference-primary').value);
+  if (result.error) { referenceFeedback(result.error); return; }
+  if (result.preview) {
+    showReferenceImage('result', result.preview);
+    referenceFilename = result.filename;
+    referenceCanSave = true;
+    referenceFeedback(t('Compara la referencia y guárdala si conserva el vestido.',
+      'Compare the reference and save it if it matches the dress.'));
+  } else {
+    referenceManualRun = true;
+    referenceFeedback(engine === 'chatgpt_web' ? await chatgptInstructions(result.staged_in, 'reference') : t(
+      `Archivos preparados en ${result.staged_in}. Usa el orden indicado en prompt.txt y luego elige el archivo generado.`,
+      `Files prepared in ${result.staged_in}. Follow the order in prompt.txt, then choose the generated file.`,
+    ));
+  }
+});
+
+$('reference-import').onclick = () => operateReference(async () => {
+  const result = await api().choose_dress_reference_result();
+  if (result.cancelled) return;
+  if (result.error) { referenceFeedback(result.error); return; }
+  chatgptDownloads.delete('reference');
+  showReferenceImage('result', result.preview);
+  referenceFilename = result.filename;
+  referenceCanSave = true;
+  referenceFeedback(t('Compara la referencia y guárdala si conserva el vestido.',
+    'Compare the reference and save it if it matches the dress.'));
+});
+
+$('reference-save').onclick = () => operateReference(async () => {
+  const result = await api().save_dress_reference();
+  if (result.error) { referenceFeedback(result.error); return; }
+  referenceCanSave = false;
+  referenceFeedback(t(`Guardada en ${result.path}. Puedes elegirla desde Prueba con clienta.`,
+    `Saved to ${result.path}. You can select it from Client try-on.`));
+});
+updateReferenceActions();
+
+setInterval(() => {
+  const mode = ['catalog', 'client', 'reference'].find((name) => !$(`${name}-view`).hidden);
+  const download = chatgptDownloads.get(mode);
+  if (!download || (mode === 'catalog' && download.key !== current) ||
+      $('settings-dialog').open || $('supervisor-dialog').open || $('reject-dialog').open) return;
+  const operations = {
+    catalog: [operate, feedback],
+    client: [operateClient, clientFeedback],
+    reference: [operateReference, referenceFeedback],
+  };
+  const [run, show] = operations[mode];
+  void run(async () => {
+    const result = await api().import_chatgpt_download(download.apiMode, download.key);
+    if (result.pending) return;
+    chatgptDownloads.delete(mode);
+    if (result.error) { show(result.error); return; }
+    if (download.apiMode === 'series') {
+      await applyCatalogSeries(download.key, result);
+    } else if (mode === 'catalog') {
+      await refresh(download.key);
+      show(t(`Archivo importado: ${result.filename}`, `Imported file: ${result.filename}`));
+    } else if (mode === 'client') {
+      clientPreview('result', result.preview);
+      show(t(`Muestra guardada en ${result.path}`, `Preview saved to ${result.path}`));
+    } else {
+      showReferenceImage('result', result.preview);
+      referenceFilename = result.filename;
+      referenceCanSave = true;
+      show(t('Compara la referencia y guárdala si conserva el vestido.',
+        'Compare the reference and save it if it matches the dress.'));
+    }
+  });
+}, 2500);
+
+const engineLabels = {
+  manual: 'Manual', chatgpt_web: 'ChatGPT web', chrome: 'Gemini web',
+  gemini: 'Gemini API', openai: 'OpenAI · GPT Image (API)',
+};
+const providerLabels = { openai: 'OpenAI', claude: 'Anthropic · Claude', gemini: 'Google · Gemini' };
+let settingsBusy = false;
+let supervising = false;
+let supervisorMode = 'catalog';
+
+function applyPreferences(settings) {
+  setInterfaceLanguage(settings.language);
+  $('workspace-folders-title').textContent = t('Carpetas de trabajo', 'Workspace folders');
+  $('workspace-inbox-label').textContent = t('Entrada', 'Input');
+  $('workspace-output-label').textContent = t('Salida', 'Output');
+  for (const field of ['inbox', 'output']) {
+    $(`workspace-${field}`).value = settings[field];
+    $(`workspace-pick-${field}`).textContent = t('Elegir carpeta', 'Choose folder');
+  }
+  $('workspace-save-folders').textContent = t('Guardar carpetas', 'Save folders');
+  $('workspace-update-title').textContent = t('Actualizaciones', 'Updates');
+  $('workspace-version').textContent = t(`Versión ${settings.version}`, `Version ${settings.version}`);
+  $('workspace-update').textContent = t('Actualizar DBLA', 'Update DBLA');
+  $('app-language').value = settings.language;
+  const supervisorLabels = {
+    local: t('Local · controles de la app', 'Local · app checks'),
+    openai: 'ChatGPT · OpenAI API', claude: 'Claude · Anthropic API',
+  };
+  for (const id of ['generator', 'client-generator', 'reference-generator']) {
+    const select = $(id);
+    const previous = select.value || generator;
+    select.replaceChildren(...settings.generators.map((engine) => new Option(engineLabels[engine], engine)));
+    select.value = settings.generators.includes(previous) ? previous : 'manual';
+  }
+  generator = $('generator').value;
+  const supervisor = $('supervisor');
+  const previous = supervisor.value;
+  supervisor.replaceChildren(...settings.supervisors.map((name) => new Option(supervisorLabels[name], name)));
+  supervisor.value = settings.supervisors.includes(previous) ? previous : 'local';
+  $('env-text').textContent = t('Listo');
+  renderCredentials(settings.keys);
+  updateActions();
+  updateClientActions();
+  updateReferenceActions();
+  updateSupervisor();
+}
+
+for (const field of ['inbox', 'output']) {
+  $(`workspace-pick-${field}`).onclick = async () => {
+    const result = await api().choose_workspace_folder(field);
+    if (result.path) $(`workspace-${field}`).value = result.path;
+  };
+}
+$('workspace-save-folders').onclick = () => changePreferences(async () => {
+  const result = await api().save_workspace_folders($('workspace-inbox').value, $('workspace-output').value);
+  if (!result.error) {
+    current = null;
+    thumbnails.clear();
+    angleThumbnails.clear();
+    chatgptDownloads.delete('catalog');
+    await refresh();
+  }
+  return result;
+});
+$('workspace-update').onclick = async () => {
+  const button = $('workspace-update');
+  button.disabled = true;
+  $('settings-feedback').textContent = t('Buscando e instalando la actualización…', 'Checking for and installing the update…');
+  try {
+    const result = await api().install_app_update();
+    $('settings-feedback').textContent = result.error || result.message;
+  } catch {
+    $('settings-feedback').textContent = t('No se pudo actualizar DBLA.', 'DBLA could not update.');
+  } finally {
+    button.disabled = false;
+  }
+};
+
+function renderCredentials(keys) {
+  $('credential-fields').replaceChildren(...Object.entries(keys).map(([provider, status]) => {
+    const row = document.createElement('div');
+    row.className = 'credential-row';
+    const field = document.createElement('div');
+    const input = document.createElement('input');
+    const label = document.createElement('label');
+    label.htmlFor = input.id = `api-key-${provider}`;
+    label.className = 'field-label';
+    label.textContent = providerLabels[provider];
+    input.type = 'password';
+    input.autocomplete = 'off';
+    const save = document.createElement('button');
+    save.className = 'button';
+    save.textContent = t('Guardar', 'Save');
+    save.disabled = true;
+    input.oninput = () => { save.disabled = !input.value.trim(); };
+    save.onclick = () => {
+      const secret = input.value;
+      input.value = '';
+      save.disabled = true;
+      void changePreferences(() => api().update_api_key(provider, secret));
+    };
+    const remove = document.createElement('button');
+    remove.className = 'button';
+    remove.textContent = t('Eliminar', 'Remove');
+    remove.disabled = status !== 'saved';
+    remove.onclick = () => changePreferences(() => api().update_api_key(provider, null));
+    const message = document.createElement('small');
+    message.className = 'hint';
+    message.textContent = {
+      saved: t('Guardada en Windows', 'Saved in Windows'),
+      environment: t('Disponible en el entorno', 'Available from environment'),
+      missing: t('Sin clave', 'No key'),
+    }[status];
+    field.append(label, input);
+    row.append(field, save, remove, message);
+    return row;
+  }));
+}
+
+async function changePreferences(action) {
+  if (settingsBusy) return;
+  settingsBusy = true;
+  const previousLanguage = appLanguage;
+  try {
+    const settings = await action();
+    if (settings.error) {
+      $('settings-feedback').textContent = settings.error;
+      $('app-language').value = appLanguage;
+      return;
+    }
+    applyPreferences(settings);
+    if (previousLanguage !== appLanguage) {
+      await refresh();
+      if (referenceFolder) updateReferenceCount();
+    }
+    $('settings-feedback').textContent = t('Guardado.', 'Saved.');
+  } catch {
+    $('settings-feedback').textContent = t('No se pudieron actualizar los ajustes.', 'Settings could not be updated.');
+  } finally {
+    settingsBusy = false;
+  }
+}
+
+$('open-settings').onclick = () => {
+  $('settings-feedback').textContent = '';
+  $('settings-dialog').showModal();
+};
+$('settings-dialog').addEventListener('close', () => {
+  for (const field of $('credential-fields').querySelectorAll('input')) {
+    field.value = '';
+    field.dispatchEvent(new Event('input'));
+  }
+});
+$('app-language').onchange = () => changePreferences(() => api().set_language($('app-language').value));
+
+function updateSupervisor() {
+  const remote = $('supervisor').value !== 'local';
+  const needsPermission = remote && supervisorMode === 'client';
+  $('supervisor-permission-label').hidden = !needsPermission;
+  $('supervisor').disabled = supervising;
+  $('supervisor-permission').disabled = supervising;
+  $('run-supervisor').disabled = supervising || (needsPermission && !$('supervisor-permission').checked);
+  $('supervisor-hint').textContent = remote
+    ? t('Envía el resultado y las referencias al servicio seleccionado.', 'Sends the result and references to the selected service.')
+    : t('Revisión en este equipo sin enviar imágenes.', 'Review on this device without sending images.');
+}
+
+for (const mode of ['catalog', 'client', 'reference']) {
+  $(`${mode}-supervise`).onclick = () => {
+    if (supervising) return;
+    supervisorMode = mode;
+    $('supervisor-permission').checked = false;
+    $('supervisor-result').hidden = true;
+    updateSupervisor();
+    $('supervisor-dialog').showModal();
+  };
+}
+$('supervisor').onchange = () => {
+  $('supervisor-permission').checked = false;
+  $('supervisor-result').hidden = true;
+  updateSupervisor();
+};
+$('supervisor-permission').onchange = updateSupervisor;
+$('run-supervisor').onclick = async () => {
+  if (supervising) return;
+  supervising = true;
+  updateSupervisor();
+  const result = $('supervisor-result');
+  result.hidden = false;
+  result.textContent = t('Revisando…', 'Reviewing…');
+  try {
+    const response = await api().supervise($('supervisor').value, supervisorMode,
+      supervisorMode === 'catalog' ? current : null, $('supervisor-permission').checked);
+    result.textContent = response.error || response.text;
+  } catch {
+    result.textContent = t('No se pudo completar la revisión.', 'Review could not be completed.');
+  } finally {
+    supervising = false;
+    updateSupervisor();
+  }
+};

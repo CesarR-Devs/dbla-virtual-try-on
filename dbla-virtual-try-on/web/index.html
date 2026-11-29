@@ -1,78 +1,316 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DBLA Virtual Try-On</title>
-<link rel="stylesheet" href="app.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBLA Virtual Try-On</title>
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="monogram" aria-hidden="true">D<span>&amp;</span>A</span>
+      <div><strong>DBLA Studio</strong><span>Vestidos de novia · Try-on</span></div>
+    </div>
+    <nav class="mode-nav" aria-label="Modo de trabajo">
+      <button id="mode-catalog" class="button" type="button" aria-pressed="true">Catálogo</button>
+      <button id="mode-client" class="button" type="button" aria-pressed="false">Prueba con clienta</button>
+      <button id="mode-reference" class="button" type="button" aria-pressed="false">Referencia de vestido</button>
+    </nav>
+    <div class="header-controls">
+      <div class="status" role="status"><span aria-hidden="true"></span><span id="env-text">Conectando…</span></div>
+      <button id="open-settings" class="button" type="button" disabled>Ajustes</button>
+    </div>
+  </header>
 
-<!-- In a native window there is no browser chrome above this, so the menu bar is the
-     title bar: it carries the drag region and sits flush with the top edge. -->
-<header class="bar" id="titlebar">
-  <div class="mark">◍ <strong>DBLA</strong> <span class="muted" id="set-name">—</span></div>
-  <nav class="pills" role="tablist">
-    <button class="pill active" data-view="review" role="tab">Revisar</button>
-    <button class="pill" data-view="sets" role="tab">Sets</button>
-    <button class="pill" data-view="settings" role="tab">Ajustes</button>
-  </nav>
-  <div class="status"><span class="dot ok" id="env-dot"></span><span id="env-text">—</span></div>
-</header>
+  <div class="studio" id="catalog-view">
+    <aside class="queue" aria-labelledby="queue-title">
+      <div class="queue-head">
+        <h2 id="queue-title">Bandeja</h2>
+        <button id="btn-rescan" class="button compact" type="button"><span aria-hidden="true">↻</span> Reescanear</button>
+      </div>
+      <div class="queue-controls">
+        <label class="sr-only" for="job-search">Buscar vestido o set</label>
+        <input id="job-search" type="search" placeholder="Buscar vestido o set" autocomplete="off">
+        <label class="sr-only" for="job-filter">Estado del trabajo</label>
+        <select id="job-filter">
+          <option value="">Todos los estados</option>
+          <option value="NEEDS_REVIEW">Por revisar</option>
+          <option value="APPROVED">Por entregar</option>
+          <option value="DELIVERED">Entregados</option>
+          <option value="FAILED">Rechazados</option>
+          <option value="NEEDS_PHOTO">Esperan foto</option>
+        </select>
+      </div>
+      <p class="counters" id="counters" aria-live="polite"></p>
+      <div class="rail" id="rail" role="list" aria-label="Trabajos"></div>
+    </aside>
 
-<section class="strip card" aria-label="Fotos">
-  <div class="rail" id="rail"></div>
-  <p class="counters" id="counters"></p>
-</section>
+    <main class="workspace" aria-labelledby="set-name">
+      <div class="workspace-head">
+        <div class="job-heading">
+          <p id="set-context" hidden></p>
+          <h1 id="set-name">Mesa de revisión</h1>
+        </div>
+        <span id="job-state" class="badge" hidden></span>
+      </div>
 
-<!-- Flat neutral grey, never the gradient: an ivory gown judged against a coloured
-     surround is not judged. -->
-<main class="stage" id="stage">
-  <figure class="pane">
-    <figcaption class="tag">Original</figcaption>
-    <img id="img-original" alt="Foto original del vestido">
-  </figure>
-  <div class="divider" aria-hidden="true"></div>
-  <figure class="pane">
-    <figcaption class="tag">Try-on</figcaption>
-    <img id="img-result" alt="Imagen generada">
-  </figure>
-  <div class="stagebar">
-    <button id="zoom-fit" class="chip active">Ajustar</button>
-    <button id="zoom-1to1" class="chip">1:1</button>
-    <button id="pick-skin" class="chip">Marcar piel</button>
-    <span class="muted" id="zoom-hint">rueda para acercar, arrastra para mover</span>
+      <div class="viewer">
+        <div class="stage" id="stage" hidden>
+          <figure class="pane">
+            <figcaption id="catalog-original-caption">Original</figcaption>
+            <div class="image-space"><img id="img-original" alt="Foto original del vestido" draggable="false"></div>
+          </figure>
+          <figure class="pane">
+            <figcaption>Resultado</figcaption>
+            <div class="image-space">
+              <img id="img-result" alt="Imagen generada" draggable="false">
+              <div id="result-empty" class="result-empty" hidden>
+                <span class="frame-icon" aria-hidden="true"></span>
+                <strong>Sin resultado</strong>
+                <span>Genera o importa una imagen para compararla.</span>
+              </div>
+              <div id="skin-region" class="skin-region" hidden></div>
+            </div>
+          </figure>
+        </div>
+        <div class="workspace-empty" id="workspace-empty">
+          <span class="frame-icon" aria-hidden="true"></span>
+          <h2 id="empty-title">Buscando fotos…</h2>
+          <p id="empty-detail"></p>
+        </div>
+        <section class="catalog-angles" id="catalog-angles" hidden>
+          <strong id="catalog-angles-title"></strong>
+          <div id="catalog-angle-list" class="catalog-angle-list" role="group" aria-labelledby="catalog-angles-title"></div>
+        </section>
+        <div class="viewer-tools" id="viewer-tools" hidden>
+          <div class="zoom-controls" role="group" aria-label="Zoom sincronizado">
+            <button id="zoom-out" class="tool symbol" type="button" aria-label="Alejar">−</button>
+            <button id="zoom-fit" class="tool" type="button" aria-pressed="true">Ajustar</button>
+            <button id="zoom-1to1" class="tool" type="button" aria-pressed="false">1:1</button>
+            <button id="zoom-in" class="tool symbol" type="button" aria-label="Acercar">+</button>
+          </div>
+          <span id="zoom-hint" class="zoom-hint">Arrastra para mover ambas imágenes</span>
+          <button id="pick-skin" class="button compact" type="button" aria-pressed="false" disabled>Marcar piel</button>
+        </div>
+      </div>
+    </main>
+
+    <aside class="inspector" aria-label="Generación y revisión">
+      <section class="panel">
+        <h2>Generación</h2>
+        <label class="field-label" for="generator">Motor de imagen</label>
+        <select id="generator" disabled></select>
+        <p class="hint" id="generator-hint"></p>
+        <section class="catalog-background" id="catalog-library" hidden>
+          <label class="catalog-background-picked">
+            <input id="use-catalog-library" type="checkbox">
+            <img id="catalog-library-image" alt="">
+            <span><strong id="catalog-library-label"></strong><br><span id="catalog-library-name"></span></span>
+          </label>
+        </section>
+        <div class="catalog-background" id="catalog-background" hidden>
+          <span class="field-label" id="catalog-background-label"></span>
+          <div id="catalog-background-picked" class="catalog-background-picked" hidden>
+            <img id="catalog-background-image" alt="">
+            <span id="catalog-background-name"></span>
+          </div>
+          <div class="download-actions">
+            <button id="choose-catalog-background" class="button compact" type="button" disabled></button>
+            <button id="clear-catalog-background" class="button compact" type="button" hidden></button>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="btn-generate" class="button primary" disabled>Preparar generación</button>
+          <button id="btn-import" class="button" hidden disabled>Elegir archivo de resultado</button>
+        </div>
+        <div class="asks" id="asks" hidden></div>
+      </section>
+      <p id="job-feedback" class="feedback" role="status" hidden></p>
+      <div id="catalog-download-folder" class="download-folder" hidden></div>
+      <section class="panel quality" id="catalog-series" hidden>
+        <h2 id="catalog-series-title"></h2>
+        <p class="hint" id="catalog-series-status" role="status"></p>
+        <div class="actions">
+          <button id="catalog-series-start" class="button" type="button"></button>
+          <button id="catalog-series-restart" class="button compact" type="button" hidden></button>
+          <button id="catalog-series-confirm" class="button primary" type="button" hidden></button>
+          <button id="catalog-series-next" class="button" type="button" hidden></button>
+          <button id="catalog-series-import" class="button" type="button" hidden></button>
+          <button id="catalog-series-cancel" class="button compact" type="button" hidden></button>
+          <button id="catalog-series-open-folder" class="button compact" type="button" hidden></button>
+        </div>
+        <div class="actions" id="catalog-series-results"></div>
+        <p class="hint feedback" id="catalog-series-folder" hidden></p>
+      </section>
+
+      <section class="panel quality">
+        <h2>Control de calidad</h2>
+        <div class="measures" id="measures"></div>
+        <p class="hint" id="review-hint">Los controles aparecerán al cargar un resultado.</p>
+        <div class="actions review-actions">
+          <button id="catalog-supervise" class="button" type="button" disabled>Supervisar resultado</button>
+          <button id="btn-approve" class="button primary" disabled>Aprobar y entregar</button>
+          <button id="btn-reject" class="button danger" disabled>Rechazar</button>
+        </div>
+      </section>
+    </aside>
   </div>
-</main>
 
-<footer class="controls card">
-  <div class="measures" id="measures"></div>
-  <div class="asks" id="asks"></div>
-  <div class="actions">
-    <button id="btn-rescan" class="chip">Reescanear</button>
-    <button id="btn-generate" class="chip">Preparar generación</button>
-    <button id="btn-reject" class="btn ghost-red">Rechazar</button>
-    <button id="btn-approve" class="btn primary">Aprobar</button>
-  </div>
-</footer>
+  <main id="client-view" class="client-view" aria-labelledby="client-title" hidden>
+    <div class="workspace-head">
+      <div>
+        <h1 id="client-title" tabindex="-1">Prueba con clienta</h1>
+        <p class="hint">Prepara una muestra visual con la foto de la clienta y la del vestido.</p>
+      </div>
+      <button id="client-clear" class="button" type="button" disabled>Limpiar selección</button>
+    </div>
+    <div class="client-layout">
+      <div class="client-previews">
+        <figure class="sample-card">
+          <figcaption>Foto de la clienta</figcaption>
+          <div class="sample-frame"><img id="sample-clienta" alt="Foto elegida de la clienta" hidden><span id="empty-clienta">Elige una foto que muestre la pose y el encuadre.</span></div>
+          <button id="choose-clienta" class="button" type="button">Elegir foto de la clienta</button>
+          <small id="name-clienta" class="hint"></small>
+        </figure>
+        <figure class="sample-card">
+          <figcaption>Foto del vestido</figcaption>
+          <div class="sample-frame"><img id="sample-vestido" alt="Foto elegida del vestido" hidden><span id="empty-vestido">Elige la vista del vestido que quieres mostrar.</span></div>
+          <button id="choose-vestido" class="button" type="button">Elegir foto del vestido</button>
+          <button id="choose-library" class="button" type="button">Elegir de la biblioteca</button>
+          <small id="name-vestido" class="hint"></small>
+        </figure>
+        <figure class="sample-card sample-output">
+          <figcaption>Muestra</figcaption>
+          <div class="sample-frame"><img id="sample-result" alt="Muestra del vestido sobre la clienta" hidden><span id="empty-result">Aquí aparecerá el resultado.</span></div>
+        </figure>
+      </div>
+      <aside class="panel sample-controls">
+        <h2>Generación</h2>
+        <label class="field-label" for="client-generator">Motor de imagen</label>
+        <select id="client-generator" disabled></select>
+        <p class="hint" id="client-generator-hint"></p>
+        <label class="sample-consent" id="client-consent-label" hidden>
+          <input id="client-consent" type="checkbox"> Tengo permiso de la clienta para enviar su foto al motor seleccionado.
+        </label>
+        <div class="actions">
+          <button id="client-generate" class="button primary" type="button" disabled>Generar muestra</button>
+          <button id="client-import" class="button" type="button" hidden>Elegir archivo de muestra</button>
+          <button id="client-supervise" class="button" type="button" disabled>Supervisar resultado</button>
+        </div>
+        <p id="client-feedback" class="feedback" role="status" hidden></p>
+        <div id="client-download-folder" class="download-folder" hidden></div>
+      </aside>
+    </div>
+  </main>
 
-<dialog id="reject-dialog" class="card">
-  <h2>Por qué se rechaza</h2>
-  <form method="dialog">
-    <label><input type="checkbox" value="piel de plástico"> Piel de plástico</label>
-    <label><input type="checkbox" value="pelo demasiado perfecto"> Pelo demasiado perfecto</label>
-    <label><input type="checkbox" value="encaje distinto"> El encaje no es el mismo</label>
-    <label><input type="checkbox" value="detalle inventado"> Hay detalle inventado</label>
-    <label><input type="checkbox" value="manos o brazos mal"> Manos o brazos mal</label>
-    <label><input type="checkbox" value="marca de agua"> Queda marca de agua</label>
-    <label><input type="checkbox" value="union visible"> Se nota la unión</label>
-    <menu>
-      <button value="cancel">Cancelar</button>
-      <button value="confirm" class="btn primary">Rechazar</button>
-    </menu>
-  </form>
-</dialog>
+  <main id="reference-view" class="client-view" aria-labelledby="reference-title" hidden>
+    <div class="workspace-head">
+      <div>
+        <h1 id="reference-title" tabindex="-1">Referencia de vestido</h1>
+        <p class="hint">Usa los ángulos de un mismo vestido para crear una referencia sin modelo ni maniquí.</p>
+      </div>
+      <div class="reference-toolbar">
+        <button id="reference-rescan" class="button" type="button" disabled>Reescanear</button>
+        <button id="reference-folder" class="button" type="button" disabled>Elegir carpeta</button>
+      </div>
+    </div>
+    <div class="client-layout">
+      <div class="client-previews reference-previews">
+        <figure class="sample-card">
+          <figcaption>Ángulo principal</figcaption>
+          <div class="sample-frame">
+            <img id="reference-source" alt="Foto que fija el ángulo del vestido" hidden>
+            <span id="empty-reference-source">Elige la carpeta que contiene las fotos.</span>
+          </div>
+        </figure>
+        <figure class="sample-card sample-output">
+          <figcaption>Referencia generada</figcaption>
+          <div class="sample-frame">
+            <img id="reference-result" alt="Referencia del vestido solo sobre fondo gris" hidden>
+            <span id="empty-reference-result">Aquí aparecerá el vestido aislado.</span>
+          </div>
+        </figure>
+      </div>
+      <aside class="panel sample-controls">
+        <h2>Ángulos y generación</h2>
+        <p class="hint" id="reference-count">Aún no hay una carpeta seleccionada.</p>
+        <p class="hint reference-filename" id="reference-filename" hidden></p>
+        <label class="field-label" for="reference-primary">Ángulo de salida</label>
+        <select id="reference-primary" disabled></select>
+        <label class="field-label" for="reference-generator">Motor de imagen</label>
+        <select id="reference-generator" disabled></select>
+        <div class="actions">
+          <button id="reference-generate" class="button primary" type="button" disabled>Generar referencia</button>
+          <button id="reference-import" class="button" type="button" hidden>Elegir archivo generado</button>
+          <button id="reference-save" class="button" type="button" disabled>Guardar en la biblioteca</button>
+          <button id="reference-supervise" class="button" type="button" disabled>Supervisar resultado</button>
+        </div>
+        <p id="reference-feedback" class="feedback" role="status" hidden></p>
+        <div id="reference-download-folder" class="download-folder" hidden></div>
+      </aside>
+    </div>
+  </main>
 
-<script src="app.js"></script>
+  <dialog id="reject-dialog" aria-labelledby="reject-title">
+    <h2 id="reject-title">Rechazar resultado</h2>
+    <p class="hint">Selecciona los defectos que viste en la imagen.</p>
+    <form method="dialog">
+      <label><input type="checkbox" value="piel de plástico"> Piel de plástico</label>
+      <label><input type="checkbox" value="pelo demasiado perfecto"> Pelo demasiado perfecto</label>
+      <label><input type="checkbox" value="encaje distinto"> El encaje no es el mismo</label>
+      <label><input type="checkbox" value="detalle inventado"> Hay detalle inventado</label>
+      <label><input type="checkbox" value="manos o brazos mal"> Manos o brazos mal</label>
+      <label><input type="checkbox" value="marca de agua"> Queda marca de agua</label>
+      <label><input type="checkbox" value="union visible"> Se nota la unión</label>
+      <menu>
+        <button class="button" value="cancel">Cancelar</button>
+        <button class="button danger" value="confirm" disabled>Confirmar rechazo</button>
+      </menu>
+    </form>
+  </dialog>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <h2 id="settings-title">Ajustes</h2>
+    <label for="app-language" class="field-label">Idioma de la interfaz y los informes</label>
+    <select id="app-language"><option value="es">Español</option><option value="en">English</option></select>
+    <h3 id="workspace-folders-title"></h3>
+    <label for="workspace-inbox" id="workspace-inbox-label" class="field-label"></label>
+    <div class="download-actions"><input id="workspace-inbox" readonly><button id="workspace-pick-inbox" type="button" class="button"></button></div>
+    <label for="workspace-output" id="workspace-output-label" class="field-label"></label>
+    <div class="download-actions"><input id="workspace-output" readonly><button id="workspace-pick-output" type="button" class="button"></button></div>
+    <button id="workspace-save-folders" type="button" class="button primary"></button>
+    <h3 id="workspace-update-title"></h3>
+    <p class="hint" id="workspace-version"></p>
+    <button id="workspace-update" type="button" class="button"></button>
+    <h3>Claves de API</h3>
+    <p class="hint">Las claves se guardan en el Administrador de credenciales de Windows.</p>
+    <div id="credential-fields"></div>
+    <p id="settings-feedback" class="hint" role="status"></p>
+    <form method="dialog"><menu><button class="button">Cerrar</button></menu></form>
+  </dialog>
+
+  <dialog id="supervisor-dialog" class="settings-dialog" aria-labelledby="supervisor-title">
+    <h2 id="supervisor-title">Supervisión</h2>
+    <label class="field-label" for="supervisor">Supervisor</label>
+    <select id="supervisor"></select>
+    <p id="supervisor-hint" class="hint"></p>
+    <label id="supervisor-permission-label" class="sample-consent" hidden>
+      <input type="checkbox" id="supervisor-permission"> Tengo permiso para enviar la foto de la clienta a este supervisor.
+    </label>
+    <button id="run-supervisor" class="button primary" type="button">Revisar imagen</button>
+    <p id="supervisor-result" class="feedback" role="status" hidden></p>
+    <form method="dialog"><menu><button class="button">Cerrar</button></menu></form>
+  </dialog>
+  <dialog id="catalog-series-preview" class="series-preview" aria-labelledby="series-preview-title">
+    <h2 id="series-preview-title"></h2>
+    <div class="series-preview-images">
+      <figure><figcaption>Original</figcaption><img id="series-source-image" alt=""></figure>
+      <figure><figcaption>Resultado</figcaption><img id="series-result-image" alt=""></figure>
+    </div>
+    <button id="catalog-series-regenerate-angle" class="button primary" type="button"></button>
+    <form method="dialog"><menu><button class="button">Cerrar</button></menu></form>
+  </dialog>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

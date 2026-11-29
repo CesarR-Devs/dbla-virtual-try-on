@@ -7,6 +7,8 @@ NEEDS_REVIEW, because the whole design rests on a person having looked.
 from __future__ import annotations
 
 import sqlite3
+import json
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
@@ -59,6 +61,20 @@ CREATE TABLE IF NOT EXISTS history (
     note   TEXT NOT NULL DEFAULT '',
     at     TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS crop_choices (
+    sha256 TEXT PRIMARY KEY,
+    choice TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS result_angles (
+    sha256 TEXT NOT NULL,
+    result TEXT NOT NULL,
+    angle TEXT NOT NULL,
+    PRIMARY KEY (sha256, result)
+);
+CREATE TABLE IF NOT EXISTS catalog_angle_series (
+    key TEXT PRIMARY KEY,
+    record TEXT NOT NULL
+);
 """
 
 
@@ -66,7 +82,7 @@ class Store:
     def __init__(self, db: Path) -> None:
         self.db = Path(db)
         self.db.parent.mkdir(parents=True, exist_ok=True)
-        with self._conn() as conn:
+        with closing(self._conn()) as conn, conn:
             conn.executescript(SCHEMA)
 
     def _conn(self) -> sqlite3.Connection:
@@ -76,7 +92,7 @@ class Store:
 
     def upsert(self, job: Job) -> str:
         """Record the job, or update the path of one already known by its bytes."""
-        with self._conn() as conn:
+        with closing(self._conn()) as conn, conn:
             existing = conn.execute("SELECT sha256 FROM jobs WHERE sha256 = ?",
                                     (job.sha256,)).fetchone()
             if existing:
@@ -93,7 +109,8 @@ class Store:
                          (job.sha256, job.key))
         return job.sha256
 
-    def set_state(self, key: str, state: State, note: str = "") -> None:
+    def set_state(self, key: str, state: State, note: str = "", *,
+                  source_angle: Path | None = None) -> None:
         row = self.get(key)
         if row is None:
             raise KeyError(key)
@@ -101,11 +118,30 @@ class Store:
             raise ValueError(
                 f"{key} is {row.state.value}; APPROVED is reachable only from "
                 f"NEEDS_REVIEW, because approval means a person looked at it.")
-        with self._conn() as conn:
+        with closing(self._conn()) as conn, conn:
             conn.execute("UPDATE jobs SET state = ?, note = ? WHERE sha256 = ?",
                          (state.value, note, row.sha256))
             conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
                          (row.sha256, state.value, note, _now()))
+            if state is State.GENERATED and source_angle is not None:
+                conn.execute("INSERT OR REPLACE INTO result_angles VALUES (?, ?, ?)",
+                             (row.sha256, note, str(source_angle)))
+
+    def result_angle(self, sha256: str, result: str) -> Path | None:
+        with closing(self._conn()) as conn, conn:
+            row = conn.execute("SELECT angle FROM result_angles WHERE sha256 = ? AND result = ?",
+                               (sha256, result)).fetchone()
+            return Path(row["angle"]) if row else None
+
+    def save_catalog_series(self, key: str, record: dict) -> None:
+        with closing(self._conn()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO catalog_angle_series VALUES (?, ?)",
+                         (key, json.dumps(record, ensure_ascii=False)))
+
+    def catalog_series_record(self, key: str) -> dict | None:
+        with closing(self._conn()) as conn, conn:
+            row = conn.execute("SELECT record FROM catalog_angle_series WHERE key = ?", (key,)).fetchone()
+        return json.loads(row["record"]) if row else None
 
     def get(self, key: str) -> Row | None:
         """By current key, by sha, or by any path these bytes have ever had.
@@ -115,7 +151,7 @@ class Store:
         a job that vanishes because another copy was scanned later is a job the
         operator cannot open.
         """
-        with self._conn() as conn:
+        with closing(self._conn()) as conn, conn:
             row = conn.execute(
                 "SELECT * FROM jobs WHERE key = ? OR sha256 = ?", (key, key)).fetchone()
             if row is None:
@@ -125,14 +161,25 @@ class Store:
         return _row(row) if row else None
 
     def all(self) -> list[Row]:
-        with self._conn() as conn:
+        with closing(self._conn()) as conn, conn:
             return [_row(r) for r in conn.execute("SELECT * FROM jobs ORDER BY key")]
+
+    def crop_choice(self, sha256: str) -> str | None:
+        with closing(self._conn()) as conn, conn:
+            row = conn.execute("SELECT choice FROM crop_choices WHERE sha256 = ?",
+                               (sha256,)).fetchone()
+        return row["choice"] if row else None
+
+    def save_crop_choice(self, sha256: str, choice: str) -> None:
+        with closing(self._conn()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO crop_choices VALUES (?, ?)",
+                         (sha256, choice))
 
     def history(self, key: str) -> list[tuple[State, str, str]]:
         row = self.get(key)
         if row is None:
             return []
-        with self._conn() as conn:
+        with closing(self._conn()) as conn, conn:
             return [(State(r["state"]), r["note"], r["at"]) for r in conn.execute(
                 "SELECT * FROM history WHERE sha256 = ? ORDER BY rowid", (row.sha256,))]
 

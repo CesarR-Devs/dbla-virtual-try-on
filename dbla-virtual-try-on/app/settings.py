@@ -1,10 +1,4 @@
-"""Where everything lives on this machine.
-
-The input folder is read-only, with one exception: the `Aprobadas` subfolder the tool
-writes approved images into. `output` is therefore derived from `inbox` rather than
-configured beside it, so the two cannot drift apart and the scanner always knows which
-subfolder to skip.
-"""
+"""Configured paths and defaults for the studio."""
 from __future__ import annotations
 
 import os
@@ -14,7 +8,7 @@ from pathlib import Path
 import yaml
 
 OUTPUT_DIR_NAME = "Aprobadas"
-GENERATORS = ("manual", "chrome", "gemini")
+GENERATORS = ("manual", "chatgpt_web", "chrome", "gemini", "openai")
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "settings.yaml"
 
 
@@ -25,6 +19,7 @@ class Settings:
     work: Path
     generator: str = "manual"
     chrome_profile: Path | None = None
+    custom_output: bool = False
 
     @property
     def db(self) -> Path:
@@ -53,6 +48,6 @@ def load_settings(path: Path | None = None) -> Settings:
             "generator: chrome needs chrome_profile, a path to a COPY of the Chrome "
             "profile that is signed in to Gemini. Driving the profile Chrome has open "
             "corrupts it.")
-    return Settings(inbox=inbox, output=inbox / OUTPUT_DIR_NAME, work=work,
+    return Settings(inbox=inbox, output=Path(raw["output"]) if raw.get("output") else inbox / OUTPUT_DIR_NAME, work=work,
                     generator=generator,
-                    chrome_profile=Path(profile) if profile else None)
+                    chrome_profile=Path(profile) if profile else None, custom_output=bool(raw.get("output")))

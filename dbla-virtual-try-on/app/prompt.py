@@ -35,6 +35,18 @@ Fine film grain across the whole frame, including her skin. Contact shadows wher
 gown meets the ground. No watermark, no logo, no ring, no text anywhere in the image."""
 
 
+FRAME_LOCK = """FRAMING IS A PASS/FAIL REQUIREMENT. Match the designated garment
+photo's shot size, apparent camera distance, zoom, crop, and orientation. Keep the
+visible dress at the same scale and position in the frame. Match garment landmarks
+(straps, back opening, waist seam, hem) relative to the image edges.
+A close-up must remain a close-up. For a cropped back bodice, show only the
+corresponding parts of the model and gown. Do not zoom out to reveal a head, feet,
+full skirt, hem, train or floor that the source crop does not show. Do not add
+margin or extend the frame. Apply skin, hair and anatomy instructions only within
+that crop. Compare the result with the garment photo before returning it. A full
+length view in place of a close-up fails."""
+
+
 def _view_sentence(view: str) -> str:
     """The result keeps the source's view. Turning a gown round invents the other side."""
     v = view.lower()
@@ -55,7 +67,9 @@ def _view_sentence(view: str) -> str:
             "not turn her round and do not change the angle.")
 
 
-def build(job: Job, sheet: LockSheet, scene: str, source_is_cut: bool) -> str:
+def build(job: Job, sheet: LockSheet, scene: str, source_is_cut: bool,
+          background_name: str | None = None, library_reference: str | None = None,
+          angle_reference: str | None = None) -> str:
     """The whole instruction, in three blocks: garment lock, fail conditions, scene.
 
     `source_is_cut` is answered by the operator, not by a check: four ways of detecting
@@ -83,13 +97,37 @@ def build(job: Job, sheet: LockSheet, scene: str, source_is_cut: bool) -> str:
             + ". Do not invent them, do not show them, and do not guess what they look "
               "like.")
 
+    setting = f"Setting: {scene}, soft natural light, no other people."
+    if background_name:
+        setting = (
+            f'BACKGROUND ONLY: "{background_name}" (attachment {len(job.references) + 1}). '
+            "Use that image as the location and background. Reproject it to match the "
+            "garment photo's camera and crop. Adapt lighting and ground contact where "
+            "visible while preserving the dress color. "
+            "Keep the gown, pose and framing based on the dress photos. Ignore people, "
+            "clothes, mannequins and text in the background image."
+        )
     blocks = [
         f"Edit the provided photograph of this gown ({sheet.sku}): replace the dress "
         f"form with a real woman wearing it. {_view_sentence(sheet.view)}",
+        FRAME_LOCK,
         "\n".join(lock),
         FAIL_CONDITIONS,
-        f"Setting: {scene}, soft natural light, no other people.",
+        setting,
     ]
+    if library_reference:
+        blocks.insert(1, (
+            f'PRIMARY DRESS REFERENCE: "{library_reference}" (attachment 1). '
+            "It shows the isolated gown and sets the required viewpoint and framing. "
+            "Use the garment photographs that follow only to confirm construction and details. "
+            "Preserve the primary reference viewpoint if the supporting photos show other sides."
+        ))
+    elif angle_reference:
+        blocks.insert(1, (
+            f'PRIMARY DRESS PHOTO: "{angle_reference}" (attachment 1). '
+            "Match this photo's angle, perspective and crop. Use the remaining dress "
+            "photos only to verify construction and details visible from this view."
+        ))
     if source_is_cut:
         blocks.append(NO_EXTENDING)
     blocks.append(CLOSING)

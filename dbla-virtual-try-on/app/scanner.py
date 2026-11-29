@@ -137,8 +137,10 @@ def scan(settings: Settings, settle_seconds: float = SETTLE_SECONDS) -> list[Job
 
     # Every candidate in the tree, settled in one wait rather than one wait each.
     out = OUTPUT_DIR_NAME.casefold()
+    configured_output = settings.output.resolve()
     candidates = [p for p in inbox.rglob("*")
                   if _is_image(p)
+                  and not p.resolve().is_relative_to(configured_output)
                   and out not in {part.casefold() for part in p.relative_to(inbox).parts}]
     ready = {p for p in ready_set(candidates, settle_seconds) if _decodes(p)}
 
