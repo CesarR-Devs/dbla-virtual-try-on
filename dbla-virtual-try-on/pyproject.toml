@@ -1,6 +1,6 @@
 [project]
 name = "dbla-virtual-try-on"
-version = "0.2.1"
+version = "0.2.2"
 description = "Turns gown photos from a synced Drive folder into checked try-on images"
 requires-python = ">=3.12"
 dependencies = [

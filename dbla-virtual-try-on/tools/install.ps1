@@ -1,8 +1,8 @@
 ﻿param(
     [switch]$NoStart,
-    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'DBLA-Studio-App'),
+    [string]$InstallRoot = 'C:\DBLA-Studio\App',
     [string]$DesktopPath = [Environment]::GetFolderPath('DesktopDirectory'),
-    [string]$DataRoot = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'DBLA Studio'),
+    [string]$DataRoot = 'C:\DBLA-Studio',
     [string]$ConfigFrom
 )
 
@@ -12,6 +12,14 @@ $version = (Get-Content -LiteralPath (Join-Path $source 'VERSION') -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'This installer is damaged. Ask for a fresh copy.' }
 
 Write-Host 'Setting up DBLA Studio. Please leave this window open.'
+$entry = Join-Path $DataRoot 'Inbound'
+$exitFolder = Join-Path $DataRoot 'Outbound'
+$workspace = Join-Path $InstallRoot 'Workspace'
+try {
+    New-Item -ItemType Directory -Path $InstallRoot, $entry, $exitFolder, $workspace -Force | Out-Null
+} catch {
+    throw 'Setup could not create C:\DBLA-Studio. Ask the person who manages this computer to give you access to that folder, then try again.'
+}
 $venv = Join-Path $InstallRoot 'runtime'
 $python = Join-Path $venv 'Scripts\python.exe'
 if (!(Test-Path -LiteralPath $python)) {
@@ -84,10 +92,7 @@ if (!(Test-Path -LiteralPath $config)) {
     if ($ConfigFrom -and (Test-Path -LiteralPath $ConfigFrom -PathType Leaf)) {
         Copy-Item -LiteralPath $ConfigFrom -Destination $config
     } else {
-        $entry = Join-Path $DataRoot 'Input'
-        $exitFolder = Join-Path $DataRoot 'Output'
-        New-Item -ItemType Directory -Path $entry, $exitFolder -Force | Out-Null
-        @{inbox = $entry; output = $exitFolder; generator = 'manual'; language = 'en'} |
+        @{inbox = $entry; output = $exitFolder; work = $workspace; generator = 'manual'; language = 'en'} |
             ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
     }
 }

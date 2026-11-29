@@ -226,6 +226,11 @@ dialog form { margin-top: 10px; }
 dialog label { display: flex; gap: 6px; padding: 4px 0; }
 dialog menu { display: flex; justify-content: flex-end; gap: 6px; padding: 0; margin: 12px 0 0; }
 .settings-dialog { width: min(520px, 92vw); max-height: 88vh; overflow: auto; }
+.help-dialog { width: min(850px, 94vw); padding: 0; }
+.help-dialog-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.help-dialog-header form { margin: 0; }
+.help-dialog h2 { margin: 0; }
+.help-dialog iframe { display: block; width: 100%; height: min(72vh, 720px); border: 0; }
 .settings-dialog h2 { margin-bottom: 10px; }
 .settings-dialog h3 { margin: 14px 0 0; font-size: 13px; }
 .credential-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 6px; margin-top: 8px; }

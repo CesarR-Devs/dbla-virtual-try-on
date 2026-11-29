@@ -19,6 +19,7 @@
     </nav>
     <div class="header-controls">
       <div class="status" role="status"><span aria-hidden="true"></span><span id="env-text">Conectando…</span></div>
+      <button id="open-help" class="button" type="button">Help</button>
       <button id="open-settings" class="button" type="button" disabled>Ajustes</button>
     </div>
   </header>
@@ -309,6 +310,13 @@
     </div>
     <button id="catalog-series-regenerate-angle" class="button primary" type="button"></button>
     <form method="dialog"><menu><button class="button">Cerrar</button></menu></form>
+  </dialog>
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-dialog-title">
+    <div class="help-dialog-header">
+      <h2 id="help-dialog-title">DBLA Help</h2>
+      <form method="dialog"><button class="button" type="submit">Close help</button></form>
+    </div>
+    <iframe src="help.html" title="DBLA step-by-step guide"></iframe>
   </dialog>
   <script src="i18n.js"></script>
   <script src="app.js"></script>

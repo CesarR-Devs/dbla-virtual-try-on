@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DBLA step-by-step guide</title>
+  <style>
+    body { margin: 0 auto; max-width: 690px; padding: 18px 22px 32px; background: #fffdfa; color: #262023; font: 16px/1.55 "Segoe UI", sans-serif; }
+    h1 { margin: 0; font: 32px Georgia, serif; }
+    h2 { font-size: 19px; margin: 22px 0 7px; }
+    p, ol, ul { margin: 7px 0; }
+    li + li { margin-top: 5px; }
+    a { color: #642b48; }
+    nav { display: flex; gap: 7px 16px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid #e3dcd8; }
+    .box { background: #f4e8ee; border-radius: 8px; padding: 10px 13px; }
+    code { overflow-wrap: anywhere; font-size: .9em; }
+  </style>
+</head>
+<body>
+  <h1>How to use DBLA</h1>
+  <p>DBLA helps you show how a wedding dress might look on a person.</p>
+  <nav aria-label="Jump to a task">
+    <a href="#start">Start here</a><a href="#catalog">Catalog</a><a href="#chatgpt">ChatGPT</a>
+    <a href="#series">All angles</a><a href="#reference">Dress reference</a><a href="#client">Client try-on</a>
+    <a href="#review">Review</a><a href="#settings">Settings</a><a href="#help">Get help</a>
+  </nav>
+
+  <section id="start">
+    <h2>Start here</h2>
+    <ol>
+      <li>Double-click <strong>DBLA Virtual Try-On</strong> on your Desktop.</li>
+      <li>Put the original photos in <code>C:\DBLA-Studio\Inbound</code>. Keep photos of one dress together. For example, put the front and back of dress 15 in <code>Inbound\Set 01\15</code>.</li>
+      <li>Open <strong>Catalog</strong> and click <strong>Rescan</strong> to see the dresses.</li>
+    </ol>
+    <p class="box"><strong>Inbound</strong> is where you put the originals. <strong>Outbound</strong> is where DBLA saves finished work. You normally only need these two folders.</p>
+  </section>
+
+  <section id="catalog">
+    <h2>Make one catalog photo</h2>
+    <ol>
+      <li>Choose a dress in the inbox. Click the small photo that shows the view you want. DBLA marks it <strong>Primary</strong>.</li>
+      <li>Choose an <strong>Image engine</strong>. To use a particular place or background, click <strong>Choose photo</strong> under <strong>Background photo</strong>.</li>
+      <li>Click the generation button. When you see a result, compare it with the original. If it looks right, click <strong>Approve and deliver</strong>.</li>
+    </ol>
+    <p>For example, a dress from <code>Inbound\Set 01\15</code> is delivered to <code>Outbound\Set 01\15</code>.</p>
+  </section>
+
+  <section id="chatgpt">
+    <h2>Use ChatGPT in your browser</h2>
+    <ol>
+      <li>Choose <strong>ChatGPT web</strong> and click <strong>Prepare and open ChatGPT</strong>.</li>
+      <li>Check the draft in ChatGPT and click <strong>Send</strong>. If the draft is empty, follow the instructions shown in DBLA. Use <strong>Copy prompt</strong> to copy the instructions for ChatGPT.</li>
+      <li>Download the image. In DBLA, click <strong>Open download folder</strong> or <strong>Copy save path</strong> to find the exact folder. Save the image there and DBLA will bring it in.</li>
+    </ol>
+    <p>If the browser saved it to Downloads instead, move it to the folder DBLA shows, or click <strong>Choose result file</strong> where available.</p>
+  </section>
+
+  <section id="series">
+    <h2>Make a photo for every angle</h2>
+    <ol>
+      <li>In Catalog, open a dress with several original photos. If you already see the result you want to use, click <strong>Use current result and continue</strong>. Otherwise click <strong>Generate all angles</strong>.</li>
+      <li>If DBLA makes a first photo, check the model and the background. Click <strong>Use first image and continue</strong>. DBLA uses that photo as a guide for the other views.</li>
+      <li>Click an angle in the results list to compare it with its original. Click <strong>Regenerate this angle</strong> if it needs another try, or <strong>Open results folder</strong> to find the saved photos.</li>
+    </ol>
+    <p>With ChatGPT web, you send and save each photo. Series photos are saved in <strong>Outbound → Series</strong> when you use the standard folders.</p>
+  </section>
+
+  <section id="reference">
+    <h2>Make a dress-only photo</h2>
+    <ol>
+      <li>Open <strong>Dress reference</strong> and click <strong>Choose folder</strong>. Choose the folder for one dress.</li>
+      <li>Choose the <strong>Output angle</strong> and generate the image. The goal is the dress alone on a plain gray background.</li>
+      <li>If the dress looks right, click <strong>Save to library</strong>. You can use it later in Catalog or Client try-on.</li>
+    </ol>
+  </section>
+
+  <section id="client">
+    <h2>Make a preview for a client</h2>
+    <ol>
+      <li>Open <strong>Client try-on</strong>. Choose a client photo and a dress photo. You can also choose a dress from the library.</li>
+      <li>Choose the image engine. If it sends photos to an online service, confirm you have the client's permission.</li>
+      <li>Generate the preview. DBLA shows it and tells you where it was saved. Use it to discuss the look of the dress.</li>
+    </ol>
+  </section>
+
+  <section id="review">
+    <h2>Check the image before approving it</h2>
+    <p>Look at the lace, neckline, color, hem and train. A close-up should stay a close-up. Check the lighting, skin and hair when a person is visible. If something important changed, click <strong>Reject</strong> or try generating that image again.</p>
+    <p><strong>Review result</strong> can help you spot issues. Choose <strong>Local</strong> to keep the photos on this computer. If a supervisor such as ChatGPT or Claude is available, it can give a second opinion. You decide what to approve.</p>
+  </section>
+
+  <section id="settings">
+    <h2>Change folders or update DBLA</h2>
+    <p>Open <strong>Settings</strong>. Under <strong>Workspace folders</strong>, choose an <strong>Input</strong> or <strong>Output</strong> folder and click <strong>Save folders</strong>. You can also change the <strong>Interface and report language</strong> here.</p>
+    <p>Click <strong>Update DBLA</strong> to check for a newer version. If DBLA says updates have not been set up, ask the person who installed the app. Ask them about <strong>API keys</strong> too if you need an engine that is missing from the list.</p>
+  </section>
+
+  <section id="help">
+    <h2>If something gets stuck</h2>
+    <ul>
+      <li><strong>No dresses?</strong> Make sure the photos are in Inbound and click Rescan.</li>
+      <li><strong>No result?</strong> Check the download folder shown in DBLA or choose the result file yourself.</li>
+      <li><strong>Still stuck?</strong> Take a screenshot of the message in DBLA and send it to the person who installed the app.</li>
+    </ul>
+  </section>
+</body>
+</html>

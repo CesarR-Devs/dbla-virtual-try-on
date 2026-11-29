@@ -1321,6 +1321,7 @@ $('open-settings').onclick = () => {
   $('settings-feedback').textContent = '';
   $('settings-dialog').showModal();
 };
+$('open-help').onclick = () => $('help-dialog').showModal();
 $('settings-dialog').addEventListener('close', () => {
   for (const field of $('credential-fields').querySelectorAll('input')) {
     field.value = '';
