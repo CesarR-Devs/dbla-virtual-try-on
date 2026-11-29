@@ -1,17 +1,19 @@
-# DBLA Virtual Try-On para Windows
+# DBLA Virtual Try-On for Windows
 
-## Instalar
+1. Right-click the ZIP you received and choose **Extract All**.
+2. Open the extracted folder and double-click **Install-DBLA.cmd**. Leave the setup window open while it downloads the required components.
+3. DBLA opens in English and adds a **DBLA Virtual Try-On** shortcut to your desktop.
 
-1. Descarga `dbla-studio-windows.zip` desde [Versiones de DBLA](https://github.com/CesarR-Devs/dbla-virtual-try-on/releases/latest) con la cuenta de GitHub que tiene acceso.
-2. En el Explorador de Windows, haz clic derecho en el ZIP y selecciona **Extraer todo**.
-3. Abre la carpeta extraída y haz doble clic en **Instalar-DBLA.cmd**. El instalador prepara Python y las dependencias, crea un acceso directo en el Escritorio y abre DBLA.
+Put your original photos in **Documents → DBLA Studio → Input**. Approved results go to **Output**, keeping the same set and dress folders. You can change both locations under **Settings → Workspace folders**.
 
-Por defecto, la instalación nueva crea **Entrada** y **Salida** en **Documentos → DBLA Studio**. Puedes cambiar ambas en **Ajustes → Carpetas de trabajo**. Por ejemplo, un vestido de `Entrada/Set 01/15` se guarda en `Salida/Set 01/15` al aprobarlo. Las series y referencias se guardan en sus subcarpetas respectivas dentro de Salida, con la misma estructura de set y vestido.
+When your administrator has set up an update folder, click **Settings → Update DBLA**. The new version installs and opens automatically.
 
-## Actualizar
+## For the person distributing DBLA
 
-Pulsa **Ajustes → Actualizar DBLA**. Si hay una versión nueva, la app comprueba la suma del paquete de GitHub, lo instala y abre la ventana nueva. En una computadora nueva, el repositorio privado requiere iniciar sesión una vez en GitHub CLI con `gh auth login` y usar una cuenta con acceso.
+The private GitHub release ZIP is suitable for sending directly to the operator. For updates without a GitHub account, prepare the operator's ZIP with a trusted shared folder that appears at the same path on their laptop. Grant the operator read access and reserve write access for release publishers.
 
-## Publicar una versión
+```powershell
+python tools/package_release.py dbla-studio-windows.zip --update-folder '\\server\DBLAUpdates'
+```
 
-Actualiza `VERSION` y la versión de `pyproject.toml`. Crea el ZIP con `python tools/package_release.py dbla-studio-windows.zip` y publícalo como archivo adjunto en una release con el tag correspondiente, por ejemplo `v0.2.1`.
+This creates a ZIP with the update folder preconfigured and publishes the versioned package and its checksum manifest to that folder. Send the ZIP to the operator. For future versions, bump `VERSION` and `pyproject.toml` and run the same command again. The operator only needs to click **Update DBLA**.

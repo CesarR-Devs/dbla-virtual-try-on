@@ -27,49 +27,81 @@ def _parts(value: str) -> tuple[int, ...]:
     return tuple(map(int, value.split(".")))
 
 
-def install_update(config: Path | None = None) -> dict:
+def install_update(config: Path | None = None, language: str = "es") -> dict:
+    def message(spanish, english):
+        return english if language == "en" else spanish
+
+    channel = config.parent / "update-channel.json" if config else None
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        if channel and channel.is_file():
+            shared = Path(json.loads(channel.read_text(encoding="utf-8-sig"))["folder"])
+            if not shared.is_absolute() or not shared.is_dir():
+                return {"error": message("No se puede abrir la carpeta de actualizaciones.",
+                                         "The shared update folder is unavailable. Ask the person who installed DBLA.")}
+            release = json.loads((shared / "latest.json").read_text(encoding="utf-8-sig"))
+            latest = release["version"]
+            if _parts(latest) <= _parts(version()):
+                return {"message": message(f"DBLA ya está actualizado ({version()}).",
+                                           f"DBLA is up to date ({version()}).")}
+            with TemporaryDirectory(prefix="DBLA-update-") as directory:
+                archive = Path(directory) / ASSET
+                shutil.copyfile(shared / f"dbla-studio-{latest}-windows.zip", archive)
+                _install_package(archive, release["digest"], latest, config, creationflags)
+            return {"updated": True, "message": message(f"DBLA {latest} quedó instalado.",
+                                                         f"DBLA {latest} is installed and will open now.")}
+        return _install_github_update(config, creationflags, message)
+    except (OSError, ValueError, KeyError, TypeError, StopIteration, BadZipFile, subprocess.SubprocessError):
+        return {"error": message("No se pudo completar la actualización. La versión actual sigue abierta.",
+                                 "The update could not finish. Your current version is still open.")}
+
+
+def _install_github_update(config, creationflags, message) -> dict:
     gh = shutil.which("gh.exe")
     if not gh:
         github_cli = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "GitHub CLI" / "gh.exe"
         gh = str(github_cli) if github_cli.is_file() else None
     if not gh:
-        return {"error": "Para actualizar desde el repositorio privado, instala GitHub CLI."}
-    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    try:
-        release = subprocess.run(
+        return {"error": message("No hay un canal de actualización configurado. Pide al administrador el instalador de tu equipo.",
+                                 "Updates have not been set up on this computer. Ask the person who gave you DBLA.")}
+    release = subprocess.run(
             [gh, "api", f"repos/{REPO}/releases/latest"], capture_output=True, text=True,
             encoding="utf-8", timeout=30, creationflags=creationflags,
-        )
-        if release.returncode:
-            return {"error": "GitHub no dio acceso a la versión. Ejecuta gh auth login con una cuenta que tenga acceso."}
-        payload = json.loads(release.stdout)
-        tag = payload["tag_name"]
-        latest = tag.removeprefix("v")
-        if _parts(latest) <= _parts(version()):
-            return {"message": f"DBLA ya está actualizado ({version()})."}
-        asset = next(item for item in payload["assets"] if item["name"] == ASSET)
-        with TemporaryDirectory(prefix="DBLA-update-") as directory:
-            root = Path(directory)
-            archive = root / ASSET
-            subprocess.run([gh, "release", "download", tag, "--repo", REPO, "--pattern", ASSET,
+    )
+    if release.returncode:
+        return {"error": message("Este equipo no tiene acceso al canal de actualización.",
+                                 "This computer cannot access updates. Ask the person who installed DBLA.")}
+    payload = json.loads(release.stdout)
+    tag = payload["tag_name"]
+    latest = tag.removeprefix("v")
+    if _parts(latest) <= _parts(version()):
+        return {"message": message(f"DBLA ya está actualizado ({version()}).", f"DBLA is up to date ({version()}).")}
+    asset = next(item for item in payload["assets"] if item["name"] == ASSET)
+    with TemporaryDirectory(prefix="DBLA-update-") as directory:
+        archive = Path(directory) / ASSET
+        subprocess.run([gh, "release", "download", tag, "--repo", REPO, "--pattern", ASSET,
                             "--output", str(archive)], capture_output=True, check=True, timeout=90,
                            creationflags=creationflags)
-            digest = "sha256:" + hashlib.sha256(archive.read_bytes()).hexdigest()
-            if digest != asset.get("digest"):
-                return {"error": "El paquete descargado no coincide con la suma publicada por GitHub."}
-            extracted = root / "paquete"
-            with ZipFile(archive) as package:
-                for item in package.infolist():
-                    if not (extracted / item.filename).resolve().is_relative_to(extracted.resolve()):
-                        raise ValueError("Invalid archive path")
-                package.extractall(extracted)
-            if (extracted / "VERSION").read_text(encoding="utf-8").strip() != latest:
-                raise ValueError("Version mismatch")
-            command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                       str(extracted / "tools" / "install.ps1")]
-            if config and config.is_file():
-                command.extend(["-ConfigFrom", str(config)])
-            subprocess.run(command, capture_output=True, check=True, timeout=900, creationflags=creationflags)
-        return {"updated": True, "message": f"DBLA {latest} quedó instalado y se abrió una ventana nueva."}
-    except (OSError, ValueError, KeyError, StopIteration, BadZipFile, subprocess.SubprocessError):
-        return {"error": "No se pudo completar la actualización. La versión que estás usando sigue abierta."}
+        _install_package(archive, asset.get("digest"), latest, config, creationflags)
+    return {"updated": True, "message": message(f"DBLA {latest} quedó instalado.",
+                                                 f"DBLA {latest} is installed and will open now.")}
+
+
+def _install_package(archive: Path, expected: str, latest: str, config: Path | None,
+                     creationflags: int) -> None:
+    digest = "sha256:" + hashlib.sha256(archive.read_bytes()).hexdigest()
+    if digest != expected:
+        raise ValueError("Package checksum mismatch")
+    extracted = archive.parent / "package"
+    with ZipFile(archive) as package:
+        for item in package.infolist():
+            if not (extracted / item.filename).resolve().is_relative_to(extracted.resolve()):
+                raise ValueError("Invalid archive path")
+        package.extractall(extracted)
+    if (extracted / "VERSION").read_text(encoding="utf-8").strip() != latest:
+        raise ValueError("Version mismatch")
+    command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+               str(extracted / "tools" / "install.ps1")]
+    if config and config.is_file():
+        command.extend(["-ConfigFrom", str(config)])
+    subprocess.run(command, capture_output=True, check=True, timeout=900, creationflags=creationflags)

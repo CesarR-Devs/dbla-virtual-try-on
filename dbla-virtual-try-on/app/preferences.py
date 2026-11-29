@@ -15,15 +15,16 @@ def _vault():
 
 
 class Preferences:
-    def __init__(self, directory: Path):
+    def __init__(self, directory: Path, default_language: str = "es"):
         self.path = directory / "preferences.json"
+        self.default_language = default_language if default_language in ("es", "en") else "es"
 
     def language(self) -> str:
         try:
             language = json.loads(self.path.read_text(encoding="utf-8"))["language"]
         except (OSError, ValueError, TypeError, KeyError):
-            return "es"
-        return language if language in ("es", "en") else "es"
+            return self.default_language
+        return language if language in ("es", "en") else self.default_language
 
     def folders(self) -> dict:
         raw = self._read()

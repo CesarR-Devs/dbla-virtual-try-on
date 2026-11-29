@@ -2,22 +2,24 @@
     [switch]$NoStart,
     [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'DBLA-Studio-App'),
     [string]$DesktopPath = [Environment]::GetFolderPath('DesktopDirectory'),
+    [string]$DataRoot = (Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'DBLA Studio'),
     [string]$ConfigFrom
 )
 
 $ErrorActionPreference = 'Stop'
 $source = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content -LiteralPath (Join-Path $source 'VERSION') -Raw).Trim()
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'La versión del paquete no es válida.' }
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'This installer is damaged. Ask for a fresh copy.' }
 
-Write-Host 'Preparando DBLA Studio...'
+Write-Host 'Setting up DBLA Studio. Please leave this window open.'
 $venv = Join-Path $InstallRoot 'runtime'
 $python = Join-Path $venv 'Scripts\python.exe'
 if (!(Test-Path -LiteralPath $python)) {
     $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
     if ($launcher) {
-        & $launcher.Source -3.12 -m venv $venv
-        if ($LASTEXITCODE -ne 0) { & $launcher.Source -3.13 -m venv $venv }
+        $registered = (& $launcher.Source -0p | Out-String)
+        if ($registered -match '-(?:V:)?3\.13\b') { & $launcher.Source -3.13 -m venv $venv }
+        elseif ($registered -match '-(?:V:)?3\.12\b') { & $launcher.Source -3.12 -m venv $venv }
     }
     if (!(Test-Path -LiteralPath $python)) {
         $fallback = Get-Command python.exe -ErrorAction SilentlyContinue
@@ -27,20 +29,28 @@ if (!(Test-Path -LiteralPath $python)) {
         }
     }
     if (!(Test-Path -LiteralPath $python)) {
-        if (!(Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-            throw 'Instala Python 3.12 desde python.org y vuelve a hacer doble clic en Instalar-DBLA.'
+        Write-Host 'Downloading the Python runtime. Please wait...'
+        $pythonSetup = Join-Path ([System.IO.Path]::GetTempPath()) ("DBLA-Python-" + [Guid]::NewGuid().ToString('N') + ".exe")
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.exe' -OutFile $pythonSetup
+            $expected = '5da012101ba2e17113a9a1cd901e9ce1441086f2b7ecb5de06ec94163899a190'
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $pythonSetup).Hash -ne $expected) {
+                throw 'Setup could not verify the Python download.'
+            }
+            $runtimeHome = Join-Path $InstallRoot 'python'
+            $installPython = Start-Process -FilePath $pythonSetup -ArgumentList @(
+                '/quiet', 'InstallAllUsers=0', 'Include_launcher=0', 'Include_test=0',
+                'PrependPath=0', ('TargetDir="' + $runtimeHome + '"')
+            ) -Wait -PassThru -WindowStyle Hidden
+            if ($installPython.ExitCode -ne 0) { throw 'Windows could not finish installing Python.' }
+        } finally {
+            if (Test-Path -LiteralPath $pythonSetup) { Remove-Item -LiteralPath $pythonSetup -Force }
         }
-        winget.exe install --id Python.Python.3.12 -e --scope user --silent --accept-source-agreements --accept-package-agreements
-        $installedPython = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'
-        if (!(Test-Path -LiteralPath $installedPython)) { throw 'Windows no completó la instalación de Python.' }
+        $installedPython = Join-Path $runtimeHome 'python.exe'
+        if (!(Test-Path -LiteralPath $installedPython)) { throw 'Windows could not finish installing Python.' }
         & $installedPython -m venv $venv
     }
-    if (!(Test-Path -LiteralPath $python)) { throw 'No se pudo preparar el entorno de DBLA.' }
-}
-
-if (!(Get-Command gh.exe -ErrorAction SilentlyContinue) -and (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-    Write-Host 'Preparando las actualizaciones de GitHub...'
-    winget.exe install --id GitHub.cli -e --silent --accept-source-agreements --accept-package-agreements
+    if (!(Test-Path -LiteralPath $python)) { throw 'Setup could not prepare DBLA.' }
 }
 
 $stamp = [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -58,22 +68,26 @@ foreach ($name in @('app', 'web', 'tools', 'config', 'pyproject.toml', 'VERSION'
 }
 Push-Location $install
 try {
-    & $python -m pip install --disable-pip-version-check '.[chrome]'
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudieron instalar las dependencias de DBLA.' }
+    Write-Host 'Installing the components DBLA needs. This can take a few minutes...'
+    & $python -m pip install --disable-pip-version-check --quiet '.[chrome]'
+    if ($LASTEXITCODE -ne 0) { throw 'Setup could not download everything DBLA needs. Check your internet connection and try again.' }
 } finally {
     Pop-Location
 }
 
 $config = Join-Path $InstallRoot 'settings.yaml'
+$channel = Join-Path $source 'update-channel.json'
+if (Test-Path -LiteralPath $channel -PathType Leaf) {
+    Copy-Item -LiteralPath $channel -Destination (Join-Path $InstallRoot 'update-channel.json')
+}
 if (!(Test-Path -LiteralPath $config)) {
     if ($ConfigFrom -and (Test-Path -LiteralPath $ConfigFrom -PathType Leaf)) {
         Copy-Item -LiteralPath $ConfigFrom -Destination $config
     } else {
-        $documents = [Environment]::GetFolderPath('MyDocuments')
-        $entry = Join-Path $documents 'DBLA Studio\Entrada'
-        $exitFolder = Join-Path $documents 'DBLA Studio\Salida'
+        $entry = Join-Path $DataRoot 'Input'
+        $exitFolder = Join-Path $DataRoot 'Output'
         New-Item -ItemType Directory -Path $entry, $exitFolder -Force | Out-Null
-        @{inbox = $entry; output = $exitFolder; generator = 'manual'} |
+        @{inbox = $entry; output = $exitFolder; generator = 'manual'; language = 'en'} |
             ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
     }
 }
@@ -83,7 +97,7 @@ $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = Join-Path $venv 'Scripts\pythonw.exe'
 $shortcut.Arguments = '-m app.window --config "' + $config + '"'
 $shortcut.WorkingDirectory = $install
-$shortcut.Description = 'Abrir DBLA Virtual Try-On'
+$shortcut.Description = 'Open DBLA Virtual Try-On'
 $shortcut.Save()
-Write-Host "DBLA $version está listo. El acceso directo quedó en el Escritorio."
+Write-Host "DBLA $version is ready. Look for DBLA Virtual Try-On on your Desktop."
 if (!$NoStart) { Start-Process -FilePath $shortcutPath }

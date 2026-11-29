@@ -20,6 +20,7 @@ class Settings:
     generator: str = "manual"
     chrome_profile: Path | None = None
     custom_output: bool = False
+    default_language: str = "es"
 
     @property
     def db(self) -> Path:
@@ -50,4 +51,5 @@ def load_settings(path: Path | None = None) -> Settings:
             "corrupts it.")
     return Settings(inbox=inbox, output=Path(raw["output"]) if raw.get("output") else inbox / OUTPUT_DIR_NAME, work=work,
                     generator=generator,
-                    chrome_profile=Path(profile) if profile else None, custom_output=bool(raw.get("output")))
+                    chrome_profile=Path(profile) if profile else None, custom_output=bool(raw.get("output")),
+                    default_language=raw.get("language", "es"))

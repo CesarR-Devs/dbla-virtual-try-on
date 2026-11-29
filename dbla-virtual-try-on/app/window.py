@@ -76,7 +76,7 @@ class Api:
         self._base_settings = settings
         self._config_path: Path | None = None
         self._close_after_update = None
-        self._preferences = Preferences(settings.work)
+        self._preferences = Preferences(settings.work, settings.default_language)
         folders = self._preferences.folders()
         self.settings = replace(settings, **{key: Path(value) for key, value in folders.items()},
                                 custom_output=settings.custom_output or "output" in folders)
@@ -783,7 +783,7 @@ class Api:
         }
 
     def install_app_update(self) -> dict:
-        result = install_update(self._config_path)
+        result = install_update(self._config_path, self._preferences.language())
         if result.get("updated") and self._close_after_update:
             timer = Timer(1, self._close_after_update)
             timer.daemon = True
