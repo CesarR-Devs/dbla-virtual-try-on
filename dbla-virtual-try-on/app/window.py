@@ -7,6 +7,11 @@ and how a session can drive it alongside the operator.
 """
 from __future__ import annotations
 
+if __name__ == "__main__":  # Keep existing shortcuts on the lightweight path.
+    from app.launcher import main
+
+    raise SystemExit(main())
+
 import json
 from hashlib import sha256
 import os
@@ -27,9 +32,12 @@ from app.angle_series import AngleSeries, continuity_prompt
 from app.checks import artifacts
 from app.checks import skin as skin_check
 from app.client_sample import PROMPT as CLIENT_PROMPT, image_suffix
+from app.dress_views import DressViews
+from app.dress_views_api import DressViewsApi
+from app.fit_preview import fit_prompt, fit_report, fit_sheet
 from app.dress_reference import build_prompt as build_reference_prompt, preferred_angle, scan_angles
 from app.cleanup import isolate_on_grey
-from app.deliver import deliver
+from app.deliver import deliver, delivery_matches_key
 from app.generators.chrome import ChromeGenerator
 from app.generators.chatgpt_web import DOWNLOAD_DIR, ChatGPTWebGenerator, fill_chatgpt_draft
 from app.generators.gemini import GeminiGenerator
@@ -44,7 +52,6 @@ from app.store import State, Store
 from app.supervision import review
 from app.updater import install_update, version
 
-WEB = Path(__file__).resolve().parent.parent / "web"
 DEFAULT_SCENE = "a tropical lawn in soft late-afternoon light"
 # What to ask the seamstress for, by the view the photograph shows.
 MISSING_SHOT = {
@@ -69,10 +76,10 @@ def view_of(primary: Path) -> str:
     return "front"
 
 
-class Api:
+class Api(DressViewsApi):
     """Everything the page can ask for. Each method returns plain JSON-able dicts."""
 
-    def __init__(self, settings: Settings, store: Store | None = None) -> None:
+    def __init__(self, settings: Settings, store: Store | None = None, *, scan_on_start: bool = True) -> None:
         self._base_settings = settings
         self._config_path: Path | None = None
         self._close_after_update = None
@@ -85,21 +92,26 @@ class Api:
         self.sheets = settings.work / "locksheets"
         self._pick_image = None
         self._pick_folder = None
+        self._pick_glb = None
+        self._views = DressViews(settings.work / "dress-views")
+        self._views_lock = Lock()
         self._chatgpt_catalog_runs: dict[str, Path] = {}
         self._catalog_backgrounds: dict[str, Path] = {}
         self._catalog_use_library: set[str] = set()
-        self._catalog_primary_angles: dict[str, Path] = {}
         self._pending_catalog_angles: dict[str, Path] = {}
         self._angle_series: dict[str, AngleSeries] = {}
         self._client_images: dict[str, Path] = {}
         self._client_run: Path | None = None
         self._client_image_result: Path | None = None
+        self._client_fit_sheet: Path | None = None
         self._reference_folder: Path | None = None
         self._reference_run: Path | None = None
         self._reference_candidate: Path | None = None
         self._saved_reference: Path | None = None
         self._reference_metadata: dict = {}
-        self._scan_inbox()
+        self._jobs: dict[str, Job] = {}
+        if scan_on_start:
+            self._scan_inbox()
 
     def _catalog_store(self, inbox: Path) -> Store:
         if inbox.resolve() == self._base_settings.inbox.resolve():
@@ -126,26 +138,30 @@ class Api:
         try:
             jobs = {job.key: job for job in scan(settings)}
             store = self._catalog_store(source) if changed else self.store
-            for job in jobs.values():
-                store.upsert(job)
+            store.upsert_many(jobs.values())
             self._preferences.set_folders(source, destination)
         except OSError:
             return {"error": "No se pudieron guardar o leer las carpetas elegidas."}
         self.settings, self._jobs, self.store = settings, jobs, store
         if changed:
             for state in (self._chatgpt_catalog_runs, self._catalog_backgrounds, self._catalog_use_library,
-                          self._catalog_primary_angles, self._pending_catalog_angles, self._angle_series):
+                          self._pending_catalog_angles, self._angle_series):
                 state.clear()
         return self.preferences()
 
     def _scan_inbox(self) -> None:
         jobs = {job.key: job for job in scan(self.settings)}
-        for job in jobs.values():
-            self.store.upsert(job)
+        self.store.upsert_many(jobs.values())
         self._jobs = jobs
 
-    def rescan(self) -> None:
-        self._scan_inbox()
+    def rescan(self) -> dict:
+        if not self.settings.inbox.is_dir():
+            return {"error": "inbox_unavailable"}
+        try:
+            self._scan_inbox()
+        except OSError:
+            return {"error": "scan_failed"}
+        return {}
 
     # -- reading ---------------------------------------------------------------
 
@@ -165,6 +181,8 @@ class Api:
             return {"error": f"{key} is not in the inbox"}
         row = self.store.get(key)
         saved = self._catalog_library_reference(job)
+        result = self._result_path(key)
+        result_angle = self.store.result_angle(job.sha256, result) if result else None
         needs_photo = row is not None and row.state is State.NEEDS_PHOTO
         show_crop_choices = needs_photo or self.store.crop_choice(job.sha256) is None
         report = None
@@ -180,9 +198,11 @@ class Api:
                 "references": [str(p) for p in job.references],
                 "primary_index": job.references.index(self._catalog_primary_angle(job)),
                 "saved_reference": saved.name if saved else "",
+                "has_delivery": self._catalog_delivery(key) is not None,
                 "use_saved_reference": bool(saved and key in self._catalog_use_library),
                 "background": self._catalog_backgrounds[key].name if key in self._catalog_backgrounds else "",
-                "result": self._result_path(key),
+                "result": result,
+                "result_angle": job.references.index(result_angle) if result_angle in job.references else None,
                 "warnings": job.warnings,
                 "view": view_of(self._catalog_primary_angle(job)),
                 "reasons": row.note.split("; ") if row and row.state is State.FAILED and row.note else [],
@@ -192,6 +212,35 @@ class Api:
                 # were measured and none separated a cut gown from an uncut one — so
                 # the operator answers it once, by looking.
                 "crop_choice": list(CROP_CHOICES) if show_crop_choices else []}
+
+    def _catalog_delivery(self, key: str) -> Path | None:
+        job = self._jobs.get(key)
+        if job is None:
+            return None
+        for state, note, _ in reversed(self.store.history(key)):
+            if state is State.DELIVERED and note:
+                path = Path(note)
+                if delivery_matches_key(path, key, job.kind) and path.is_file():
+                    return path
+        return None
+
+    def open_catalog_delivery(self, key: str) -> dict:
+        path = self._catalog_delivery(key)
+        if path is None:
+            return {"error": "No se encontró el archivo aprobado. / The approved file was not found."}
+        try:
+            os.startfile(path.parent)
+        except OSError:
+            return {"error": "No se pudo abrir la carpeta. / Could not open the folder."}
+        return {"path": str(path)}
+
+    def open_catalog_reference(self, key: str) -> dict:
+        job = self._jobs.get(key)
+        if job is None or job.kind != "angles":
+            return {"single": True}
+        if self._reference_folder == job.primary.parent:
+            return {"current": True}
+        return self._scan_reference_folder(job.primary.parent)
 
     def preview(self, key: str, kind: str) -> str:
         job = self._jobs.get(key)
@@ -213,12 +262,12 @@ class Api:
         job = self._jobs.get(key)
         if job is None or type(index) is not int or not 0 <= index < len(job.references):
             return {"error": "Ese ángulo no está disponible. / This angle is unavailable."}
-        self._catalog_primary_angles[key] = job.references[index]
+        self.store.select_catalog_photo(key, job.references[index])
         self._catalog_use_library.discard(key)
         return {}
 
     def _catalog_primary_angle(self, job: Job) -> Path:
-        chosen = self._catalog_primary_angles.get(job.key)
+        chosen = self.store.catalog_photo(job.key)
         return chosen if chosen in job.references else job.primary
 
     def preview_catalog_background(self, key: str) -> str:
@@ -776,11 +825,19 @@ class Api:
             "inbox": str(self.settings.inbox),
             "output": str(self.settings.output),
             "language": self._preferences.language(),
+            "guided_tour_seen": self._preferences.tour_seen(),
             "keys": statuses,
             "supervisors": ["local", *(name for name in ("openai", "claude")
                                        if statuses[name] != "missing")],
             "generators": self.available_generators(),
         }
+
+    def mark_guided_tour_seen(self) -> dict:
+        try:
+            self._preferences.mark_tour_seen()
+        except OSError:
+            return {"error": "No se pudo guardar la preferencia. / Could not save the preference."}
+        return {}
 
     def install_app_update(self) -> dict:
         result = install_update(self._config_path, self._preferences.language())
@@ -907,6 +964,17 @@ class Api:
         path = self._pick_image(directory) if self._pick_image else None
         if path is None:
             return {"cancelled": True}
+        return self._set_client_image(role, path)
+
+    def use_catalog_for_client(self, key: str) -> dict:
+        job = self._jobs.get(key)
+        if job is None:
+            return {"error": "No se encontró el vestido. / The dress was not found."}
+        reference = self._catalog_library_reference(job) if key in self._catalog_use_library else None
+        source = reference or self._catalog_primary_angle(job)
+        return self._set_client_image("vestido", source)
+
+    def _set_client_image(self, role: str, path: Path) -> dict:
         try:
             image_suffix(path)
         except (OSError, ValueError, Image.DecompressionBombError):
@@ -917,27 +985,55 @@ class Api:
         self._client_images[role] = path
         self._client_run = None
         self._client_image_result = None
+        self._client_fit_sheet = None
         return {"filename": path.name, "preview": preview}
 
     def clear_client_sample(self) -> None:
         self._client_images.clear()
         self._client_run = None
         self._client_image_result = None
+        self._client_fit_sheet = None
 
-    def generate_client_sample(self, engine: str, consent: bool) -> dict:
+    def open_client_fit_sheet(self) -> dict:
+        if self._client_fit_sheet is None:
+            return {"error": "Generate a Fit Preview first."}
+        try:
+            os.startfile(self._client_fit_sheet)
+        except OSError:
+            return {"error": "Could not open the fit review sheet."}
+        return {"path": str(self._client_fit_sheet)}
+
+    @staticmethod
+    def preview_client_fit(measurements: dict) -> dict:
+        try:
+            return fit_report(measurements)
+        except ValueError as exc:
+            return {"error": str(exc)}
+
+    def generate_client_sample(self, engine: str, consent: bool, measurements: dict | None = None) -> dict:
         if not all(role in self._client_images for role in ("clienta", "vestido")):
             return {"error": "Selecciona las dos fotos antes de generar la muestra."}
         if engine not in self.available_generators():
             return {"error": "El generador seleccionado no está disponible."}
         if engine != "manual" and consent is not True:
             return {"error": "Confirma el permiso de la clienta para enviar su foto al generador."}
-        root = (self.settings.output / "Muestras-clienta" if self.settings.custom_output
+        root = (self.settings.output / "Muestras-clienta" if self.settings.custom_output or measurements is not None
                 else self.settings.work / "muestras-clienta")
         run = root / uuid4().hex
         self._client_run = None
+        self._client_fit_sheet = None
         sources = [self._client_images[role] for role in ("clienta", "vestido")]
+        prompt = CLIENT_PROMPT
+        report = None
+        if measurements is not None:
+            report = self.preview_client_fit(measurements)
+            if "error" in report:
+                return report
+            prompt += fit_prompt(report)
         try:
             run.mkdir(parents=True)
+            if report is not None:
+                (run / "fit-review.txt").write_text(fit_sheet(report), encoding="utf-8")
             generator = self._generator(run, engine)
             if engine in {"manual", "chatgpt_web"}:
                 with TemporaryDirectory() as directory:
@@ -946,17 +1042,19 @@ class Api:
                         reference = Path(directory) / (role + image_suffix(source))
                         shutil.copyfile(source, reference)
                         named.append(reference)
-                    result = generator.generate(CLIENT_PROMPT, named, run / "muestra.png")
+                    result = generator.generate(prompt, named, run / "muestra.png")
             else:
-                result = generator.generate(CLIENT_PROMPT, sources, run / "muestra.png")
+                result = generator.generate(prompt, sources, run / "muestra.png")
         except (OSError, ValueError, Image.DecompressionBombError):
             return {"error": "No se pudieron preparar las fotos de la muestra."}
         if result.error:
             return {"error": result.error}
+        if report is not None:
+            self._client_fit_sheet = run / "fit-review.txt"
         if result.image is None:
             self._client_run = run
-            return {"staged_in": str(run), "preview": ""}
-        return self._client_result(result.image)
+            return {"staged_in": str(run), "preview": "", "fit_sheet": report is not None}
+        return {**self._client_result(result.image), "fit_sheet": report is not None}
 
     def choose_client_result(self) -> dict:
         if self._client_run is None:
@@ -1242,40 +1340,7 @@ def _placeholder_sheet(key: str, view: str, job) -> LockSheet:
         written_at="", written_from=[p.name for p in job.references])
 
 
-def main() -> int:  # pragma: no cover - opens a window
-    import argparse
+def main() -> int:  # pragma: no cover - keeps the old Python entry point callable
+    from app.launcher import main as launch
 
-    import webview
-
-    from app.settings import DEFAULT_CONFIG, load_settings
-
-    parser = argparse.ArgumentParser(description="DBLA Virtual Try-On")
-    parser.add_argument("--config", type=Path, help="Ruta al archivo settings.yaml")
-    config = parser.parse_args().config or DEFAULT_CONFIG
-    api = Api(load_settings(config))
-    api._config_path = config
-    window = webview.create_window("DBLA Virtual Try-On", str(WEB / "index.html"),
-                                   js_api=api, width=1440, height=900, min_size=(1100, 700))
-    api._close_after_update = window.destroy
-
-    def pick_image(directory: Path | None) -> Path | None:
-        selected = window.create_file_dialog(
-            directory=str(directory) if directory else "",
-            file_types=("Imágenes (*.png;*.jpg;*.jpeg;*.webp;*.tif;*.tiff)",),
-        )
-        return Path(selected[0]) if selected else None
-
-    api._pick_image = pick_image
-
-    def pick_folder(directory: Path) -> Path | None:
-        dialog_type = webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG
-        selected = window.create_file_dialog(dialog_type, directory=str(directory))
-        return Path(selected[0]) if selected else None
-
-    api._pick_folder = pick_folder
-    webview.start()
-    return 0
-
-
-if __name__ == "__main__":  # pragma: no cover
-    raise SystemExit(main())
+    return launch()

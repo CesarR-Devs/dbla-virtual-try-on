@@ -11,6 +11,8 @@ idea is enforced: nothing reaches the team that a person has not looked at.
 from __future__ import annotations
 
 import shutil
+from filecmp import cmp
+from uuid import uuid4
 from pathlib import Path, PurePosixPath
 
 from app.settings import Settings
@@ -31,6 +33,20 @@ def delivered_name(key: str, suffix: str) -> str:
     return "__".join([*parts[:-1], stem]) + suffix
 
 
+def delivery_matches_key(path: Path, key: str, kind: str) -> bool:
+    relative = Path(key) if kind == "angles" else Path(key).parent
+    name = delivered_name(key, path.suffix)
+    expected = relative / name
+    if path.parts[-len(expected.parts):] == expected.parts:
+        return True
+    prefix = Path(name).stem + "--revision-"
+    return (
+        path.stem.startswith(prefix)
+        and len(path.stem.removeprefix(prefix)) == 8
+        and path.parts[-len(expected.parts):-1] == expected.parts[:-1]
+    )
+
+
 def deliver(key: str, image: Path | str, settings: Settings, store: Store) -> Path:
     row = store.get(key)
     if row is None:
@@ -47,6 +63,12 @@ def deliver(key: str, image: Path | str, settings: Settings, store: Store) -> Pa
     folder = relative if row.kind == "angles" else relative.parent
     target = settings.output.joinpath(*folder.parts, delivered_name(key, image.suffix))
     target.parent.mkdir(parents=True, exist_ok=True)
+    # Keep any previously published file available and give the new approval its own name.
+    if target.exists() and any(
+        state is State.DELIVERED and note and Path(note).resolve() == target.resolve()
+        for state, note, _ in store.history(key)
+    ) and not cmp(image, target, shallow=False):
+        target = target.with_stem(target.stem + "--revision-" + uuid4().hex[:8])
     try:
         destination = target.open("xb")
     except FileExistsError:

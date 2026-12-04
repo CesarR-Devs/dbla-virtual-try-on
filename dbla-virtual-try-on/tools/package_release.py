@@ -3,7 +3,7 @@ import argparse
 import hashlib
 import json
 import shutil
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -14,9 +14,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--update-folder", type=Path, help="Trusted folder visible at the same path on the operator's PC")
+    parser.add_argument("--drive-relative-path", type=PureWindowsPath,
+                        help="Find the same trusted update folder on another Windows drive letter")
     args = parser.parse_args()
     target = args.archive.resolve()
     shared = args.update_folder.resolve() if args.update_folder else None
+    relative = args.drive_relative_path
+    if relative is not None and (shared is None or relative.anchor or ".." in relative.parts or not relative.parts):
+        parser.error("--drive-relative-path needs --update-folder and a path without a drive letter")
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     target.parent.mkdir(parents=True, exist_ok=True)
     files = [ROOT / name for name in (
@@ -24,13 +29,17 @@ def main() -> None:
     )]
     for name in ("app", "web", "tools"):
         files.extend(path for path in (ROOT / name).rglob("*") if path.is_file()
-                     and path.suffix in {".py", ".html", ".js", ".css", ".ps1"}
+                     and (path.suffix in {".py", ".html", ".js", ".css", ".ps1", ".ico"}
+                          or path.name == "model-viewer-LICENSE.txt")
                      and "__pycache__" not in path.parts)
     with ZipFile(target, "w", compression=ZIP_DEFLATED) as archive:
         for path in sorted(files):
             archive.write(path, path.relative_to(ROOT).as_posix())
         if shared:
-            archive.writestr("update-channel.json", json.dumps({"folder": str(shared)}))
+            channel = {"folder": str(shared)}
+            if relative is not None:
+                channel["drive_relative_path"] = str(relative)
+            archive.writestr("update-channel.json", json.dumps(channel))
     if shared:
         shared.mkdir(parents=True, exist_ok=True)
         package = shared / f"dbla-studio-{version}-windows.zip"

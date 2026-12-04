@@ -19,9 +19,11 @@
 <body>
   <h1>How to use DBLA</h1>
   <p>DBLA helps you show how a wedding dress might look on a person.</p>
+  <p>Choose <strong>Start guided tour</strong> above to practice with a sample dress. You can exit and start again whenever you like.</p>
   <nav aria-label="Jump to a task">
     <a href="#start">Start here</a><a href="#catalog">Catalog</a><a href="#chatgpt">ChatGPT</a>
     <a href="#series">All angles</a><a href="#reference">Dress reference</a><a href="#client">Client try-on</a>
+    <a href="#fit">Fit Preview</a><a href="#turn">360° views</a><a href="#model">3D models</a>
     <a href="#review">Review</a><a href="#settings">Settings</a><a href="#help">Get help</a>
   </nav>
 
@@ -38,7 +40,7 @@
   <section id="catalog">
     <h2>Make one catalog photo</h2>
     <ol>
-      <li>Choose a dress in the inbox. Click the small photo that shows the view you want. DBLA marks it <strong>Primary</strong>.</li>
+      <li>Choose a dress in the inbox. Click the small photo that shows the view you want. DBLA marks it <strong>Primary</strong>. Click <strong>Continue work</strong> to open the controls or <strong>Review result</strong> to compare the photos.</li>
       <li>Choose an <strong>Image engine</strong>. To use a particular place or background, click <strong>Choose photo</strong> under <strong>Background photo</strong>.</li>
       <li>Click the generation button. When you see a result, compare it with the original. If it looks right, click <strong>Approve and deliver</strong>.</li>
     </ol>
@@ -81,6 +83,40 @@
       <li>Choose the image engine. If it sends photos to an online service, confirm you have the client's permission.</li>
       <li>Generate the preview. DBLA shows it and tells you where it was saved. Use it to discuss the look of the dress.</li>
     </ol>
+  </section>
+
+  <section id="fit">
+    <h2>Preview a change to the fit</h2>
+    <ol>
+      <li>In <strong>Client try-on</strong>, open <strong>Fit Preview</strong> and choose inches or centimeters.</li>
+      <li>Measure around the same points on the client and the finished dress. For length, use the same start and end points. Leave anything you could not measure blank.</li>
+      <li>For bust, waist or hips, you can add the extra room you want under <strong>Desired ease</strong>. Enter zero if you want the dress to match that body measurement.</li>
+      <li>Click <strong>Compare measurements</strong>. Select <strong>Show in image</strong> for any changes you want to see. Keep Fit Preview open and generate the sample.</li>
+    </ol>
+    <p>Click <strong>Open fit review sheet</strong> to see the measurements for the dressmaker. The image helps you discuss the look. Ask the dressmaker to check the actual fit and seams before making changes.</p>
+  </section>
+
+  <section id="turn">
+    <h2>Make a 360° view</h2>
+    <ol>
+      <li>Open <strong>360° &amp; 3D</strong>, click <strong>Create 360° view</strong> and choose the folder for one dress.</li>
+      <li>Choose the front, back and sides that you have. Leave missing views blank. Put close-ups under <strong>Detail photos</strong> and click <strong>Save starting views</strong>.</li>
+      <li>Choose one of the four starting angles. Generate or import a full, tall image of the dress alone. Compare the size, height, trim and train with the photos. Click <strong>Approve view</strong> when it looks right.</li>
+      <li>After approving all four starting views, make the rest of the turn. With a paid image engine, <strong>Generate missing views</strong> runs the remaining angles in order. With ChatGPT web, send each draft and save its image in the folder DBLA shows.</li>
+      <li>Approve all 36 views and click <strong>Export 360° viewer</strong>. Click <strong>Open last export</strong> to see it. Keep the files together when you move the viewer folder.</li>
+    </ol>
+    <p>Use <strong>Resume an attempt</strong> to continue later. An <strong>Estimated view</strong> is based on nearby photos. Check it carefully before sharing.</p>
+  </section>
+
+  <section id="model">
+    <h2>Make a 3D model</h2>
+    <ol>
+      <li>Open <strong>360° &amp; 3D</strong>, click <strong>Create 3D model</strong> and choose the original photo folder.</li>
+      <li>If a Meshy key is set up, choose up to four clear photos. Use the front photo first if you have it. Confirm that you want to send them to Meshy, then click <strong>Create with Meshy</strong>. DBLA checks for the result while you have the attempt open. If you already have a 3D file, click <strong>Import GLB file</strong>.</li>
+      <li>Drag the model to turn it. Scroll to zoom. Check the parts that matter against the original photos. When it looks right, click <strong>Approve model</strong> and <strong>Export GLB</strong>.</li>
+    </ol>
+    <p>Meshy uses its own account and may charge for generation. The view may estimate hidden parts of the dress.</p>
+    <p>To use an approved model for a 360° turn, rotate it until you see the front. Click <strong>Use this view as the front of a 360° turn</strong>. DBLA makes four starting views. Approve them, then click <strong>Render missing views</strong>. This step uses the model already on your computer.</p>
   </section>
 
   <section id="review">

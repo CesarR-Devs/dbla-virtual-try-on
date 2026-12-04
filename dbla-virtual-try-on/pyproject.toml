@@ -1,6 +1,6 @@
 [project]
 name = "dbla-virtual-try-on"
-version = "0.2.2"
+version = "0.3.0"
 description = "Turns gown photos from a synced Drive folder into checked try-on images"
 requires-python = ">=3.12"
 dependencies = [
@@ -19,8 +19,8 @@ dependencies = [
 dev = ["pytest>=8.2"]
 chrome = ["playwright>=1.51"]
 
-[project.scripts]
-dbla-vto = "app.window:main"
+[project.gui-scripts]
+dbla-vto = "app.launcher:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -34,4 +34,4 @@ build-backend = "setuptools.build_meta"
 packages = ["app", "app.checks", "app.generators", "web"]
 
 [tool.setuptools.package-data]
-web = ["*.html", "*.js", "*.css"]
+web = ["*.html", "*.js", "*.css", "*.ico", "model-viewer-LICENSE.txt"]

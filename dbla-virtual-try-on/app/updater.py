@@ -5,7 +5,7 @@ import os
 import re
 import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
@@ -27,6 +27,21 @@ def _parts(value: str) -> tuple[int, ...]:
     return tuple(map(int, value.split(".")))
 
 
+def _shared_folder(channel: Path) -> Path | None:
+    settings = json.loads(channel.read_text(encoding="utf-8-sig"))
+    folder = Path(settings["folder"])
+    if folder.is_absolute() and (folder / "latest.json").is_file():
+        return folder
+    relative = PureWindowsPath(settings.get("drive_relative_path", ""))
+    if relative.anchor or not relative.parts or ".." in relative.parts:
+        return None
+    for drive in getattr(os, "listdrives", lambda: [])():
+        candidate = Path(drive).joinpath(*relative.parts)
+        if (candidate / "latest.json").is_file():
+            return candidate
+    return None
+
+
 def install_update(config: Path | None = None, language: str = "es") -> dict:
     def message(spanish, english):
         return english if language == "en" else spanish
@@ -35,8 +50,8 @@ def install_update(config: Path | None = None, language: str = "es") -> dict:
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         if channel and channel.is_file():
-            shared = Path(json.loads(channel.read_text(encoding="utf-8-sig"))["folder"])
-            if not shared.is_absolute() or not shared.is_dir():
+            shared = _shared_folder(channel)
+            if shared is None:
                 return {"error": message("No se puede abrir la carpeta de actualizaciones.",
                                          "The shared update folder is unavailable. Ask the person who installed DBLA.")}
             release = json.loads((shared / "latest.json").read_text(encoding="utf-8-sig"))

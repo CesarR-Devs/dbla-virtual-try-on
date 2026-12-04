@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DBLA Virtual Try-On</title>
+  <link rel="icon" href="dbla.ico">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -15,10 +16,11 @@
     <nav class="mode-nav" aria-label="Modo de trabajo">
       <button id="mode-catalog" class="button" type="button" aria-pressed="true">Catálogo</button>
       <button id="mode-client" class="button" type="button" aria-pressed="false">Prueba con clienta</button>
+      <button id="mode-views" class="button" type="button" aria-pressed="false">360° &amp; 3D</button>
       <button id="mode-reference" class="button" type="button" aria-pressed="false">Referencia de vestido</button>
     </nav>
     <div class="header-controls">
-      <div class="status" role="status"><span aria-hidden="true"></span><span id="env-text">Conectando…</span></div>
+      <div class="status" id="studio-status" role="status" data-state="loading"><span aria-hidden="true"></span><span id="env-text">Conectando…</span></div>
       <button id="open-help" class="button" type="button">Help</button>
       <button id="open-settings" class="button" type="button" disabled>Ajustes</button>
     </div>
@@ -48,14 +50,38 @@
     </aside>
 
     <main class="workspace" aria-labelledby="set-name">
+      <button id="dress-back" class="button compact dress-back" type="button" hidden>Volver al vestido</button>
       <div class="workspace-head">
         <div class="job-heading">
           <p id="set-context" hidden></p>
-          <h1 id="set-name">Mesa de revisión</h1>
+          <h1 id="set-name" tabindex="-1">Mesa de revisión</h1>
         </div>
         <span id="job-state" class="badge" hidden></span>
       </div>
 
+      <section id="dress-overview" class="dress-overview" hidden>
+        <div>
+          <div id="dress-originals"></div>
+          <div class="dress-links" role="group" aria-label="Procesos del vestido">
+            <button id="dress-reference-link" class="button" type="button">Referencia de vestido</button>
+            <button id="dress-views-link" class="button" type="button">360° &amp; 3D</button>
+            <button id="dress-client-link" class="button" type="button">Prueba con clienta</button>
+          </div>
+        </div>
+        <section class="panel dress-next">
+          <h2 id="dress-next-title"></h2>
+          <p id="dress-next-hint" class="hint"></p>
+          <div class="actions">
+            <button id="dress-continue" class="button primary" type="button"></button>
+            <button id="dress-finished" class="button" type="button" hidden>Abrir archivos terminados</button>
+          </div>
+          <div id="tour-invite" class="tour-invite" hidden>
+            <button id="take-tour" class="button compact" type="button">Hacer un recorrido breve</button>
+            <button id="skip-tour" class="button compact" type="button">Ahora no</button>
+          </div>
+        </section>
+      </section>
+      <p id="dress-feedback" class="feedback" role="status" hidden></p>
       <div class="viewer">
         <div class="stage" id="stage" hidden>
           <figure class="pane">
@@ -63,7 +89,7 @@
             <div class="image-space"><img id="img-original" alt="Foto original del vestido" draggable="false"></div>
           </figure>
           <figure class="pane">
-            <figcaption>Resultado</figcaption>
+            <figcaption id="catalog-result-caption">Resultado</figcaption>
             <div class="image-space">
               <img id="img-result" alt="Imagen generada" draggable="false">
               <div id="result-empty" class="result-empty" hidden>
@@ -78,8 +104,11 @@
         <div class="workspace-empty" id="workspace-empty">
           <span class="frame-icon" aria-hidden="true"></span>
           <h2 id="empty-title">Buscando fotos…</h2>
+          <progress id="catalog-scan-progress" aria-label="Looking for dress photos" hidden></progress>
           <p id="empty-detail"></p>
+          <button id="retry-catalog-scan" class="button" type="button" hidden>Volver a escanear</button>
         </div>
+        <div id="dress-review-originals"></div>
         <section class="catalog-angles" id="catalog-angles" hidden>
           <strong id="catalog-angles-title"></strong>
           <div id="catalog-angle-list" class="catalog-angle-list" role="group" aria-labelledby="catalog-angles-title"></div>
@@ -97,12 +126,15 @@
       </div>
     </main>
 
-    <aside class="inspector" aria-label="Generación y revisión">
+    <aside class="inspector" id="catalog-inspector" aria-label="Generación y revisión">
       <section class="panel">
         <h2>Generación</h2>
-        <label class="field-label" for="generator">Motor de imagen</label>
-        <select id="generator" disabled></select>
-        <p class="hint" id="generator-hint"></p>
+        <details class="dress-options">
+          <summary>Más opciones</summary>
+          <label class="field-label" for="generator">Motor de imagen</label>
+          <select id="generator" disabled></select>
+          <p class="hint" id="generator-hint"></p>
+        </details>
         <section class="catalog-background" id="catalog-library" hidden>
           <label class="catalog-background-picked">
             <input id="use-catalog-library" type="checkbox">
@@ -149,6 +181,13 @@
         <h2>Control de calidad</h2>
         <div class="measures" id="measures"></div>
         <p class="hint" id="review-hint">Los controles aparecerán al cargar un resultado.</p>
+        <fieldset id="dress-review-list" class="dress-review-list" hidden>
+          <legend>Detalles para revisar</legend>
+          <label><input type="checkbox"> Encuadre y distancia</label>
+          <label><input type="checkbox"> Escote y corpiño</label>
+          <label><input type="checkbox"> Encaje y cola</label>
+          <label><input type="checkbox"> Piel, cabello e iluminación</label>
+        </fieldset>
         <div class="actions review-actions">
           <button id="catalog-supervise" class="button" type="button" disabled>Supervisar resultado</button>
           <button id="btn-approve" class="button primary" disabled>Aprobar y entregar</button>
@@ -191,6 +230,17 @@
         <label class="field-label" for="client-generator">Motor de imagen</label>
         <select id="client-generator" disabled></select>
         <p class="hint" id="client-generator-hint"></p>
+        <details id="fit-panel" class="fit-panel">
+          <summary data-es="Previsualizar ajuste">Fit Preview</summary>
+          <p class="hint" data-es="Mide el cuerpo y el vestido terminado en los mismos puntos. La imagen es una estimación visual.">Measure the body and the finished dress at the same points. The image is a visual estimate.</p>
+          <label><span data-es="Unidad">Unit</span>
+            <select id="fit-unit"><option value="cm">cm</option><option value="in">in</option></select>
+          </label>
+          <div id="fit-fields" class="fit-fields"></div>
+          <button id="fit-compare" class="button" type="button" data-es="Comparar medidas">Compare measurements</button>
+          <button id="fit-open" class="button" type="button" data-es="Abrir ficha de ajuste" hidden>Open fit review sheet</button>
+          <div id="fit-report" class="hint" role="status"></div>
+        </details>
         <label class="sample-consent" id="client-consent-label" hidden>
           <input id="client-consent" type="checkbox"> Tengo permiso de la clienta para enviar su foto al motor seleccionado.
         </label>
@@ -203,6 +253,91 @@
         <div id="client-download-folder" class="download-folder" hidden></div>
       </aside>
     </div>
+  </main>
+
+  <main id="views-view" class="client-view" aria-labelledby="views-title" hidden>
+    <div class="mode-heading">
+      <div>
+        <h1 id="views-title" tabindex="-1">360° &amp; 3D</h1>
+        <p class="hint" data-es="Elige una carpeta con fotos de un solo vestido para empezar.">Choose a folder with photos of one dress to get started.</p>
+      </div>
+    </div>
+    <div class="views-start" id="views-start">
+      <button class="button primary" type="button" id="views-new-orbit" data-es="Crear vista de 360°">Create 360° view</button>
+      <button class="button" type="button" id="views-new-model" data-es="Crear modelo 3D">Create 3D model</button>
+      <label><span data-es="Continuar intento">Resume an attempt</span> <select id="views-attempts"></select></label>
+    </div>
+    <p id="views-feedback" class="feedback" role="status" hidden></p>
+    <section id="views-project" hidden>
+      <h2 id="views-project-name"></h2>
+      <div class="views-layout">
+        <div class="views-stage">
+          <figure id="views-orbit-display" class="views-display">
+            <div class="views-image" id="views-image" tabindex="0" aria-label="360° preview">
+              <img id="views-frame" alt="" hidden>
+              <span id="views-no-frame" data-es="Genera o importa una vista para empezar.">Generate or import a view to get started.</span>
+            </div>
+            <figcaption id="views-caption"></figcaption>
+            <div id="views-angles" class="views-angles" aria-label="360° angles"></div>
+          </figure>
+          <div id="views-model-display" hidden>
+            <model-viewer id="views-model" camera-controls touch-action="pan-y" shadow-intensity="1"
+              alt="Interactive 3D dress model" interaction-prompt="none"></model-viewer>
+            <p class="hint" data-es="Arrastra para girar. Usa la rueda del ratón para acercar.">Drag to rotate. Use the mouse wheel to zoom.</p>
+          </div>
+          <details id="views-sources" class="fit-panel">
+            <summary data-es="Ver fotos originales">View original photos</summary>
+            <div id="views-source-grid" class="views-sources"></div>
+          </details>
+        </div>
+        <div class="views-controls">
+          <section id="views-orbit-controls">
+            <details id="views-map" class="fit-panel" open>
+              <summary data-es="Elegir las cuatro vistas iniciales">Choose the four starting views</summary>
+              <p class="hint" data-es="Elige fotos de cuerpo entero. Si falta una vista, déjala como estimada.">Choose full-length photos. If a view is missing, leave it as estimated.</p>
+              <div id="views-anchor-fields" class="views-anchor-fields"></div>
+              <label><span data-es="Fotos de detalle para el giro (hasta cuatro)">Detail photos for the turn (up to four)</span>
+                <select id="views-details" multiple size="3"></select>
+              </label>
+              <button id="views-save-map" class="button" type="button" data-es="Guardar vistas iniciales">Save starting views</button>
+            </details>
+            <p id="views-gate" class="hint"></p>
+            <label id="views-engine-label"><span data-es="Motor de imagen">Image engine</span> <select id="views-engine"></select></label>
+            <p id="views-model-turn-hint" class="hint" data-es="Este giro usa el modelo 3D aprobado. Las vistas heredan las zonas estimadas del modelo." hidden>This turn uses the approved 3D model. The views inherit the model's estimated surfaces.</p>
+            <div class="views-buttons">
+              <button id="views-generate" class="button primary" type="button" data-es="Generar vista">Generate view</button>
+              <button id="views-batch" class="button" type="button" data-es="Generar vistas pendientes">Generate missing views</button>
+              <button id="views-stop" class="button" type="button" data-es="Detener después de esta vista" hidden>Stop after this view</button>
+              <button id="views-import" class="button" type="button" data-es="Importar imagen">Import image</button>
+              <button id="views-approve" class="button" type="button">Approve view</button>
+            </div>
+            <div class="views-buttons">
+              <button id="views-open-run" class="button" type="button" data-es="Abrir carpeta de trabajo">Open job folder</button>
+              <button id="views-copy-prompt" class="button" type="button" data-es="Copiar prompt">Copy prompt</button>
+              <button id="views-copy-download" class="button" type="button" data-es="Copiar ruta de guardado">Copy download path</button>
+            </div>
+          </section>
+          <section id="views-model-controls" hidden>
+            <p class="hint" data-es="Este modelo es una reconstrucción visual. Las zonas que faltan en las fotos se estiman.">This model is a visual reconstruction. Surfaces missing from the photos are estimated.</p>
+            <p id="views-mesh-key" class="hint"></p>
+            <div id="views-mesh-fields" class="views-anchor-fields"></div>
+            <label class="sample-consent" id="views-mesh-consent-label">
+              <input type="checkbox" id="views-mesh-consent">
+              <span data-es="Enviar estas fotos del vestido a Meshy para crear el modelo.">Send these dress photos to Meshy to create the model.</span>
+            </label>
+            <div class="views-buttons">
+              <button id="views-mesh-submit" class="button primary" type="button" data-es="Crear modelo con Meshy">Create with Meshy</button>
+              <button id="views-mesh-check" class="button" type="button" data-es="Consultar progreso">Check progress</button>
+              <button id="views-model-import" class="button" type="button" data-es="Importar archivo GLB">Import GLB file</button>
+              <button id="views-model-approve" class="button" type="button">Approve model</button>
+            </div>
+            <button id="views-model-turn" class="button" type="button" data-es="Usar vista actual como frente del giro">Use this view as the front of a 360° turn</button>
+          </section>
+          <button id="views-export" class="button primary" type="button">Export</button>
+          <button id="views-open-export" class="button" type="button" data-es="Abrir última exportación" hidden>Open last export</button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <main id="reference-view" class="client-view" aria-labelledby="reference-title" hidden>
@@ -314,11 +449,27 @@
   <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-dialog-title">
     <div class="help-dialog-header">
       <h2 id="help-dialog-title">DBLA Help</h2>
+      <button id="help-tour" class="button" type="button">Iniciar tour guiado</button>
       <form method="dialog"><button class="button" type="submit">Close help</button></form>
     </div>
     <iframe src="help.html" title="DBLA step-by-step guide"></iframe>
   </dialog>
+  <dialog id="guided-tour" class="guided-tour" aria-labelledby="tour-title">
+    <header class="tour-header">
+      <div><p id="tour-position" class="hint"></p><h2 id="tour-title" tabindex="-1"></h2></div>
+      <button id="tour-exit" class="button" type="button">Salir del tour</button>
+    </header>
+    <p id="tour-instruction"></p>
+    <div id="tour-demo" class="tour-demo"></div>
+    <p id="tour-feedback" class="hint" role="status"></p>
+    <footer class="tour-footer">
+      <button id="tour-prev" class="button" type="button">Atrás</button>
+      <button id="tour-next" class="button primary" type="button">Siguiente</button>
+    </footer>
+  </dialog>
   <script src="i18n.js"></script>
   <script src="app.js"></script>
+  <script src="dress-views.js"></script>
+  <script src="guided-tour.js"></script>
 </body>
 </html>

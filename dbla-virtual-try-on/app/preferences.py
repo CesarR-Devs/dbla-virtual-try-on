@@ -4,7 +4,8 @@ import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-VARIABLES = {"openai": "OPENAI_API_KEY", "claude": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY"}
+VARIABLES = {"openai": "OPENAI_API_KEY", "claude": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY",
+             "meshy": "MESHY_API_KEY"}
 SERVICE = "DBLA Virtual Try-On"
 
 
@@ -45,6 +46,12 @@ class Preferences:
         if language not in ("es", "en"):
             raise ValueError("Unsupported language")
         self._update(language=language)
+
+    def tour_seen(self) -> bool:
+        return self._read().get("guided_tour_seen") is True
+
+    def mark_tour_seen(self) -> None:
+        self._update(guided_tour_seen=True)
 
     def _update(self, **changes) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

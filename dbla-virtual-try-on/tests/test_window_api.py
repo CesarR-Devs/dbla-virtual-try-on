@@ -31,10 +31,59 @@ def test_listing_jobs_includes_the_state_and_the_warnings(api):
     assert jobs and all("state" in j and "warnings" in j for j in jobs)
 
 
+def test_catalog_can_wait_until_after_the_window_opens(tree):
+    api = Api(tree.settings, scan_on_start=False)
+    assert api.list_jobs() == []
+    assert api.rescan() == {}
+    assert api.list_jobs()
+
+
+def test_unavailable_inbox_reports_an_error_then_can_be_retried(tree, tmp_path):
+    from dataclasses import replace
+
+    inbox = tmp_path / "not connected"
+    api = Api(replace(tree.settings, inbox=inbox), scan_on_start=False)
+    assert api.rescan() == {"error": "inbox_unavailable"}
+    inbox.mkdir()
+    assert api.rescan() == {}
+    assert api.list_jobs() == []
+
+
 def test_approve_delivers_and_records_it(api, reviewed):
     out = api.approve(reviewed)
     assert out["state"] == State.DELIVERED.value
     assert Path(out["delivered"]).exists()
+
+
+def test_reapproval_keeps_previous_delivery_and_opens_latest(api, reviewed, tmp_path, monkeypatch):
+    first = Path(api.approve(reviewed)["delivered"])
+    previous = first.read_bytes()
+    draft = tmp_path / "replacement.png"
+    Image.new("RGB", (48, 64), (105, 95, 91)).save(draft)
+    api.attach_result(reviewed, draft)
+    assert api.open_job(reviewed)["has_delivery"]
+    assert first.read_bytes() == previous
+    api.run_checks(reviewed)
+    latest = Path(api.approve(reviewed)["delivered"])
+    assert latest.parent == first.parent
+    assert latest != first
+    assert latest.read_bytes() == draft.read_bytes()
+    assert first.read_bytes() == previous
+    opened = []
+    monkeypatch.setattr("app.window.os.startfile", opened.append, raising=False)
+    assert api.open_catalog_delivery(reviewed)["path"] == str(latest)
+    assert opened == [latest.parent]
+
+
+def test_dress_angle_and_tour_preference_survive_restart(api):
+    key = "set/E2343"
+    assert api.choose_catalog_angle(key, 1) == {}
+    assert not api.preferences()["guided_tour_seen"]
+    assert api.mark_guided_tour_seen() == {}
+
+    reopened = Api(api.settings)
+    assert reopened.open_job(key)["primary_index"] == 1
+    assert reopened.preferences()["guided_tour_seen"]
 
 
 def test_approve_refuses_a_job_nobody_reviewed(api):

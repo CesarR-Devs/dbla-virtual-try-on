@@ -147,6 +147,7 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode) 
 const checkable = new Set(['GENERATED', 'CHECKED', 'NEEDS_REVIEW']);
 let busy = false;
 let selectedJob = null;
+let reviewingDress = false;
 let catalogSeries = {};
 let previewedSeriesAngle = null;
 let catalogAngle = 0;
@@ -154,6 +155,19 @@ let generator = '';
 let picking = false;
 const thumbnails = new Map();
 const angleThumbnails = new Map();
+const railThumbnailObserver = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    railThumbnailObserver.unobserve(target);
+    const key = target.dataset.key;
+    const image = target.querySelector('img');
+    if (!thumbnails.has(key)) thumbnails.set(key, api().preview(key, 'thumbnail'));
+    thumbnails.get(key).then((src) => {
+      if (src) image.src = src;
+      else thumbnails.delete(key);
+    }).catch(() => thumbnails.delete(key));
+  }
+}, { root: $('rail'), rootMargin: '160px 0px' });
 
 function visibleJobs() {
   const filter = $('job-filter').value;
@@ -165,7 +179,85 @@ function visibleJobs() {
 function feedback(message) {
   $('job-feedback').textContent = message;
   $('job-feedback').hidden = !message;
+  $('dress-feedback').textContent = message;
+  $('dress-feedback').hidden = !message || reviewingDress;
 }
+
+function showDressReview(show, focus = false) {
+  reviewingDress = Boolean(show && selectedJob);
+  const overview = Boolean(selectedJob && !reviewingDress);
+  $('catalog-view').classList.toggle('dress-overview-mode', overview);
+  $('dress-overview').hidden = !overview;
+  $('dress-back').hidden = !reviewingDress;
+  const location = $(overview ? 'dress-originals' : 'dress-review-originals');
+  const angles = $('catalog-angles');
+  if (angles.parentNode !== location) location.append(angles);
+  $('dress-feedback').hidden = !overview || !$('dress-feedback').textContent;
+  if (focus) $(reviewingDress ? 'set-name' : 'dress-continue').focus();
+  if (reviewingDress) resetZoom();
+}
+
+function updateDressSummary() {
+  const state = selectedJob?.state;
+  const waiting = chatgptDownloads.get('catalog')?.key === current || Boolean(catalogSeries.download_folder);
+  const hasResult = Boolean(selectedJob?.result);
+  const ready = state === 'NEEDS_REVIEW' || state === 'APPROVED';
+  const [title, action, hint] = ready
+    ? [t('Lista para revisar', 'Ready to review'), t('Revisar resultado', 'Review result'),
+      t('Compara el original y el resultado antes de aprobar.', 'Compare the original and the result before approving.')]
+    : waiting ? [t('Esperando descarga', 'Waiting for your download'), t('Continuar trabajo', 'Continue work'), '']
+      : hasResult ? [t('Resultado disponible', 'Result available'), t('Ver resultado', 'View result'), '']
+        : [t('Fotos originales', 'Original photos'), t('Continuar trabajo', 'Continue work'),
+          t('Elige la foto que quieres usar.', 'Choose the photo you want to use.')];
+  $('dress-next-title').textContent = title;
+  $('dress-next-hint').textContent = hint;
+  $('dress-next-hint').hidden = !hint;
+  $('dress-continue').textContent = action;
+  $('dress-finished').hidden = !selectedJob?.has_delivery;
+  for (const id of ['dress-continue', 'dress-finished', 'dress-reference-link', 'dress-client-link', 'dress-views-link']) {
+    $(id).disabled = busy || !selectedJob;
+  }
+  $('dress-review-list').hidden = !hasResult;
+}
+
+$('dress-continue').onclick = () => operate(async () => {
+  const angle = selectedJob?.result_angle;
+  if (selectedJob?.state === 'NEEDS_REVIEW' && Number.isInteger(angle) && catalogAngle !== angle) {
+    const preview = await api().preview_catalog_angle(current, angle, false);
+    if (preview) {
+      $('img-original').src = preview;
+      const filename = selectedJob.references[angle].split(/[\\/]/).at(-1);
+      $('catalog-original-caption').textContent = t('Original') + ' · ' + filename;
+    }
+  }
+  showDressReview(true, true);
+});
+$('dress-back').onclick = () => showDressReview(false, true);
+$('dress-finished').onclick = () => operate(async () => {
+  const result = await api().open_catalog_delivery(current);
+  const filename = result.path?.split(/[\\/]/).at(-1);
+  feedback(result.error || t(`Archivo aprobado · ${filename}`, `Approved file · ${filename}`));
+});
+$('dress-reference-link').onclick = () => {
+  openMode('reference');
+  void operateReference(async () => {
+    const result = await api().open_catalog_reference(current);
+    if (result.single) {
+      referenceFeedback(t('Elige una carpeta con fotos del vestido.', 'Choose a folder with photos of this dress.'));
+      return;
+    }
+    if (result.current) return;
+    await applyReferenceFolder(result);
+  });
+};
+$('dress-views-link').onclick = () => {
+  openMode('views');
+  window.setDressViewCatalogKey?.(current);
+};
+$('dress-client-link').onclick = () => {
+  openMode('client');
+  void operateClient(async () => renderClientPhoto('vestido', await api().use_catalog_for_client(current)));
+};
 
 function updateActions() {
   updateDownloadFolder('catalog');
@@ -185,7 +277,7 @@ function updateActions() {
       : generator === 'manual' ? 'Preparar generación' : 'Generar imagen');
   $('btn-generate').classList.toggle('primary', !reviewing);
   $('review-hint').textContent = state === 'DELIVERED'
-    ? t('La imagen aprobada ya está en Aprobadas.', 'The approved image is in Aprobadas.')
+    ? t('La imagen aprobada está en la carpeta de salida.', 'The approved image is in the output folder.')
     : reviewing ? t('Compara encaje, silueta y cola antes de entregar.', 'Compare lace, silhouette, and train before delivering.')
       : selectedJob?.result ? '' : t('Los controles aparecerán al cargar un resultado.');
   $('review-hint').hidden = !$('review-hint').textContent;
@@ -204,6 +296,7 @@ function updateActions() {
   $('btn-rescan').disabled = busy;
   $('job-filter').disabled = busy;
   for (const button of $('asks').querySelectorAll('button')) button.disabled = busy;
+  updateDressSummary();
 }
 
 async function operate(action) {
@@ -229,6 +322,7 @@ async function refresh(key = current) {
 
 function drawRail() {
   const rail = $('rail');
+  railThumbnailObserver.disconnect();
   const focusedKey = rail.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   const visible = visibleJobs();
   rail.replaceChildren(...visible.map((job) => {
@@ -246,25 +340,28 @@ function drawRail() {
     // to the Python API.
     const image = document.createElement('img');
     image.alt = '';
-    if (!thumbnails.has(job.key)) {
-      thumbnails.set(job.key, api().preview(job.key, 'thumbnail'));
-    }
-    thumbnails.get(job.key).then((src) => {
-      if (src) image.src = src;
-    }).catch(() => thumbnails.delete(job.key));
     const badge = document.createElement('span');
     badge.className = 'badge ' + cls;
     badge.textContent = t(label);
     const description = document.createElement('span');
     const name = document.createElement('span');
     name.className = 'thumb-name';
-    name.textContent = job.key.split('/').at(-1);
-    description.append(name, badge);
+    const segments = job.key.split('/');
+    name.textContent = segments.pop();
+    description.append(name);
+    if (segments.length) {
+      const context = document.createElement('small');
+      context.className = 'thumb-set';
+      context.textContent = segments.join(' / ');
+      description.append(context);
+    }
+    description.append(badge);
     button.append(image, description);
     button.onclick = () => operate(() => select(job.key));
     row.append(button);
     return row;
   }));
+  for (const button of rail.querySelectorAll('.thumb')) railThumbnailObserver.observe(button);
   if (focusedKey) {
     [...rail.querySelectorAll('.thumb')].find((button) => button.dataset.key === focusedKey)?.focus();
   }
@@ -280,6 +377,8 @@ function drawCounters(visible = visibleJobs().length) {
 }
 
 async function select(key) {
+  const sameDress = current === key;
+  const previousResult = selectedJob?.result_path;
   current = key;
   setPicking(false);
   let job = key ? await api().open_job(key) : null;
@@ -310,8 +409,12 @@ async function select(key) {
     job?.saved_reference ? api().preview_catalog_library(key, true) : '',
     job ? api().catalog_series(key) : {},
   ]);
-  selectedJob = job && { ...job, result };
+  selectedJob = job && { ...job, result, result_path: job.result };
+  if (!sameDress || job?.result !== previousResult) {
+    for (const input of $('dress-review-list').querySelectorAll('input')) input.checked = false;
+  }
   catalogSeries = series;
+  showDressReview(sameDress && reviewingDress);
   const watchedDownload = chatgptDownloads.get('catalog');
   if (series.download_folder && watchedDownload?.key !== key) {
     chatgptDownloads.set('catalog', { key, path: series.download_folder, apiMode: 'series' });
@@ -357,6 +460,11 @@ function updateCatalogAngleSelection(job) {
     : job?.references.length > 1 ? `${t('Original')} · ${filename}` : t('Original');
   $('catalog-original-caption').textContent = caption;
   $('catalog-original-caption').title = caption;
+  const resultIndex = job?.result_angle;
+  const resultName = Number.isInteger(resultIndex) ? job.references[resultIndex]?.split(/[\\/]/).at(-1) : '';
+  const resultCaption = resultName ? t('Resultado', 'Result') + ' · ' + resultName : t('Resultado', 'Result');
+  $('catalog-result-caption').textContent = resultCaption;
+  $('catalog-result-caption').title = resultCaption;
   [...$('catalog-angle-list').children].forEach((button, index) => {
     const primary = index === catalogAngle;
     button.setAttribute('aria-pressed', String(primary));
@@ -509,11 +617,11 @@ for (const [action, method] of [['start', 'start_catalog_series'], ['restart', '
 function drawCatalogAngles(job) {
   const panel = $('catalog-angles');
   const list = $('catalog-angle-list');
-  panel.hidden = !job || job.references.length < 2;
+  panel.hidden = !job || !job.references.length;
   list.replaceChildren();
   if (!panel.hidden) {
     const count = job.references.length;
-    $('catalog-angles-title').textContent = t(`Ángulos del vestido · ${count}`, `Dress angles · ${count}`);
+    $('catalog-angles-title').textContent = t(`Fotos originales · ${count}`, `Original photos · ${count}`);
     list.append(...job.references.map((path, index) => {
       const filename = path.split(/[\\/]/).at(-1);
       const button = document.createElement('button');
@@ -734,13 +842,51 @@ $('btn-import').onclick = () => operate(async () => {
   }
 });
 
-$('btn-rescan').onclick = () => operate(async () => {
-  feedback(t('Buscando fotos nuevas…'));
-  await api().rescan();
-  angleThumbnails.clear();
-  thumbnails.clear();
-  await refresh();
-});
+function studioStatus(state, message) {
+  $('studio-status').dataset.state = state;
+  $('env-text').textContent = message;
+}
+
+async function scanCatalog() {
+  const loading = t('Buscando fotos del vestido…', 'Looking for dress photos…');
+  studioStatus('loading', loading);
+  $('retry-catalog-scan').hidden = true;
+  $('empty-title').textContent = loading;
+  $('empty-detail').textContent = t('Las carpetas sincronizadas pueden tardar un poco.', 'Synced folders can take a little longer.');
+  $('catalog-scan-progress').hidden = false;
+  feedback(current ? loading : '');
+  let scanError = '';
+  try {
+    const result = await api().rescan();
+    scanError = result?.error || '';
+    if (!scanError) {
+      angleThumbnails.clear();
+      thumbnails.clear();
+      await refresh();
+    }
+  } catch {
+    scanError = 'scan_failed';
+  } finally {
+    $('catalog-scan-progress').hidden = true;
+  }
+  if (!scanError) {
+    studioStatus('ready', t('Listo'));
+    return;
+  }
+  const title = t('No se pudieron cargar las fotos', 'Could not load dress photos');
+  const detail = scanError === 'inbox_unavailable' ? t(
+    'Comprueba que la carpeta de entrada esté disponible o elige otra en Ajustes.',
+    'Check that your input folder is available or choose another in Settings.',
+  ) : t('Pulsa Volver a escanear para intentarlo otra vez.', 'Click Rescan to try again.');
+  studioStatus('error', title);
+  $('empty-title').textContent = title;
+  $('empty-detail').textContent = detail;
+  $('retry-catalog-scan').textContent = t('Volver a escanear', 'Rescan');
+  $('retry-catalog-scan').hidden = false;
+  if (current) feedback(detail);
+}
+
+for (const id of ['btn-rescan', 'retry-catalog-scan']) $(id).onclick = () => operate(scanCatalog);
 $('job-filter').onchange = () => operate(() => refresh());
 $('job-search').addEventListener('input', drawRail);
 $('job-search').addEventListener('keydown', (event) => {
@@ -840,12 +986,22 @@ $('reject-dialog').addEventListener('close', () => {
 });
 
 window.addEventListener('pywebviewready', () => operate(async () => {
-  generator = await api().generator_name();
-  applyPreferences(await api().preferences());
-  $('open-settings').disabled = false;
-  $('env-text').textContent = t('Listo');
-  await refresh();
-}));
+  try {
+    generator = await api().generator_name();
+    applyPreferences(await api().preferences());
+  } catch {
+    const title = t('DBLA no terminó de iniciar', 'DBLA could not finish starting');
+    studioStatus('error', title);
+    $('empty-title').textContent = title;
+    $('empty-detail').textContent = t('Cierra esta ventana y vuelve a abrir DBLA.', 'Close this window and reopen DBLA.');
+    return;
+  }
+  try {
+    await scanCatalog();
+  } finally {
+    $('open-settings').disabled = false;
+  }
+}), { once: true });
 
 $('generator').onchange = () => {
   generator = $('generator').value;
@@ -859,15 +1015,19 @@ const clientPhotos = new Set();
 const clientEngine = () => $('client-generator').value;
 
 function openMode(mode) {
-  for (const name of ['catalog', 'client', 'reference']) {
+  for (const name of ['catalog', 'client', 'reference', 'views']) {
     $(`${name}-view`).hidden = name !== mode;
     $(`mode-${name}`).setAttribute('aria-pressed', String(name === mode));
   }
   if (mode !== 'catalog') $(`${mode}-title`).focus();
   else if (generator) void operate(() => refresh(current));
+  if (mode === 'views') void window.refreshDressViewAttempts?.();
 }
-for (const mode of ['catalog', 'client', 'reference']) {
-  $(`mode-${mode}`).onclick = () => openMode(mode);
+for (const mode of ['catalog', 'client', 'reference', 'views']) {
+  $(`mode-${mode}`).onclick = () => {
+    if (mode === 'views') window.setDressViewCatalogKey?.(null);
+    openMode(mode);
+  };
 }
 
 function clientFeedback(message) {
@@ -924,20 +1084,22 @@ function clientPreview(role, src) {
   if (role === 'result') clientHasResult = Boolean(src);
 }
 
+function renderClientPhoto(role, result) {
+  if (result.cancelled) return;
+  if (result.error) { clientFeedback(result.error); return; }
+  $('fit-open').hidden = true;
+  clientPhotos.add(role);
+  $(`name-${role}`).textContent = result.filename;
+  clientPreview(role, result.preview);
+  clientPreview('result', '');
+  $('client-consent').checked = false;
+  clientManualRun = false;
+  chatgptDownloads.delete('client');
+  clientFeedback('');
+}
+
 function chooseClientPhoto(role, fromLibrary = false) {
-  return operateClient(async () => {
-    const result = await api().choose_client_image(role, fromLibrary);
-    if (result.cancelled) return;
-    if (result.error) { clientFeedback(result.error); return; }
-    clientPhotos.add(role);
-    $(`name-${role}`).textContent = result.filename;
-    clientPreview(role, result.preview);
-    clientPreview('result', '');
-    $('client-consent').checked = false;
-    clientManualRun = false;
-    chatgptDownloads.delete('client');
-    clientFeedback('');
-  });
+  return operateClient(async () => renderClientPhoto(role, await api().choose_client_image(role, fromLibrary)));
 }
 $('choose-clienta').onclick = () => chooseClientPhoto('clienta');
 $('choose-vestido').onclick = () => chooseClientPhoto('vestido');
@@ -960,6 +1122,7 @@ $('client-clear').onclick = () => operateClient(async () => {
   $('client-consent').checked = false;
   clientManualRun = false;
   clientFeedback('');
+  window.resetFitPreview?.();
 });
 
 $('client-generate').onclick = () => operateClient(async () => {
@@ -967,8 +1130,10 @@ $('client-generate').onclick = () => operateClient(async () => {
   chatgptDownloads.delete('client');
   clientManualRun = false;
   clientFeedback(t(stagesFiles(engine) ? 'Preparando archivos…' : 'Generando muestra…'));
-  const result = await api().generate_client_sample(engine, $('client-consent').checked);
+  $('fit-open').hidden = true;
+  const result = await api().generate_client_sample(engine, $('client-consent').checked, window.fitMeasurements?.() || null);
   if (result.error) { clientFeedback(result.error); return; }
+  $('fit-open').hidden = !result.fit_sheet;
   if (result.preview) {
     clientPreview('result', result.preview);
     clientFeedback(t(`Muestra guardada en ${result.path}`, `Preview saved to ${result.path}`));
@@ -1179,13 +1344,14 @@ const engineLabels = {
   manual: 'Manual', chatgpt_web: 'ChatGPT web', chrome: 'Gemini web',
   gemini: 'Gemini API', openai: 'OpenAI · GPT Image (API)',
 };
-const providerLabels = { openai: 'OpenAI', claude: 'Anthropic · Claude', gemini: 'Google · Gemini' };
+const providerLabels = { openai: 'OpenAI', claude: 'Anthropic · Claude', gemini: 'Google · Gemini', meshy: 'Meshy · 3D' };
 let settingsBusy = false;
 let supervising = false;
 let supervisorMode = 'catalog';
 
 function applyPreferences(settings) {
   setInterfaceLanguage(settings.language);
+  window.applyTourPreferences?.(settings);
   $('workspace-folders-title').textContent = t('Carpetas de trabajo', 'Workspace folders');
   $('workspace-inbox-label').textContent = t('Entrada', 'Input');
   $('workspace-output-label').textContent = t('Salida', 'Output');
@@ -1213,12 +1379,13 @@ function applyPreferences(settings) {
   const previous = supervisor.value;
   supervisor.replaceChildren(...settings.supervisors.map((name) => new Option(supervisorLabels[name], name)));
   supervisor.value = settings.supervisors.includes(previous) ? previous : 'local';
-  $('env-text').textContent = t('Listo');
+  if ($('studio-status').dataset.state === 'ready') studioStatus('ready', t('Listo'));
   renderCredentials(settings.keys);
   updateActions();
   updateClientActions();
   updateReferenceActions();
   updateSupervisor();
+  window.applyDressViewPreferences?.(settings);
 }
 
 for (const field of ['inbox', 'output']) {
@@ -1235,6 +1402,8 @@ $('workspace-save-folders').onclick = () => changePreferences(async () => {
     angleThumbnails.clear();
     chatgptDownloads.delete('catalog');
     await refresh();
+    $('retry-catalog-scan').hidden = true;
+    studioStatus('ready', t('Listo'));
   }
   return result;
 });

@@ -100,9 +100,10 @@ $shell = New-Object -ComObject WScript.Shell
 $shortcutPath = Join-Path $DesktopPath 'DBLA Virtual Try-On.lnk'
 $shortcut = $shell.CreateShortcut($shortcutPath)
 $shortcut.TargetPath = Join-Path $venv 'Scripts\pythonw.exe'
-$shortcut.Arguments = '-m app.window --config "' + $config + '"'
+$shortcut.Arguments = '-m app.launcher --config "' + $config + '"'
 $shortcut.WorkingDirectory = $install
 $shortcut.Description = 'Open DBLA Virtual Try-On'
+$shortcut.IconLocation = (Join-Path $install 'web\dbla.ico') + ',0'
 $shortcut.Save()
 Write-Host "DBLA $version is ready. Look for DBLA Virtual Try-On on your Desktop."
 if (!$NoStart) { Start-Process -FilePath $shortcutPath }

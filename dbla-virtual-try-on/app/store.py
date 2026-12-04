@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import json
+from collections.abc import Iterable
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -75,6 +76,10 @@ CREATE TABLE IF NOT EXISTS catalog_angle_series (
     key TEXT PRIMARY KEY,
     record TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS catalog_selections (
+    key TEXT PRIMARY KEY,
+    photo TEXT NOT NULL
+);
 """
 
 
@@ -92,22 +97,23 @@ class Store:
 
     def upsert(self, job: Job) -> str:
         """Record the job, or update the path of one already known by its bytes."""
-        with closing(self._conn()) as conn, conn:
-            existing = conn.execute("SELECT sha256 FROM jobs WHERE sha256 = ?",
-                                    (job.sha256,)).fetchone()
-            if existing:
-                conn.execute("UPDATE jobs SET key = ?, primary_path = ? WHERE sha256 = ?",
-                             (job.key, str(job.primary), job.sha256))
-            else:
-                conn.execute(
-                    "INSERT INTO jobs (sha256, key, primary_path, kind, state) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (job.sha256, job.key, str(job.primary), job.kind, State.NEW.value))
-                conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
-                             (job.sha256, State.NEW.value, "", _now()))
-            conn.execute("INSERT OR IGNORE INTO paths (sha256, key) VALUES (?, ?)",
-                         (job.sha256, job.key))
+        self.upsert_many((job,))
         return job.sha256
+
+    def upsert_many(self, jobs: Iterable[Job]) -> None:
+        with closing(self._conn()) as conn, conn:
+            for job in jobs:
+                inserted = conn.execute(
+                    "INSERT INTO jobs (sha256, key, primary_path, kind, state) "
+                    "VALUES (?, ?, ?, ?, ?) ON CONFLICT(sha256) DO NOTHING",
+                    (job.sha256, job.key, str(job.primary), job.kind, State.NEW.value)).rowcount
+                if inserted:
+                    conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
+                                 (job.sha256, State.NEW.value, "", _now()))
+                else:
+                    conn.execute("UPDATE jobs SET key = ?, primary_path = ? WHERE sha256 = ?",
+                                 (job.key, str(job.primary), job.sha256))
+                conn.execute("INSERT OR IGNORE INTO paths (sha256, key) VALUES (?, ?)", (job.sha256, job.key))
 
     def set_state(self, key: str, state: State, note: str = "", *,
                   source_angle: Path | None = None) -> None:
@@ -142,6 +148,15 @@ class Store:
         with closing(self._conn()) as conn, conn:
             row = conn.execute("SELECT record FROM catalog_angle_series WHERE key = ?", (key,)).fetchone()
         return json.loads(row["record"]) if row else None
+
+    def select_catalog_photo(self, key: str, photo: Path) -> None:
+        with closing(self._conn()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO catalog_selections VALUES (?, ?)", (key, str(photo)))
+
+    def catalog_photo(self, key: str) -> Path | None:
+        with closing(self._conn()) as conn, conn:
+            row = conn.execute("SELECT photo FROM catalog_selections WHERE key = ?", (key,)).fetchone()
+        return Path(row["photo"]) if row else None
 
     def get(self, key: str) -> Row | None:
         """By current key, by sha, or by any path these bytes have ever had.

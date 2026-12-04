@@ -1,4 +1,12 @@
 const EN = {
+  'Volver al vestido': 'Back to dress', 'Abrir archivos terminados': 'Open finished files',
+  'Procesos del vestido': 'Dress workflows', 'Más opciones': 'More options',
+  'Detalles para revisar': 'Details to review', 'Encuadre y distancia': 'Framing and distance',
+  'Escote y corpiño': 'Neckline and bodice', 'Encaje y cola': 'Lace and train',
+  'Piel, cabello e iluminación': 'Skin, hair, and lighting',
+  'Hacer un recorrido breve': 'Take a quick tour', 'Ahora no': 'Not now',
+  'Iniciar tour guiado': 'Start guided tour', 'Salir del tour': 'Exit tour',
+  'Atrás': 'Back', 'Siguiente': 'Next',
   'Vestidos de novia · Try-on': 'Bridal gowns · Try-on',
   'Modo de trabajo': 'Workspace mode', 'Catálogo': 'Catalog', 'Prueba con clienta': 'Client try-on',
   'Referencia de vestido': 'Dress reference', 'Conectando…': 'Connecting…', 'Listo': 'Ready',
