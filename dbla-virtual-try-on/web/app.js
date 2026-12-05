@@ -1015,15 +1015,16 @@ const clientPhotos = new Set();
 const clientEngine = () => $('client-generator').value;
 
 function openMode(mode) {
-  for (const name of ['catalog', 'client', 'reference', 'views']) {
+  for (const name of ['catalog', 'client', 'reference', 'views', 'hub']) {
     $(`${name}-view`).hidden = name !== mode;
     $(`mode-${name}`).setAttribute('aria-pressed', String(name === mode));
   }
   if (mode !== 'catalog') $(`${mode}-title`).focus();
   else if (generator) void operate(() => refresh(current));
   if (mode === 'views') void window.refreshDressViewAttempts?.();
+  if (mode === 'hub') void window.openStoreHub?.();
 }
-for (const mode of ['catalog', 'client', 'reference', 'views']) {
+for (const mode of ['catalog', 'client', 'reference', 'views', 'hub']) {
   $(`mode-${mode}`).onclick = () => {
     if (mode === 'views') window.setDressViewCatalogKey?.(null);
     openMode(mode);
@@ -1097,6 +1098,16 @@ function renderClientPhoto(role, result) {
   chatgptDownloads.delete('client');
   clientFeedback('');
 }
+
+window.openHubTryOn = (result) => {
+  openMode('client');
+  clientPhotos.clear();
+  $('name-clienta').textContent = '';
+  clientPreview('clienta', '');
+  window.resetFitPreview?.();
+  renderClientPhoto('vestido', result);
+  updateClientActions();
+};
 
 function chooseClientPhoto(role, fromLibrary = false) {
   return operateClient(async () => renderClientPhoto(role, await api().choose_client_image(role, fromLibrary)));
@@ -1344,7 +1355,8 @@ const engineLabels = {
   manual: 'Manual', chatgpt_web: 'ChatGPT web', chrome: 'Gemini web',
   gemini: 'Gemini API', openai: 'OpenAI · GPT Image (API)',
 };
-const providerLabels = { openai: 'OpenAI', claude: 'Anthropic · Claude', gemini: 'Google · Gemini', meshy: 'Meshy · 3D' };
+const providerLabels = { openai: 'OpenAI', claude: 'Anthropic · Claude', gemini: 'Google · Gemini', meshy: 'Meshy · 3D',
+  shopify: 'Shopify · Admin API', mail: 'Business email · IMAP credential' };
 let settingsBusy = false;
 let supervising = false;
 let supervisorMode = 'catalog';
@@ -1386,6 +1398,7 @@ function applyPreferences(settings) {
   updateReferenceActions();
   updateSupervisor();
   window.applyDressViewPreferences?.(settings);
+  window.configureStoreHub?.(settings);
 }
 
 for (const field of ['inbox', 'output']) {

@@ -116,7 +116,7 @@ def _install_package(archive: Path, expected: str, latest: str, config: Path | N
     if (extracted / "VERSION").read_text(encoding="utf-8").strip() != latest:
         raise ValueError("Version mismatch")
     command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-               str(extracted / "tools" / "install.ps1")]
+               str(extracted / "tools" / "install.ps1"), "-PreviousProcessId", str(os.getpid())]
     if config and config.is_file():
         command.extend(["-ConfigFrom", str(config)])
     subprocess.run(command, capture_output=True, check=True, timeout=900, creationflags=creationflags)

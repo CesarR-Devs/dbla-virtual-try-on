@@ -35,6 +35,7 @@ from app.client_sample import PROMPT as CLIENT_PROMPT, image_suffix
 from app.dress_views import DressViews
 from app.dress_views_api import DressViewsApi
 from app.fit_preview import fit_prompt, fit_report, fit_sheet
+from app.hub_api import HubApi
 from app.dress_reference import build_prompt as build_reference_prompt, preferred_angle, scan_angles
 from app.cleanup import isolate_on_grey
 from app.deliver import deliver, delivery_matches_key
@@ -76,7 +77,7 @@ def view_of(primary: Path) -> str:
     return "front"
 
 
-class Api(DressViewsApi):
+class Api(DressViewsApi, HubApi):
     """Everything the page can ask for. Each method returns plain JSON-able dicts."""
 
     def __init__(self, settings: Settings, store: Store | None = None, *, scan_on_start: bool = True) -> None:
@@ -93,6 +94,7 @@ class Api(DressViewsApi):
         self._pick_image = None
         self._pick_folder = None
         self._pick_glb = None
+        self._pick_hub_files = None
         self._views = DressViews(settings.work / "dress-views")
         self._views_lock = Lock()
         self._chatgpt_catalog_runs: dict[str, Path] = {}

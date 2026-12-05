@@ -1,4 +1,5 @@
 const EN = {
+  'Tienda': 'Store hub',
   'Volver al vestido': 'Back to dress', 'Abrir archivos terminados': 'Open finished files',
   'Procesos del vestido': 'Dress workflows', 'Más opciones': 'More options',
   'Detalles para revisar': 'Details to review', 'Encuadre y distancia': 'Framing and distance',

@@ -6,6 +6,7 @@
   <title>DBLA Virtual Try-On</title>
   <link rel="icon" href="dbla.ico">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="hub.css">
 </head>
 <body>
   <header class="topbar">
@@ -14,6 +15,7 @@
       <div><strong>DBLA Studio</strong><span>Vestidos de novia · Try-on</span></div>
     </div>
     <nav class="mode-nav" aria-label="Modo de trabajo">
+      <button id="mode-hub" class="button" type="button" aria-pressed="false">Tienda</button>
       <button id="mode-catalog" class="button" type="button" aria-pressed="true">Catálogo</button>
       <button id="mode-client" class="button" type="button" aria-pressed="false">Prueba con clienta</button>
       <button id="mode-views" class="button" type="button" aria-pressed="false">360° &amp; 3D</button>
@@ -25,6 +27,22 @@
       <button id="open-settings" class="button" type="button" disabled>Ajustes</button>
     </div>
   </header>
+
+  <main id="hub-view" class="hub" aria-labelledby="hub-title" hidden>
+    <aside class="hub-rail" aria-label="Store hub">
+      <nav id="hub-nav" aria-label="Store sections"></nav>
+      <div id="hub-client-list"></div>
+    </aside>
+    <section class="hub-body">
+      <header id="hub-heading" class="hub-head">
+        <div><p id="hub-breadcrumb" class="hint"></p><h1 id="hub-title" tabindex="-1">Store hub</h1><p id="hub-subtitle" class="hint"></p></div>
+        <button class="button primary" type="button" id="hub-new">New client</button>
+      </header>
+      <nav id="hub-tabs" class="hub-tabs" aria-label="Client file" hidden></nav>
+      <p id="hub-feedback" class="feedback" role="status" hidden></p>
+      <div id="hub-content"></div>
+    </section>
+  </main>
 
   <div class="studio" id="catalog-view">
     <aside class="queue" aria-labelledby="queue-title">
@@ -471,5 +489,6 @@
   <script src="app.js"></script>
   <script src="dress-views.js"></script>
   <script src="guided-tour.js"></script>
+  <script src="hub.js"></script>
 </body>
 </html>

@@ -47,10 +47,15 @@ def _bind_api(window, api):
         selected = window.create_file_dialog(dialog_type, directory=str(directory))
         return Path(selected[0]) if selected else None
 
+    def pick_hub_files(file_types):
+        selected = window.create_file_dialog(allow_multiple=True, file_types=file_types)
+        return [Path(path) for path in selected] if selected else []
+
     api._close_after_update = window.destroy
     api._pick_image = lambda directory: pick_file(directory, ("Images (*.png;*.jpg;*.jpeg;*.webp;*.tif;*.tiff)",))
     api._pick_glb = lambda directory: pick_file(directory, ("3D model (*.glb)",))
     api._pick_folder = pick_folder
+    api._pick_hub_files = pick_hub_files
     window.expose(*(getattr(api, name) for name in dir(api)
                     if not name.startswith("_") and callable(getattr(api, name))))
 

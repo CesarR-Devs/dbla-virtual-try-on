@@ -3,7 +3,8 @@
     [string]$InstallRoot = 'C:\DBLA-Studio\App',
     [string]$DesktopPath = [Environment]::GetFolderPath('DesktopDirectory'),
     [string]$DataRoot = 'C:\DBLA-Studio',
-    [string]$ConfigFrom
+    [string]$ConfigFrom,
+    [int]$PreviousProcessId = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -105,5 +106,19 @@ $shortcut.WorkingDirectory = $install
 $shortcut.Description = 'Open DBLA Virtual Try-On'
 $shortcut.IconLocation = (Join-Path $install 'web\dbla.ico') + ',0'
 $shortcut.Save()
+try {
+    $cleanup = Join-Path $install 'tools\retire-versions.ps1'
+    $pending = & $cleanup -InstallRoot $InstallRoot -KeepVersion $install -ShortcutPath $shortcutPath -PreviousProcessId $PreviousProcessId
+    if ($pending) {
+        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $cleanup + '"'),
+            '-InstallRoot', ('"' + $InstallRoot + '"'), '-KeepVersion', ('"' + $install + '"'),
+            '-ShortcutPath', ('"' + $shortcutPath + '"'),
+            '-PreviousProcessId', $PreviousProcessId, '-Retry'
+        )
+    }
+} catch {
+    Write-Warning 'DBLA is ready. Some files from an older version could not be removed.'
+}
 Write-Host "DBLA $version is ready. Look for DBLA Virtual Try-On on your Desktop."
 if (!$NoStart) { Start-Process -FilePath $shortcutPath }

@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 VARIABLES = {"openai": "OPENAI_API_KEY", "claude": "ANTHROPIC_API_KEY", "gemini": "GEMINI_API_KEY",
-             "meshy": "MESHY_API_KEY"}
+             "meshy": "MESHY_API_KEY", "shopify": "DBLA_SHOPIFY_ADMIN_TOKEN", "mail": "DBLA_IMAP_CREDENTIAL"}
 SERVICE = "DBLA Virtual Try-On"
 
 
@@ -52,6 +52,13 @@ class Preferences:
 
     def mark_tour_seen(self) -> None:
         self._update(guided_tour_seen=True)
+
+    def studio_mail(self) -> dict:
+        value = self._read().get("studio_mail")
+        return value if isinstance(value, dict) else {}
+
+    def set_studio_mail(self, settings: dict) -> None:
+        self._update(studio_mail=settings)
 
     def _update(self, **changes) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

@@ -10,7 +10,11 @@ Put your original photos in **C:\DBLA-Studio\Inbound**. Approved results go to *
 
 Click **Help** at the top of DBLA for a simple guide to each task.
 
+**Store hub** keeps the private client file, email attachments, versioned designs and agreements, installments, and shipping checks together. A saved email can be imported as an EML file. To connect a mailbox, set its IMAP server and authentication method in **Store hub → Inbox** and save the provider-issued mail credential under **Settings**. Shopify order links support manual confirmations. An authorized Admin API token with order read access enables transaction lookup. Record any payment disputes from Shopify in the hub to hold shipment and prepare the evidence file.
+
 When your administrator has set up an update folder, click **Settings → Update DBLA**. The new version installs and opens automatically.
+
+Setup installs a fresh copy of the program and then retires older copies created by the installer. Your photos, client files, settings, and update channel are kept. If the old app is still closing, setup retries the cleanup in the background.
 
 ## For the person distributing DBLA
 
