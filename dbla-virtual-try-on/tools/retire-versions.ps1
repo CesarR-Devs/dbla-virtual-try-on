@@ -15,7 +15,7 @@ function IsPlainPath($item) {
 }
 
 function HasOnlyProgramFiles($directory) {
-    $allowed = @('app', 'web', 'tools', 'config', 'build', 'dbla_virtual_try_on.egg-info', 'VERSION', 'pyproject.toml')
+    $allowed = @('app', 'web', 'tools', 'config', 'runtime', 'build', 'dbla_virtual_try_on.egg-info', 'VERSION', 'pyproject.toml')
     foreach ($entry in Get-ChildItem -LiteralPath $directory -Force) {
         if ($entry.Name -notin $allowed) { return $false }
     }
@@ -37,7 +37,7 @@ function ShortcutPointsTo($directory) {
 }
 
 function GetProtectedPaths($directory) {
-    $python = Join-Path $InstallRoot 'runtime\Scripts\python.exe'
+    $python = Join-Path $directory 'runtime\python.exe'
     $settings = Join-Path $InstallRoot 'settings.yaml'
     $reader = @'
 import json

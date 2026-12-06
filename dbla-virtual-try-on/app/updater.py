@@ -95,7 +95,7 @@ def _install_github_update(config, creationflags, message) -> dict:
     with TemporaryDirectory(prefix="DBLA-update-") as directory:
         archive = Path(directory) / ASSET
         subprocess.run([gh, "release", "download", tag, "--repo", REPO, "--pattern", ASSET,
-                            "--output", str(archive)], capture_output=True, check=True, timeout=90,
+                           "--output", str(archive)], capture_output=True, check=True, timeout=600,
                            creationflags=creationflags)
         _install_package(archive, asset.get("digest"), latest, config, creationflags)
     return {"updated": True, "message": message(f"DBLA {latest} quedó instalado.",
@@ -104,7 +104,8 @@ def _install_github_update(config, creationflags, message) -> dict:
 
 def _install_package(archive: Path, expected: str, latest: str, config: Path | None,
                      creationflags: int) -> None:
-    digest = "sha256:" + hashlib.sha256(archive.read_bytes()).hexdigest()
+    with archive.open("rb") as stream:
+        digest = "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
     if digest != expected:
         raise ValueError("Package checksum mismatch")
     extracted = archive.parent / "package"

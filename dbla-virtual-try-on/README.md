@@ -1,7 +1,7 @@
 # DBLA Virtual Try-On for Windows
 
 1. Right-click the ZIP you received and choose **Extract All**.
-2. Open the extracted folder and double-click **Install-DBLA.cmd**. Leave the setup window open while it downloads the required components.
+2. Open the extracted folder and double-click **Install-DBLA.cmd**. Leave the setup window open while it prepares the included components. You do not need a separate Python installation.
 3. DBLA opens in English and adds a **DBLA Virtual Try-On** shortcut to your desktop.
 
 When you open DBLA from the shortcut, a startup screen appears while the app gets ready. If a synced folder takes longer to respond, DBLA shows **Looking for dress photos**. If the folder is unavailable, check the connection and click **Rescan**.
@@ -21,7 +21,8 @@ Setup installs a fresh copy of the program and then retires older copies created
 The private GitHub release ZIP is suitable for sending directly to the operator. For updates without a GitHub account, prepare the operator's ZIP with a trusted shared folder that appears at the same path on their laptop. Grant the operator read access and reserve write access for release publishers.
 
 ```powershell
-python tools/package_release.py dbla-studio-windows.zip --update-folder '\\server\DBLAUpdates'
+python tools/build_windows_runtime.py runtime.zip
+python tools/package_release.py dbla-studio-windows.zip --runtime runtime.zip --update-folder '\\server\DBLAUpdates'
 ```
 
 This creates a ZIP with the update folder preconfigured and publishes the versioned package and its checksum manifest to that folder. With a synced drive that can use a different letter on each PC, also pass `--drive-relative-path 'My Drive\Folder\App Setup'` using the folder's path from the root of that drive. Send the configured ZIP to the operator. A computer that was set up with a ZIP without an update channel needs to run the configured installer once. For future versions, bump `VERSION` and `pyproject.toml` and run the same packaging command again. The operator can then click **Update DBLA**.
