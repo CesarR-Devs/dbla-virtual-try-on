@@ -165,6 +165,8 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode) 
     attachments: t('El prompt quedó escrito. Revisa cuáles fotos llegaron antes de añadir otras.',
       'The prompt is in the composer. Check which photos arrived before adding more.'),
     playwright: t('Falta Playwright en el entorno de DBLA.', 'Playwright is missing from the DBLA environment.'),
+    upload: t('ChatGPT recibió las fotos, pero aún no confirmó que estén listas. Revisa el botón Enviar en Chrome o vuelve a preparar el borrador.',
+      'ChatGPT received the photos, but the Send button is still unavailable. Check Chrome or try preparing the draft again.'),
   }[draft.step];
   const instructions = [
     diagnosis,
@@ -1036,7 +1038,8 @@ window.addEventListener('pywebviewready', () => operate(async () => {
     $('empty-detail').textContent = t('Cierra esta ventana y vuelve a abrir DBLA.', 'Close this window and reopen DBLA.');
     return;
   }
-  try {
+    await api().confirm_studio_ready?.();
+    try {
     await scanCatalog();
   } finally {
     $('open-settings').disabled = false;

@@ -1,4 +1,5 @@
 """Prepare a ChatGPT draft in the operator's dedicated Chrome profile."""
+import hashlib
 import json
 import re
 import shutil
@@ -30,6 +31,9 @@ LOGIN = re.compile(r"^(?:log in|sign in|iniciar sesi[oó]n|connexion|se connecte
 MODEL_PICKER = re.compile(r"select (?:a )?(?:chatgpt )?model|seleccionar (?:el )?modelo", re.I)
 MEDIUM = re.compile(r"\b(?:medium|medio)\b", re.I)
 PREPARE_LOCK = Lock()
+SEND = "button[data-testid='send-button'], button#composer-submit-button, button[aria-label='Send prompt'], button[aria-label='Enviar mensaje']"
+ENABLED_BUTTON = "button:enabled:not([aria-disabled='true'])"
+PREVIEWS = "img[src^='blob:'], img[src^='data:image/']"
 
 
 def _access_state(page) -> str:
@@ -63,15 +67,35 @@ def fill_chatgpt_draft(staging: Path) -> dict:
         with sync_playwright() as playwright:
             browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{port}", timeout=6500)
             context = browser.contexts[0]
-            page = next((item for item in context.pages if item.url == "about:blank"), None) or context.new_page()
             result.update(opened=True, step="page")
-            page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=20000)
+            job_token = hashlib.sha256(str(staging.resolve()).encode("utf-8")).hexdigest()
+            page, existing = _draft_page(context, job_token)
+            if not existing:
+                page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=20000)
             page.bring_to_front()
-            result["step"] = _access_state(page) or "composer"
-            if result["step"] != "composer":
-                return result
             try:
+                if urlparse(page.url).hostname == "chatgpt.com":
+                    page.evaluate("token => sessionStorage.setItem('dbla-waiting-draft', token)", job_token)
+                result["step"] = _access_state(page) or "composer"
+                if result["step"] != "composer":
+                    return result
+                if existing == "ready" and _existing_draft_is_ready(page, prompt, files):
+                    medium = page.evaluate("sessionStorage.getItem('dbla-medium')") == job_token
+                    result.update(prepared=True, step="ready", prompt_ready=True, attached=len(files), medium=medium)
+                    return result
+                if existing == "ready" or (existing == "waiting" and _composer_has_content(page)):
+                    page = context.new_page()
+                    page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=20000)
+                    page.bring_to_front()
+                    result["step"] = _access_state(page) or "composer"
+                    if result["step"] != "composer":
+                        return result
+                page.evaluate("sessionStorage.removeItem('dbla-waiting-draft')")
                 _fill_composer(page, prompt, files, result)
+                with suppress(Error):
+                    page.evaluate("token => sessionStorage.setItem('dbla-ready-draft', token)", job_token)
+                    if result["medium"]:
+                        page.evaluate("token => sessionStorage.setItem('dbla-medium', token)", job_token)
             except Error:
                 result["step"] = _access_state(page) or result["step"]
     except (Error, IndexError, OSError, ValueError):
@@ -79,6 +103,55 @@ def fill_chatgpt_draft(staging: Path) -> dict:
     finally:
         PREPARE_LOCK.release()
     return result
+
+
+def _draft_page(context, job_token):
+    from playwright.sync_api import Error
+
+    for page in reversed(context.pages):
+        url = urlparse(page.url)
+        if url.hostname != "chatgpt.com" or url.path not in {"", "/"}:
+            continue
+        with suppress(Error):
+            state = page.evaluate("""token => {
+                if (sessionStorage.getItem('dbla-ready-draft') === token) return 'ready';
+                if (sessionStorage.getItem('dbla-waiting-draft') === token) return 'waiting';
+                return '';
+            }""", job_token)
+            if state:
+                return page, state
+    blank = next((page for page in context.pages if page.url == "about:blank"), None)
+    return blank or context.new_page(), ""
+
+
+def _attachment_chip(scope, path):
+    filename = json.dumps(path.name, ensure_ascii=False)
+    return scope.get_by_text(path.name, exact=True).or_(scope.locator(
+        f"[title={filename}], [aria-label*={filename}], img[alt={filename}]"
+    )).filter(visible=True)
+
+
+def _composer_has_content(page):
+    composer = page.locator(COMPOSER).filter(visible=True).first
+    if composer.count() and composer.evaluate("node => node.value ?? node.innerText", timeout=2000).strip():
+        return True
+    form = page.locator("form").filter(has=page.locator(COMPOSER)).last
+    return bool(form.locator(PREVIEWS).filter(visible=True).count())
+
+
+def _existing_draft_is_ready(page, prompt, files):
+    composer = page.locator(COMPOSER).filter(visible=True).first
+    if not composer.count():
+        return False
+    current = composer.evaluate("node => node.value ?? node.innerText", timeout=2000)
+    if current.strip().replace("\r\n", "\n") != prompt.strip().replace("\r\n", "\n"):
+        return False
+    form = page.locator("form").filter(has=page.locator(COMPOSER)).last
+    send = page.locator(SEND).and_(page.locator(ENABLED_BUTTON)).filter(visible=True)
+    if not form.count() or not send.count():
+        return False
+    return (all(_attachment_chip(form, path).count() for path in files)
+            or form.locator(PREVIEWS).filter(visible=True).count() == len(files))
 
 
 def _fill_composer(page, prompt, files, result):
@@ -94,6 +167,9 @@ def _fill_composer(page, prompt, files, result):
     # Recent composers may rerender during an upload. Restore the full prompt if needed.
     composer.fill(prompt, timeout=5000)
     result["medium"] = _try_medium(page)
+    result["step"] = "upload"
+    send = page.locator(SEND).and_(page.locator(ENABLED_BUTTON))
+    send.filter(visible=True).first.wait_for(state="visible", timeout=18000)
     result.update(prepared=True, step="ready")
 
 
@@ -136,7 +212,7 @@ def _attach_draft_image(page, path: Path) -> None:
 
     form = page.locator("form").filter(has=page.locator(COMPOSER)).last
     scoped = form if form.count() else None
-    previews = scoped.locator("img[src^='blob:'], img[src^='data:image/']") if scoped is not None else None
+    previews = scoped.locator(PREVIEWS).filter(visible=True) if scoped is not None else None
     new_preview = previews.nth(previews.count()) if previews is not None else None
     inputs = page.locator("input[type=file]:not([disabled])")
     labeled = page.get_by_label(PHOTO_INPUT).and_(inputs)
@@ -157,10 +233,7 @@ def _attach_draft_image(page, path: Path) -> None:
             with page.expect_file_chooser(timeout=5000) as chooser:
                 picker.click(timeout=4500)
         chooser.value.set_files(str(path), timeout=4500)
-    filename = json.dumps(path.name, ensure_ascii=False)
-    chip = page.get_by_text(path.name, exact=True).or_(page.locator(
-        f"[title={filename}], [aria-label*={filename}], img[alt={filename}]"
-    ))
+    chip = _attachment_chip(scoped if scoped is not None else page, path)
     if new_preview is not None:
         chip = chip.or_(new_preview)
     chip.filter(visible=True).first.wait_for(state="visible", timeout=14000)
