@@ -311,6 +311,15 @@ function updateActions() {
   $('choose-catalog-background').disabled = busy || !canGenerate;
   $('clear-catalog-background').disabled = busy || !canGenerate;
   $('use-catalog-library').disabled = busy || !canGenerate;
+  $('catalog-preparation').hidden = !selectedJob;
+  $('catalog-use-original').hidden = !selectedJob?.cleanup_active;
+  $('catalog-clean-status').hidden = !selectedJob?.cleanup_active;
+  $('catalog-clean-status').textContent = t('Se usará la copia limpia de esta foto.', 'The cleaned copy will be used for this photo.');
+  $('catalog-framing-warning').hidden = !selectedJob?.framing_changed;
+  $('catalog-shot').disabled = busy || !selectedJob;
+  $('catalog-shot').value = selectedJob?.shot || '';
+  for (const id of ['catalog-edit-details', 'catalog-clean-photo', 'catalog-use-original',
+    'catalog-save-details', 'catalog-apply-cleanup']) $(id).disabled = busy || !selectedJob;
   $('btn-import').disabled = busy || !canGenerate;
   $('btn-import').hidden = !stagesFiles(generator);
   $('btn-generate').textContent = selectedJob?.result
@@ -442,10 +451,9 @@ async function select(key) {
   $('job-state').className = 'badge ' + stateClass;
   $('job-state').textContent = t(stateLabel);
   $('job-state').hidden = !job;
-  catalogAngle = job?.use_saved_reference ? -1 : (job?.primary_index ?? 0);
+  catalogAngle = job?.primary_index ?? 0;
   const [original, result, background, libraryImage, series] = await Promise.all([
-    job ? (catalogAngle === -1 ? api().preview_catalog_library(key, false)
-      : api().preview_catalog_angle(key, catalogAngle, false)) : '',
+    job ? api().preview_catalog_angle(key, catalogAngle, false) : '',
     job?.result ? api().preview(key, 'result') : '',
     job?.background ? api().preview_catalog_background(key) : '',
     job?.saved_reference ? api().preview_catalog_library(key, true) : '',
@@ -477,7 +485,7 @@ async function select(key) {
   drawCatalogAngles(job);
   showCatalogBackground(job?.background, background);
   $('catalog-library').hidden = !job?.saved_reference;
-  $('catalog-library-label').textContent = t('Usar referencia guardada', 'Use saved reference');
+  $('catalog-library-label').textContent = t('Usar referencia guardada para detalles', 'Use saved reference for dress details');
   $('catalog-library-name').textContent = job?.saved_reference || '';
   $('use-catalog-library').checked = Boolean(job?.use_saved_reference);
   if (libraryImage) $('catalog-library-image').src = libraryImage;
@@ -497,9 +505,7 @@ async function select(key) {
 
 function updateCatalogAngleSelection(job) {
   const filename = job?.references[catalogAngle]?.split(/[\\/]/).at(-1);
-  const caption = catalogAngle === -1
-    ? t(`Referencia · ${job.saved_reference}`, `Reference · ${job.saved_reference}`)
-    : job?.references.length > 1 ? `${t('Original')} · ${filename}` : t('Original');
+  const caption = job?.references.length > 1 ? `${t('Original')} · ${filename}` : t('Original');
   $('catalog-original-caption').textContent = caption;
   $('catalog-original-caption').title = caption;
   const resultIndex = job?.result_angle;
@@ -570,15 +576,17 @@ function renderCatalogSeries() {
     button.textContent = index === 0 ? t(`Base · ${filename}`, `Anchor · ${filename}`) : filename;
     button.onclick = () => operate(async () => {
       const originalIndex = selectedJob.references.findIndex((path) => path.split(/[\\/]/).at(-1) === filename);
-      const [original, result] = await Promise.all([
+      const [original, result, framingChanged] = await Promise.all([
         api().preview_catalog_angle(current, originalIndex, false),
         api().preview_catalog_series_angle(current, index),
+        api().catalog_series_framing_changed(current, index),
       ]);
       for (const [id, src] of [['series-source-image', original], ['series-result-image', result]]) {
         if (src) $(id).src = src;
         else $(id).removeAttribute('src');
       }
       $('series-preview-title').textContent = button.textContent;
+      $('series-framing-warning').hidden = !framingChanged;
       previewedSeriesAngle = index;
       const regenerate = $('catalog-series-regenerate-angle');
       regenerate.textContent = t('Regenerar este ángulo', 'Regenerate this angle');
@@ -685,19 +693,9 @@ function drawCatalogAngles(job) {
         else angleThumbnails.delete(token);
       }).catch(() => angleThumbnails.delete(token));
       button.onclick = () => operate(async () => {
-        const preview = await api().preview_catalog_angle(job.key, index, false);
-        if (!preview) {
-          feedback(t('No se pudo mostrar este ángulo.', 'This angle could not be displayed.'));
-          return;
-        }
         const selected = await api().choose_catalog_angle(job.key, index);
         if (selected.error) { feedback(selected.error); return; }
-        catalogAngle = index;
-        $('use-catalog-library').checked = false;
-        $('img-original').src = preview;
-        setPicking(false);
-        resetZoom();
-        updateCatalogAngleSelection(job);
+        await select(job.key);
       });
       return button;
     }));
@@ -718,6 +716,62 @@ function showCatalogBackground(name, preview) {
   $('clear-catalog-background').textContent = t('Quitar', 'Remove');
   $('clear-catalog-background').hidden = !name;
 }
+
+$('catalog-edit-details').onclick = () => operate(async () => {
+  const preparation = await api().catalog_preparation(current, catalogAngle);
+  if (preparation.error) { feedback(preparation.error); return; }
+  const form = $('catalog-details-form');
+  for (const [field, value] of Object.entries(preparation.fields)) form.elements.namedItem(field).value = value;
+  $('catalog-details-feedback').textContent = '';
+  $('catalog-details-dialog').showModal();
+});
+$('catalog-cancel-details').onclick = () => $('catalog-details-dialog').close();
+$('catalog-details-form').onsubmit = (event) => {
+  event.preventDefault();
+  const fields = Object.fromEntries(new FormData(event.currentTarget));
+  void operate(async () => {
+    const result = await api().save_catalog_dress_details(current, fields);
+    if (result.error) { $('catalog-details-feedback').textContent = result.error; return; }
+    $('catalog-details-dialog').close();
+    feedback(t('Ficha guardada.', 'Dress details saved.'));
+  });
+};
+
+$('catalog-clean-photo').onclick = () => operate(async () => {
+  feedback(t('Preparando vista previa de limpieza…', 'Preparing cleanup preview…'));
+  const result = await api().preview_catalog_cleanup(current, catalogAngle);
+  if (result.error) { feedback(result.error); return; }
+  $('catalog-clean-original').src = result.original;
+  $('catalog-clean-preview').src = result.cleaned;
+  $('catalog-clean-feedback').textContent = '';
+  $('catalog-clean-dialog').showModal();
+  feedback('');
+});
+
+$('catalog-apply-cleanup').onclick = () => operate(async () => {
+  const result = await api().set_catalog_cleanup(current, catalogAngle, true);
+  if (result.error) { $('catalog-clean-feedback').textContent = result.error; return; }
+  selectedJob.cleanup_active = result.cleaned;
+  $('catalog-clean-dialog').close();
+  feedback(t('Limpieza aplicada a esta foto.', 'Cleanup applied to this photo.'));
+});
+
+$('catalog-use-original').onclick = () => operate(async () => {
+  const result = await api().set_catalog_cleanup(current, catalogAngle, false);
+  if (result.error) { feedback(result.error); return; }
+  selectedJob.cleanup_active = result.cleaned;
+  feedback(t('Se usará la foto original.', 'The original photo will be used.'));
+});
+
+$('catalog-shot').onchange = (event) => {
+  const shot = event.currentTarget.value;
+  void operate(async () => {
+    const result = await api().save_catalog_shot(current, catalogAngle, shot);
+    if (result.error) { feedback(result.error); return; }
+    selectedJob.shot = shot;
+    feedback(t('Encuadre guardado para esta foto.', 'Framing saved for this photo.'));
+  });
+};
 
 $('choose-catalog-background').onclick = () => operate(async () => {
   const response = await api().choose_catalog_background(current);
@@ -866,11 +920,6 @@ $('btn-generate').onclick = () => operate(async () => {
   else if (generator === 'chatgpt_web') feedback(await chatgptInstructions(result.staged_in, 'catalog', key));
   else feedback(t(`Archivos preparados en ${result.staged_in}. Cuando tengas la imagen, pulsa Elegir archivo de resultado.`,
     `Files prepared in ${result.staged_in}. When the image is ready, click Choose result file.`));
-  if (!result.has_lock_sheet) {
-    const status = $('job-feedback').textContent;
-    feedback([status, t('Este vestido usa una hoja de bloqueo provisional.',
-      'This dress uses a provisional garment specification.')].filter(Boolean).join(' '));
-  }
 });
 
 $('btn-import').onclick = () => operate(async () => {
@@ -1038,8 +1087,8 @@ window.addEventListener('pywebviewready', () => operate(async () => {
     $('empty-detail').textContent = t('Cierra esta ventana y vuelve a abrir DBLA.', 'Close this window and reopen DBLA.');
     return;
   }
-    await api().confirm_studio_ready?.();
-    try {
+  await api().confirm_studio_ready?.();
+  try {
     await scanCatalog();
   } finally {
     $('open-settings').disabled = false;

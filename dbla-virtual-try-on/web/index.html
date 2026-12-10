@@ -153,6 +153,22 @@
           <select id="generator" disabled></select>
           <p class="hint" id="generator-hint"></p>
         </details>
+        <details id="catalog-preparation" class="dress-options" hidden>
+          <summary data-es="Preparación opcional">Optional preparation</summary>
+          <div class="actions">
+            <button id="catalog-edit-details" class="button compact" type="button" data-es="Ficha del vestido">Dress details</button>
+            <button id="catalog-clean-photo" class="button compact" type="button" data-es="Limpiar foto seleccionada">Clean selected photo</button>
+            <button id="catalog-use-original" class="button compact" type="button" data-es="Quitar limpieza" hidden>Remove cleanup</button>
+          </div>
+          <p id="catalog-clean-status" class="hint" role="status" hidden></p>
+          <label class="field-label" for="catalog-shot" data-es="Encuadre de la foto seleccionada">Selected photo’s framing</label>
+          <select id="catalog-shot">
+            <option value="" data-es="Igual que la foto original">Match the original photo</option>
+            <option value="detail" data-es="Plano de detalle">Close-up</option>
+            <option value="partial" data-es="Vista parcial del vestido">Partial gown view</option>
+            <option value="full" data-es="Vestido completo">Full-length gown</option>
+          </select>
+        </details>
         <section class="catalog-background" id="catalog-library" hidden>
           <label class="catalog-background-picked">
             <input id="use-catalog-library" type="checkbox">
@@ -199,6 +215,8 @@
         <h2>Control de calidad</h2>
         <div class="measures" id="measures"></div>
         <p class="hint" id="review-hint">Los controles aparecerán al cargar un resultado.</p>
+        <p class="hint framing-warning" id="catalog-framing-warning" hidden
+          data-es="El resultado tiene otras proporciones. Compara el tamaño del vestido y dónde lo corta cada borde antes de aprobar.">The aspect ratio changed. Compare how large the dress appears and where each edge cuts it off before approving.</p>
         <fieldset id="dress-review-list" class="dress-review-list" hidden>
           <legend>Detalles para revisar</legend>
           <label><input type="checkbox"> Encuadre y distancia</label>
@@ -461,8 +479,43 @@
       <figure><figcaption>Original</figcaption><img id="series-source-image" alt=""></figure>
       <figure><figcaption>Resultado</figcaption><img id="series-result-image" alt=""></figure>
     </div>
+    <p id="series-framing-warning" class="hint framing-warning" hidden
+      data-es="Las proporciones cambiaron. Compara el tamaño del vestido y dónde lo corta cada borde.">The aspect ratio changed. Compare how large the dress appears and where each edge cuts it off.</p>
     <button id="catalog-series-regenerate-angle" class="button primary" type="button"></button>
     <form method="dialog"><menu><button class="button">Cerrar</button></menu></form>
+  </dialog>
+  <dialog id="catalog-details-dialog" class="settings-dialog" aria-labelledby="catalog-details-title">
+    <h2 id="catalog-details-title" data-es="Ficha del vestido">Dress details</h2>
+    <p class="hint" data-es="Anota lo que la IA debe conservar. Puedes dejar cualquier campo vacío.">Describe what the AI should preserve. You can leave any field blank.</p>
+    <form id="catalog-details-form">
+      <div class="catalog-details-fields">
+        <label><span data-es="Silueta">Silhouette</span><input name="silhouette" maxlength="1000"></label>
+        <label><span data-es="Escote">Neckline</span><input name="neckline" maxlength="1000"></label>
+        <label><span data-es="Tirantes o mangas">Straps or sleeves</span><input name="straps" maxlength="1000"></label>
+        <label><span data-es="Encaje y adornos">Lace and embellishments</span><input name="lace" maxlength="1000"></label>
+        <label><span data-es="Cola y bajo">Train and hem</span><input name="train" maxlength="1000"></label>
+        <label><span data-es="Acabado">Finish</span><input name="finish" maxlength="1000"></label>
+        <label><span data-es="Color">Color</span><input name="colour_hex" maxlength="1000"></label>
+      </div>
+      <p id="catalog-details-feedback" class="hint" role="status"></p>
+      <menu>
+        <button id="catalog-cancel-details" class="button" type="button" data-es="Cancelar">Cancel</button>
+        <button id="catalog-save-details" class="button primary" type="submit" data-es="Guardar ficha">Save details</button>
+      </menu>
+    </form>
+  </dialog>
+  <dialog id="catalog-clean-dialog" class="series-preview" aria-labelledby="catalog-clean-title">
+    <h2 id="catalog-clean-title" data-es="Revisar limpieza de la foto">Review photo cleanup</h2>
+    <p class="hint" data-es="Revisa el encaje, los bordes y la cola. La foto original seguirá marcando el encuadre.">Check the lace, edges, and train. The original photo still sets the framing.</p>
+    <div class="series-preview-images">
+      <figure><figcaption data-es="Original">Original</figcaption><img id="catalog-clean-original" alt=""></figure>
+      <figure><figcaption data-es="Con limpieza">With cleanup</figcaption><img id="catalog-clean-preview" alt=""></figure>
+    </div>
+    <p id="catalog-clean-feedback" class="hint" role="status"></p>
+    <form method="dialog"><menu>
+      <button class="button" data-es="Cancelar">Cancel</button>
+      <button id="catalog-apply-cleanup" class="button primary" type="button" data-es="Usar esta limpieza">Use this cleanup</button>
+    </menu></form>
   </dialog>
   <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-dialog-title">
     <div class="help-dialog-header">

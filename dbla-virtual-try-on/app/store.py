@@ -80,6 +80,10 @@ CREATE TABLE IF NOT EXISTS catalog_selections (
     key TEXT PRIMARY KEY,
     photo TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS catalog_framing (
+    photo TEXT PRIMARY KEY,
+    shot TEXT NOT NULL
+);
 """
 
 
@@ -184,6 +188,18 @@ class Store:
             row = conn.execute("SELECT choice FROM crop_choices WHERE sha256 = ?",
                                (sha256,)).fetchone()
         return row["choice"] if row else None
+
+    def catalog_shot(self, photo: str) -> str:
+        with closing(self._conn()) as conn:
+            row = conn.execute("SELECT shot FROM catalog_framing WHERE photo = ?", (photo,)).fetchone()
+            return row["shot"] if row else ""
+
+    def save_catalog_shot(self, photo: str, shot: str) -> None:
+        with closing(self._conn()) as conn, conn:
+            if shot:
+                conn.execute("INSERT OR REPLACE INTO catalog_framing VALUES (?, ?)", (photo, shot))
+            else:
+                conn.execute("DELETE FROM catalog_framing WHERE photo = ?", (photo,))
 
     def save_crop_choice(self, sha256: str, choice: str) -> None:
         with closing(self._conn()) as conn, conn:

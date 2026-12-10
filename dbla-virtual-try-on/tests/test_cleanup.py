@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 from PIL import Image
 
 from app.cleanup import GREY, isolate_on_grey
@@ -50,3 +51,12 @@ def test_nothing_is_written_to_the_source(tmp_path):
     before = SOURCE.read_bytes()
     isolate_on_grey(SOURCE, tmp_path / "out.png")
     assert SOURCE.read_bytes() == before
+
+
+def test_a_flat_photo_is_not_sent_to_segmentation(tmp_path):
+    source = tmp_path / "flat.png"
+    Image.new("RGB", (70, 120), "ivory").save(source)
+    output = tmp_path / "cleaned.png"
+    with pytest.raises(ValueError, match="too little contrast"):
+        isolate_on_grey(source, output)
+    assert not output.exists()

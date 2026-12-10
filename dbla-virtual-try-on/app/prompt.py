@@ -13,6 +13,10 @@ of this file that was arrived at by measurement rather than by reasoning.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
+from PIL import Image
+
 from app.locksheet import LockSheet
 from app.scanner import Job
 
@@ -31,20 +35,50 @@ your result. Do not decide where it ends, do not complete it, do not widen the f
 and do not zoom out."""
 
 CLOSING = """\
-Fine film grain across the whole frame, including her skin. Contact shadows where the \
-gown meets the ground. No watermark, no logo, no ring, no text anywhere in the image."""
+Fine film grain across the frame. Use contact shadows only where the ground is
+visible in the source. No watermark, no logo, no ring, no text anywhere in the image."""
 
 
-FRAME_LOCK = """FRAMING IS A PASS/FAIL REQUIREMENT. Match the designated garment
-photo's shot size, apparent camera distance, zoom, crop, and orientation. Keep the
-visible dress at the same scale and position in the frame. Match garment landmarks
-(straps, back opening, waist seam, hem) relative to the image edges.
+FRAME_LOCK = """FRAMING TAKES PRIORITY OVER SHOWING THE MODEL, DRESS OR LOCATION.
+Match the designated photo's shot size, apparent camera distance, zoom, crop,
+camera height and orientation. The visible dress must occupy the same portion of
+the frame. Align the same visible straps, neckline, back opening, waist seam and
+hem at the same relative positions. Each side of the frame must cut through the
+same parts as in the original. Keep full-length views full-length.
 A close-up must remain a close-up. For a cropped back bodice, show only the
 corresponding parts of the model and gown. Do not zoom out to reveal a head, feet,
 full skirt, hem, train or floor that the source crop does not show. Do not add
 margin or extend the frame. Apply skin, hair and anatomy instructions only within
 that crop. Compare the result with the garment photo before returning it. A full
 length view in place of a close-up fails."""
+
+SHOT_INSTRUCTIONS = {
+    "detail": "The operator marked this as a close-up. Show only the photographed section at the same close scale.",
+    "partial": "The operator marked this as a partial view. Keep exactly the same visible section and crop.",
+    "full": "The operator marked this as a full-length view. Match how much of the whole gown and train the source shows.",
+}
+
+
+def photo_dimensions(path: Path) -> tuple[int, int]:
+    with Image.open(path) as image:
+        width, height = image.size
+        return (height, width) if image.getexif().get(274) in {5, 6, 7, 8} else (width, height)
+
+
+def frame_format(dimensions: tuple[int, int], shot: str = "") -> str:
+    width, height = dimensions
+    proportions = f"Match the source's {width}:{height} aspect ratio and orientation. Do not add borders or padding."
+    return "\n".join(filter(None, (proportions, SHOT_INSTRUCTIONS.get(shot))))
+
+
+def aspect_ratio_changed(source: Path, result: Path) -> bool:
+    try:
+        width, height = photo_dimensions(source)
+        out_width, out_height = photo_dimensions(result)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False
+    source_ratio, result_ratio = width / height, out_width / out_height
+    return abs(source_ratio - result_ratio) > 0.05 * max(source_ratio, result_ratio)
 
 
 def _view_sentence(view: str) -> str:
@@ -67,26 +101,17 @@ def _view_sentence(view: str) -> str:
             "not turn her round and do not change the angle.")
 
 
-def build(job: Job, sheet: LockSheet, scene: str, source_is_cut: bool,
-          background_name: str | None = None, library_reference: str | None = None,
-          angle_reference: str | None = None) -> str:
-    """The whole instruction, in three blocks: garment lock, fail conditions, scene.
-
-    `source_is_cut` is answered by the operator, not by a check: four ways of detecting
-    it automatically were measured on the shop's photographs and none separated a cut
-    gown from an uncut one. See app/checks/artifacts.py.
-    """
+def garment_lock(sheet: LockSheet) -> str:
     lock = [
         "THE GOWN IS THE PRODUCT AND MUST NOT CHANGE. Keep every one of these exactly "
         "as photographed, at the same scale, in the same place:",
-        f"- silhouette: {sheet.silhouette}",
-        f"- neckline: {sheet.neckline}",
-        f"- straps: {sheet.straps}",
-        f"- lace and applique: {sheet.lace}",
-        f"- train and hem: {sheet.train}",
-        f"- finish: {sheet.finish}",
-        f"- colour: {sheet.colour_hex}",
     ]
+    for label, value in (("silhouette", sheet.silhouette), ("neckline", sheet.neckline),
+                         ("straps", sheet.straps), ("lace and applique", sheet.lace),
+                         ("train and hem", sheet.train), ("finish", sheet.finish),
+                         ("colour", sheet.colour_hex)):
+        if value:
+            lock.append(f"- {label}: {value}")
     if sheet.key_features:
         lock.append("- never obscure: " + ", ".join(sheet.key_features))
     lock.append("Invent no lace, no trim, no sleeves, no straps and no veil.")
@@ -96,6 +121,14 @@ def build(job: Job, sheet: LockSheet, scene: str, source_is_cut: bool,
             + ", ".join(sheet.unknowns)
             + ". Do not invent them, do not show them, and do not guess what they look "
               "like.")
+    return "\n".join(lock)
+
+
+def build(job: Job, sheet: LockSheet, scene: str, source_is_cut: bool,
+          background_name: str | None = None, library_reference: str | None = None,
+          angle_reference: str | None = None, dimensions: tuple[int, int] | None = None,
+          cleanup_reference: str | None = None, shot: str = "") -> str:
+    """Build a catalog prompt with the original photo as the camera authority."""
 
     setting = f"Setting: {scene}, soft natural light, no other people."
     if background_name:
@@ -110,23 +143,27 @@ def build(job: Job, sheet: LockSheet, scene: str, source_is_cut: bool,
     blocks = [
         f"Edit the provided photograph of this gown ({sheet.sku}): replace the dress "
         f"form with a real woman wearing it. {_view_sentence(sheet.view)}",
-        FRAME_LOCK,
-        "\n".join(lock),
+        FRAME_LOCK + ("\n" + frame_format(dimensions, shot) if dimensions else ""),
+        garment_lock(sheet),
         FAIL_CONDITIONS,
         setting,
     ]
-    if library_reference:
-        blocks.insert(1, (
-            f'PRIMARY DRESS REFERENCE: "{library_reference}" (attachment 1). '
-            "It shows the isolated gown and sets the required viewpoint and framing. "
-            "Use the garment photographs that follow only to confirm construction and details. "
-            "Preserve the primary reference viewpoint if the supporting photos show other sides."
-        ))
-    elif angle_reference:
+    if angle_reference:
         blocks.insert(1, (
             f'PRIMARY DRESS PHOTO: "{angle_reference}" (attachment 1). '
-            "Match this photo's angle, perspective and crop. Use the remaining dress "
-            "photos only to verify construction and details visible from this view."
+            "Use this original photo as the only camera and framing reference. "
+            "Use the other dress images only to verify construction and details visible in this crop."
+        ))
+    if library_reference:
+        blocks.insert(2, (
+            f'PRIMARY DRESS REFERENCE: "{library_reference}" (attachment 2). '
+            "This saved cutout supplies garment details only. Ignore its viewpoint, scale and framing."
+        ))
+    if cleanup_reference:
+        blocks.insert(2 if not library_reference else 3, (
+            f'CLEANED COPY: "{cleanup_reference}" (attachment {len(job.references)}). '
+            "Use it only to distinguish the gown from the workshop background. "
+            "Use the original to resolve any missing fabric or edges."
         ))
     if source_is_cut:
         blocks.append(NO_EXTENDING)

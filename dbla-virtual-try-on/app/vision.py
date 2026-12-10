@@ -17,6 +17,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from PIL import Image, ImageOps
 
 MASK_WIDTH = 600       # grabCut runs here, then the mask is scaled back
 BORDER_INSET = 0.04    # of each side: the rect grabCut starts from
@@ -29,6 +30,17 @@ def load(path: Path | str) -> np.ndarray:
     if image is None:
         raise FileNotFoundError(path)
     return image
+
+
+def upright_reference(source: Path, directory: Path) -> Path:
+    """Bake the camera orientation into pixels when a reference relies on EXIF."""
+    with Image.open(source) as image:
+        if image.getexif().get(274, 1) not in range(2, 9):
+            return source
+        corrected = directory / source.name
+        options = {"quality": 96, "subsampling": 0} if image.format == "JPEG" else {}
+        ImageOps.exif_transpose(image).save(corrected, format=image.format, **options)
+        return corrected
 
 
 def foreground_mask(image: np.ndarray) -> np.ndarray:
