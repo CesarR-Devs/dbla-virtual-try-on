@@ -29,6 +29,9 @@ function updateDownloadFolder(mode) {
   buttons.children[0].textContent = t('Copiar prompt', 'Copy prompt');
   buttons.children[1].textContent = t('Copiar ruta de guardado', 'Copy save path');
   buttons.children[2].textContent = t('Abrir carpeta de descarga', 'Open download folder');
+  buttons.children[3].textContent = t('Preparar de nuevo en Chrome', 'Prepare again in Chrome');
+  buttons.children[3].disabled = Boolean(pending.preparing);
+  buttons.children[4].textContent = t('Abrir fotos preparadas', 'Open prepared photos');
 }
 
 for (const mode of ['catalog', 'client', 'reference']) {
@@ -74,14 +77,35 @@ for (const mode of ['catalog', 'client', 'reference']) {
   };
   const buttons = document.createElement('div');
   buttons.className = 'download-actions';
-  buttons.append(copy, copyPath, open);
+  const retry = document.createElement('button');
+  retry.className = 'button compact';
+  retry.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending || pending.preparing) return;
+    const directory = pending.directory || pending.path.replace(/[\\/][^\\/]+$/, '');
+    show(await chatgptInstructions(directory, mode, pending.key, pending.apiMode));
+  };
+  const photos = document.createElement('button');
+  photos.className = 'button compact';
+  photos.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending) return;
+    try {
+      const result = await api().open_chatgpt_reference_folder(pending.apiMode, pending.key);
+      if (result.error) show(result.error);
+    } catch {
+      show(t('No se pudo abrir la carpeta de fotos.', 'Could not open the photo folder.'));
+    }
+  };
+  buttons.append(copy, copyPath, open, retry, photos);
   panel.append(document.createElement('strong'), document.createElement('code'), buttons);
 }
 
 async function chatgptInstructions(directory, mode, key = null, apiMode = mode) {
   const slash = directory.includes('\\') ? '\\' : '/';
   const download = directory + slash + 'descarga';
-  chatgptDownloads.set(mode, { key, path: download, apiMode });
+  const pending = { key, path: download, apiMode, directory, preparing: true };
+  chatgptDownloads.set(mode, pending);
   updateDownloadFolder(mode);
   const promptPath = directory + slash + 'prompt.txt';
   let copied = false;
@@ -92,10 +116,15 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode) 
     // The file remains available if the clipboard is temporarily busy.
   }
   let draft = { opened: false, attached: 0, prepared: false };
+  ({ catalog: feedback, client: clientFeedback, reference: referenceFeedback })[mode](
+    t('Abriendo ChatGPT y preparando las fotos…', 'Opening ChatGPT and preparing the photos…'));
   try {
     draft = await api().prepare_chatgpt_tab(apiMode, key);
   } catch {
     // The ordinary browser handoff is available if the connected session fails.
+  } finally {
+    pending.preparing = false;
+    updateDownloadFolder(mode);
   }
   const save = t('Guarda la imagen en la carpeta indicada para que DBLA la importe automáticamente.',
     'Save the image to the indicated folder and DBLA will import it automatically.');
@@ -107,18 +136,29 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode) 
       // The folder remains visible in the download panel.
     }
     return [
-      t(`ChatGPT está en esfuerzo Medio y tiene el prompt y ${draft.attached} fotos adjuntas. Revisa y pulsa Enviar.`,
-        `ChatGPT is set to Medium and has the prompt and ${draft.attached} attached photos. Review and click Send.`),
+      t(`El borrador tiene el prompt y ${draft.attached} fotos adjuntas. Revisa y pulsa Enviar.`,
+        `The draft has the full prompt and ${draft.attached} attached photos. Review and click Send.`),
+      draft.medium ? t('Esfuerzo Medio confirmado.', 'Medium effort confirmed.') :
+        t('Si tu selector muestra Medio, puedes elegirlo en Chrome.', 'If Medium is available, you can select it in Chrome.'),
       pathCopied ? t('Ruta de descarga copiada. Pégala con Ctrl+V al guardar.',
         'Download folder copied. Paste it with Ctrl+V when saving.') : '',
       save,
     ].filter(Boolean).join(' ');
   }
-  const opened = draft.opened || await api().open_chatgpt();
+  const opened = draft.opened || draft.step === 'busy' || await api().open_chatgpt().catch(() => false);
   const diagnosis = {
+    files: t('No se encontraron el prompt o las fotos del trabajo. Prepara la generación una vez más.',
+      'The job prompt or photos were missing. Prepare the generation again.'),
     connection: t('DBLA no pudo conectar con el Chrome dedicado.', 'DBLA could not connect to its dedicated Chrome.'),
     signin: t('Inicia sesión en el Chrome dedicado y vuelve a preparar el borrador.',
-      'Sign in in the dedicated Chrome and prepare the draft again.'),
+      'Sign in in the DBLA Chrome window, then click Prepare again in Chrome.'),
+    verify: t('Completa la verificación en Chrome y pulsa Preparar de nuevo en Chrome.',
+      'Complete the verification in Chrome, then click Prepare again in Chrome.'),
+    busy: t('Ya se está preparando otro borrador. Espera a que termine y vuelve a intentarlo.',
+      'Another draft is being prepared. Wait for it to finish, then try again.'),
+    page: t('ChatGPT tardó demasiado en cargar. Cuando se abra, puedes preparar el borrador de nuevo.',
+      'ChatGPT took too long to load. Once it opens, you can prepare the draft again.'),
+    prompt: t('DBLA no pudo confirmar que el prompt quedara escrito.', 'DBLA could not confirm the prompt was entered.'),
     composer: t('DBLA no encontró el cuadro de mensaje de ChatGPT.', 'DBLA could not find the ChatGPT composer.'),
     effort: t('DBLA no pudo confirmar el esfuerzo Medio en ChatGPT.',
       'DBLA could not confirm Medium reasoning effort in ChatGPT.'),
@@ -133,7 +173,7 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode) 
         `DBLA confirmed ${draft.attached} attachments. Check the draft and add any missing photos from ${directory}${slash}references.`)
       : t(`Adjunta las fotos de ${directory}${slash}references en orden numérico. Si ya hay un borrador, añade solo las que falten.`,
         `Attach the photos from ${directory}${slash}references in numeric order. If a draft is already open, add only any missing photos.`),
-    draft.step === 'attachments' ? '' : copied ? t('El prompt ya está copiado. Pégalo en ChatGPT con Ctrl+V.',
+    draft.prompt_ready ? '' : copied ? t('El prompt ya está copiado. Pégalo en ChatGPT con Ctrl+V.',
       'The prompt is copied. Paste it into ChatGPT with Ctrl+V.')
       : t(`Puedes reintentar con Copiar prompt o abrir ${promptPath}.`,
         `You can retry with Copy prompt or open ${promptPath}.`),

@@ -746,6 +746,17 @@ class Api(DressViewsApi, HubApi):
             return {"error": "No se pudo abrir el Explorador. / Could not open File Explorer."}
         return {"path": str(directory)}
 
+    def open_chatgpt_reference_folder(self, mode: str, key: str | None = None) -> dict:
+        download = self._chatgpt_download_folder(mode, key)
+        directory = download.parent / "references" if download else None
+        if directory is None or not directory.is_dir():
+            return {"error": "No se encontraron las fotos. / The reference photos were not found."}
+        try:
+            os.startfile(directory)
+        except (AttributeError, OSError):
+            return {"error": "No se pudo abrir la carpeta. / Could not open the folder."}
+        return {"path": str(directory)}
+
     def copy_chatgpt_prompt(self, mode: str, key: str | None = None) -> dict:
         directory = self._chatgpt_download_folder(mode, key)
         if directory is None:

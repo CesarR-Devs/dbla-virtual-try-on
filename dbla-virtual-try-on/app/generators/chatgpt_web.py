@@ -1,109 +1,169 @@
-"""Prepare an ordered image job for the user's own ChatGPT browser session."""
+"""Prepare a ChatGPT draft in the operator's dedicated Chrome profile."""
 import json
 import re
 import shutil
+from contextlib import suppress
+from threading import Lock
 from pathlib import Path
 from urllib.parse import urlparse
 
 from PIL import Image, ImageOps
 
-from app.chrome_connection import start_dedicated_chrome
+from app.chrome_connection import chrome_path, start_chatgpt_chrome
 from app.generators import GenResult
-from app.generators.chrome import CDP_PORT
 
 DOWNLOAD_DIR = "descarga"
 CHATGPT_URL = "https://chatgpt.com/"
 
-COMPOSER = "#prompt-textarea, [contenteditable=true][role=textbox][aria-multiline=true]"
-PHOTO_INPUT = re.compile(r"^(attach photos|adjuntar fotos)$", re.I)
-ATTACH = "button[data-testid='composer-plus-btn'], button[aria-label*='attach' i], button[aria-label*='adjuntar' i], button[aria-label*='añadir archivos' i]"
-UPLOAD = re.compile(r"add photos|upload (?:from|files)|añadir fotos|agregar fotos|subir archivos", re.I)
-LOGIN = re.compile(r"^(log in|sign in|iniciar sesión)$", re.I)
-MODEL_PICKER = re.compile(r"^(select chatgpt model|seleccionar modelo de chatgpt)$", re.I)
+COMPOSER = (
+    "#prompt-textarea, [data-testid='prompt-textarea'], div.ProseMirror[contenteditable=true], "
+    "[contenteditable=true][role=textbox][aria-multiline=true]"
+)
+PHOTO_INPUT = re.compile(r"attach (?:photos|files)|adjuntar (?:fotos|archivos)|upload (?:photos|files)", re.I)
+ATTACH = (
+    "button[data-testid='composer-plus-btn'], button[data-testid='attach-button'], "
+    "button[aria-label*='attach' i], button[aria-label*='adjuntar' i], "
+    "button[aria-label*='añadir archivos' i], button[aria-label*='add files' i]"
+)
+UPLOAD = re.compile(r"add (?:photos|files)|upload (?:from|files|photos)|añadir (?:fotos|archivos)|agregar (?:fotos|archivos)|subir archivos", re.I)
+LOGIN = re.compile(r"^(?:log in|sign in|iniciar sesi[oó]n|connexion|se connecter|accedi)$", re.I)
+MODEL_PICKER = re.compile(r"select (?:a )?(?:chatgpt )?model|seleccionar (?:el )?modelo", re.I)
 MEDIUM = re.compile(r"\b(?:medium|medio)\b", re.I)
+PREPARE_LOCK = Lock()
+
+
+def _access_state(page) -> str:
+    if urlparse(page.url).hostname != "chatgpt.com":
+        return "signin"
+    if page.locator("iframe[src*='challenges.cloudflare.com'], iframe[src*='captcha']").filter(visible=True).count():
+        return "verify"
+    login = page.get_by_role("button", name=LOGIN).or_(page.get_by_role("link", name=LOGIN))
+    return "signin" if login.filter(visible=True).count() else ""
 
 
 def fill_chatgpt_draft(staging: Path) -> dict:
-    """Attach a job and fill the composer in a new tab. The operator submits it."""
+    """Prepare, but never submit, a draft. Report the step and confirmed photos."""
+    result = dict(opened=False, attached=0, prepared=False, prompt_ready=False, medium=False, step="files")
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
-        return {"opened": False, "attached": 0, "prepared": False, "step": "playwright"}
-
-    opened = False
-    attached = 0
-    step = "files"
+        return {**result, "step": "playwright"}
+    if not PREPARE_LOCK.acquire(blocking=False):
+        return {**result, "step": "busy"}
     try:
         prompt = (staging / "prompt.txt").read_text(encoding="utf-8")
         files = sorted(path for path in (staging / "references").iterdir()
                        if path.is_file() and path.suffix.lower() in {".jpg", ".png"})
         if not files or not prompt.strip():
-            return {"opened": False, "attached": 0, "prepared": False}
-        step = "connection"
-        if not start_dedicated_chrome(CDP_PORT):
-            return {"opened": False, "attached": 0, "prepared": False, "step": step}
+            return result
+        result["step"] = "connection"
+        port = start_chatgpt_chrome()
+        if not port:
+            return result
         with sync_playwright() as playwright:
-            browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}", timeout=2500)
-            page = browser.contexts[0].new_page()
-            opened = True
-            step = "page"
-            page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=15000)
-            if urlparse(page.url).hostname != "chatgpt.com":
-                return {"opened": opened, "attached": attached, "prepared": False, "step": "signin"}
-            if page.get_by_role("button", name=LOGIN).or_(
-                page.get_by_role("link", name=LOGIN)
-            ).filter(visible=True).count():
-                return {"opened": opened, "attached": attached, "prepared": False, "step": "signin"}
-            step = "composer"
-            composer = page.locator(COMPOSER).filter(visible=True).first
-            composer.wait_for(state="visible", timeout=10000)
-            step = "effort"
-            _set_medium_effort(page)
-            step = "prompt"
-            composer.fill(prompt, timeout=5000)
-            step = "attachments"
-            for path in files:
-                _attach_draft_image(page, path)
-                attached += 1
+            browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{port}", timeout=6500)
+            context = browser.contexts[0]
+            page = next((item for item in context.pages if item.url == "about:blank"), None) or context.new_page()
+            result.update(opened=True, step="page")
+            page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=20000)
+            page.bring_to_front()
+            result["step"] = _access_state(page) or "composer"
+            if result["step"] != "composer":
+                return result
+            try:
+                _fill_composer(page, prompt, files, result)
+            except Error:
+                result["step"] = _access_state(page) or result["step"]
     except (Error, IndexError, OSError, ValueError):
-        return {"opened": opened, "attached": attached, "prepared": False, "step": step}
-    return {"opened": opened, "attached": attached, "prepared": True}
+        return result
+    finally:
+        PREPARE_LOCK.release()
+    return result
 
 
-def _set_medium_effort(page) -> None:
-    picker = page.get_by_role("button", name=MODEL_PICKER).filter(visible=True).first
-    picker.click(timeout=4000)
-    menu = page.get_by_role("menu").filter(visible=True).last
-    status = menu.get_by_role("status").first
-    label = status.inner_text(timeout=4000)
-    if not MEDIUM.search(label):
-        power = menu.locator("[data-reasoning-slider=true]")
-        if re.search(r"\b(?:low|bajo)\b|\b1\s*(?:of|de)\s*3\b", label, re.I):
-            power.press("ArrowRight", timeout=4000)
-        elif re.search(r"\b(?:high|alto)\b|\b3\s*(?:of|de)\s*3\b", label, re.I):
-            power.press("ArrowLeft", timeout=4000)
-        else:
-            raise ValueError("Unknown reasoning effort")
-        menu.get_by_role("status").filter(has_text=MEDIUM).wait_for(state="attached", timeout=4000)
-    picker.press("Escape", timeout=4000)
+def _fill_composer(page, prompt, files, result):
+    composer = page.locator(COMPOSER).filter(visible=True).first
+    composer.wait_for(state="visible", timeout=18000)
+    result["step"] = "prompt"
+    composer.fill(prompt, timeout=5000)
+    result.update(prompt_ready=True, step="attachments")
+    for path in files:
+        _attach_draft_image(page, path)
+        result["attached"] += 1
+    result["step"] = "prompt"
+    # Recent composers may rerender during an upload. Restore the full prompt if needed.
+    composer.fill(prompt, timeout=5000)
+    result["medium"] = _try_medium(page)
+    result.update(prepared=True, step="ready")
+
+
+def _try_medium(page) -> bool:
+    from playwright.sync_api import Error
+
+    picker = page.get_by_role("button", name=MODEL_PICKER).or_(
+        page.locator("button[data-testid='model-switcher-dropdown-button']")
+    ).filter(visible=True).first
+    if not picker.count():
+        return False
+    try:
+        picker.click(timeout=1300)
+        menu = page.get_by_role("menu").filter(visible=True).last
+        status = menu.get_by_role("status").first
+        if status.count():
+            label = status.inner_text(timeout=900)
+            if MEDIUM.search(label):
+                return True
+            slider = menu.locator("[data-reasoning-slider=true], [role=slider]").first
+            if re.search(r"\b(?:low|bajo)\b|\b1\s*(?:of|de)\s*3\b", label, re.I):
+                slider.press("ArrowRight", timeout=1000)
+            elif re.search(r"\b(?:high|alto)\b|\b3\s*(?:of|de)\s*3\b", label, re.I):
+                slider.press("ArrowLeft", timeout=1000)
+            return bool(MEDIUM.search(status.inner_text(timeout=900)))
+        medium = menu.get_by_text(re.compile(r"^(medium|medio)$", re.I)).filter(visible=True).first
+        if medium.count():
+            medium.click(timeout=1000)
+            return True
+    except Error:
+        pass
+    finally:
+        with suppress(Error):
+            page.keyboard.press("Escape")
+    return False
 
 
 def _attach_draft_image(page, path: Path) -> None:
-    file_input = page.get_by_label(PHOTO_INPUT).and_(page.locator("input[type=file][multiple]"))
-    if file_input.count() == 1:
-        file_input.set_input_files(str(path), timeout=4000)
+    from playwright.sync_api import TimeoutError
+
+    form = page.locator("form").filter(has=page.locator(COMPOSER)).last
+    scoped = form if form.count() else None
+    previews = scoped.locator("img[src^='blob:'], img[src^='data:image/']") if scoped is not None else None
+    new_preview = previews.nth(previews.count()) if previews is not None else None
+    inputs = page.locator("input[type=file]:not([disabled])")
+    labeled = page.get_by_label(PHOTO_INPUT).and_(inputs)
+    form_inputs = scoped.locator("input[type=file]:not([disabled])") if scoped is not None else None
+    image_inputs = inputs.and_(page.locator("input[accept*='image'], input[accept*='.jpg']"))
+    direct = next((option for option in (labeled, form_inputs, image_inputs)
+                   if option is not None and option.count() == 1), None)
+    if direct is not None:
+        direct.set_input_files(str(path), timeout=4500)
     else:
-        page.locator(ATTACH).or_(page.get_by_role("button", name=re.compile(
-            r"^add (?:files|photos)", re.I
-        ))).filter(visible=True).first.click(timeout=4000)
-        with page.expect_file_chooser(timeout=4000) as chooser:
-            page.get_by_text(UPLOAD).filter(visible=True).first.click(timeout=4000)
-        chooser.value.set_files(str(path))
+        attach = page.locator(ATTACH).or_(page.get_by_role("button", name=UPLOAD)).filter(visible=True).first
+        try:
+            # Some widths open a file chooser directly, others reveal an upload menu.
+            with page.expect_file_chooser(timeout=1000) as chooser:
+                attach.click(timeout=2600)
+        except TimeoutError:
+            picker = page.get_by_text(UPLOAD).filter(visible=True).first
+            with page.expect_file_chooser(timeout=5000) as chooser:
+                picker.click(timeout=4500)
+        chooser.value.set_files(str(path), timeout=4500)
     filename = json.dumps(path.name, ensure_ascii=False)
     chip = page.get_by_text(path.name, exact=True).or_(page.locator(
         f"[title={filename}], [aria-label*={filename}], img[alt={filename}]"
     ))
-    chip.filter(visible=True).first.wait_for(state="visible", timeout=12000)
+    if new_preview is not None:
+        chip = chip.or_(new_preview)
+    chip.filter(visible=True).first.wait_for(state="visible", timeout=14000)
 
 
 class ChatGPTWebGenerator:
@@ -123,6 +183,10 @@ class ChatGPTWebGenerator:
             with Image.open(reference) as image:
                 names.append(self._attachment_name(reference, index, image.format))
         return names
+
+    async def health_check(self) -> bool:
+        """Staging is available when Chrome is installed. Sign-in is checked on use."""
+        return chrome_path() is not None
 
     def generate(self, prompt: str, references: list[Path], out: Path) -> GenResult:
         directory = self.staging / "references"

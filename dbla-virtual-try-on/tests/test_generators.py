@@ -40,6 +40,10 @@ def test_chatgpt_web_in_catalog_stages_a_fresh_job_and_opens_public_page(tree, m
     assert not result["image"]
     assert (Path(result["staged_in"]) / "prompt.txt").is_file()
     assert api.open_job("set/E2343")["state"] == "NEW"
+    prepared = []
+    monkeypatch.setattr("app.window.fill_chatgpt_draft", lambda folder: prepared.append(folder) or {"prepared": True})
+    assert api.prepare_chatgpt_tab("catalog", "set/E2343") == {"prepared": True}
+    assert prepared == [Path(result["staged_in"])]
     assert api.import_chatgpt_download("catalog", "set/E2343") == {"pending": True}
     download = Path(result["staged_in"]) / "descarga" / "finished.png"
     explored = []
