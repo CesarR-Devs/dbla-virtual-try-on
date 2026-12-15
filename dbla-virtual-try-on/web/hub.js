@@ -511,7 +511,9 @@
         busy: 'Another ChatGPT draft is being prepared. Try again when it finishes.',
         ready: 'Check the photos and prompt in Chrome, then click Send.',
       }[result.browser.step] || 'Try opening the draft again, or open the job files to attach the photos and paste the prompt yourself.';
-      notice(status + ' Save the result to ' + result.download + ' or import it manually.');
+      notice(status + (result.browser.automatic_download
+        ? ' Keep the tab open for automatic download.'
+        : ' Save the result to ' + result.download + ' or import it manually.'));
     }
     else if (result.staged) {
       if (client.generation.engine === 'chatgpt_web') {

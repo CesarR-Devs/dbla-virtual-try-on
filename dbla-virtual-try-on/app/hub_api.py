@@ -210,7 +210,7 @@ class HubApi:
             if action == "copy_download_path":
                 self._copy_to_clipboard(download.encode("utf-8"))
                 return {"copied_path": True}
-            browser = fill_chatgpt_draft(directory)
+            browser = fill_chatgpt_draft(directory, self.settings.chatgpt_chrome_profile)
             if not browser["opened"] and browser.get("step") in {"playwright", "connection", "page"}:
                 browser["opened"] = self.open_chatgpt()
             if browser["prepared"]:

@@ -87,6 +87,7 @@ class Api(DressViewsApi, HubApi):
         self._base_settings = settings
         self._config_path: Path | None = None
         self._close_after_update = None
+        self._clipboard_panel = None
         self._preferences = Preferences(settings.work, settings.default_language)
         folders = self._preferences.folders()
         self.settings = replace(settings, **{key: Path(value) for key, value in folders.items()},
@@ -827,11 +828,50 @@ class Api(DressViewsApi, HubApi):
         except (OSError, webbrowser.Error):
             return False
 
+    def connect_chrome(self) -> dict:
+        from app.generators.chatgpt_web import open_connected_chrome
+        return open_connected_chrome(self.settings.chatgpt_chrome_profile)
+
+    def extension_folder(self) -> dict:
+        from app.chrome_bridge import EXTENSION, bridge
+        if not hasattr(bridge, "server"):
+            return {"error": "DBLA Chrome connection unavailable."}
+        os.startfile(EXTENSION)
+        return {"path": str(EXTENSION)}
+
+    def _close_clipboard_panel(self):
+        panel, self._clipboard_panel = self._clipboard_panel, None
+        if panel:
+            panel.destroy()
+
+    def show_clipboard_panel(self, mode: str, key: str | None = None) -> dict:
+        import webview
+        from app.clipboard_panel import ClipboardPanel
+
+        directory = self._chatgpt_download_folder(mode, key)
+        if not directory:
+            return {"error": "No active job."}
+        self._close_clipboard_panel()
+        actions = ClipboardPanel(self, mode, key, directory)
+        panel = webview.create_window(
+            "DBLA · ChatGPT", str(Path(__file__).resolve().parent.parent / "web" / "clipboard.html"),
+            js_api=actions, width=362, height=230, min_size=(340, 220), on_top=True,
+            focus=False, background_color="#f7f5f1",
+        )
+        self._clipboard_panel = panel
+
+        def closed():
+            if self._clipboard_panel is panel:
+                self._clipboard_panel = None
+
+        panel.events.closed += closed
+        return {"opened": True}
+
     def prepare_chatgpt_tab(self, mode: str, key: str | None = None) -> dict:
         directory = self._chatgpt_download_folder(mode, key)
         if directory is None:
             return {"opened": False, "attached": 0, "prepared": False}
-        return fill_chatgpt_draft(directory.parent)
+        return fill_chatgpt_draft(directory.parent, self.settings.chatgpt_chrome_profile)
 
     def _chatgpt_download_folder(self, mode: str, key: str | None) -> Path | None:
         if mode == "catalog" and key in self._jobs:
@@ -871,6 +911,28 @@ class Api(DressViewsApi, HubApi):
         except (AttributeError, OSError):
             return {"error": "No se pudo abrir la carpeta. / Could not open the folder."}
         return {"path": str(directory)}
+
+    def copy_chatgpt_photos(self, mode: str, key: str | None = None) -> dict:
+        directory = self._chatgpt_download_folder(mode, key)
+        if directory is None:
+            return {"error": "No hay trabajo activo. / No active job."}
+        try:
+            photos = sorted(str(path.resolve()) for path in (directory.parent / "references").iterdir()
+                            if path.is_file() and path.suffix.lower() in {".jpg", ".png"})
+            if not photos:
+                return {"error": "No hay fotos preparadas. / No prepared photos."}
+            subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command",
+                 "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Windows.Forms; "
+                 "$files = New-Object System.Collections.Specialized.StringCollection; "
+                 "$files.AddRange([string[]](ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd()))); "
+                 "[Windows.Forms.Clipboard]::SetFileDropList($files)"],
+                input=json.dumps(photos).encode("ascii"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, timeout=8,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return {"error": "No se pudieron copiar las fotos. / Could not copy photos."}
+        return {"count": len(photos)}
 
     def copy_chatgpt_prompt(self, mode: str, key: str | None = None) -> dict:
         directory = self._chatgpt_download_folder(mode, key)
@@ -922,7 +984,7 @@ class Api(DressViewsApi, HubApi):
             if len(images) > 1:
                 return {"error": "Hay varias descargas. Elige el archivo exacto. / Multiple downloads. Choose the exact file."}
             if not images:
-                return {"pending": True}
+                return {"pending": True, "manual": True} if (directory / ".manual").exists() else {"pending": True}
             source = images[0]
             if mode == "series":
                 result = self._import_catalog_series_angle(self._angle_series[key], source)

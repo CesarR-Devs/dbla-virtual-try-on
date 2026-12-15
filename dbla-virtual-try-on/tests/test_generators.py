@@ -1,8 +1,10 @@
 import base64
 import json
 import shutil
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import Mock
 from urllib.error import HTTPError
 
 from PIL import Image
@@ -15,6 +17,30 @@ from app.generators.openai_images import OpenAIImageGenerator
 from app.window import Api
 
 EVIDENCE = Path(__file__).resolve().parent.parent / "docs" / "evidencia" / "referencias"
+
+
+def test_existing_verification_tab_is_preserved(monkeypatch):
+    from app.generators import chatgpt_web
+
+    page = Mock(url="https://chatgpt.com/")
+    page.title.return_value = "Un momento…"
+    context = Mock(pages=[page])
+    monkeypatch.setattr(chatgpt_web, "_available_composer", lambda *_: None)
+    assert chatgpt_web._existing_tab(context, "prompt") == (page, "verify")
+    context.new_page.assert_not_called()
+    page.reload.assert_not_called()
+    page.goto.assert_not_called()
+
+
+def test_existing_chrome_window_prevents_second_launch(monkeypatch, tmp_path):
+    from app import chrome_connection
+
+    launch = Mock()
+    monkeypatch.setattr(chrome_connection, "chrome_path", lambda: Path("chrome.exe"))
+    monkeypatch.setattr(chrome_connection, "chatgpt_window", lambda: 42)
+    monkeypatch.setattr(chrome_connection.subprocess, "Popen", launch)
+    assert chrome_connection.start_chatgpt_chrome(tmp_path) is None
+    launch.assert_not_called()
 
 
 def test_chatgpt_web_prepares_ordered_references_without_a_key(tmp_path, monkeypatch):
@@ -33,7 +59,8 @@ def test_chatgpt_web_prepares_ordered_references_without_a_key(tmp_path, monkeyp
 
 
 def test_chatgpt_web_in_catalog_stages_a_fresh_job_and_opens_public_page(tree, monkeypatch):
-    api = Api(tree.settings)
+    profile = tree.settings.work / "dedicated-chrome"
+    api = Api(replace(tree.settings, chatgpt_chrome_profile=profile))
     assert "chatgpt_web" in api.available_generators()
     result = api.generate("set/E2343", engine="chatgpt_web")
     assert result["generator"] == "chatgpt_web"
@@ -41,9 +68,13 @@ def test_chatgpt_web_in_catalog_stages_a_fresh_job_and_opens_public_page(tree, m
     assert (Path(result["staged_in"]) / "prompt.txt").is_file()
     assert api.open_job("set/E2343")["state"] == "NEW"
     prepared = []
-    monkeypatch.setattr("app.window.fill_chatgpt_draft", lambda folder: prepared.append(folder) or {"prepared": True})
+    def prepare_draft(folder, browser_profile):
+        prepared.append((folder, browser_profile))
+        return {"prepared": True}
+
+    monkeypatch.setattr("app.window.fill_chatgpt_draft", prepare_draft)
     assert api.prepare_chatgpt_tab("catalog", "set/E2343") == {"prepared": True}
-    assert prepared == [Path(result["staged_in"])]
+    assert prepared == [(Path(result["staged_in"]), profile)]
     assert api.import_chatgpt_download("catalog", "set/E2343") == {"pending": True}
     download = Path(result["staged_in"]) / "descarga" / "finished.png"
     explored = []

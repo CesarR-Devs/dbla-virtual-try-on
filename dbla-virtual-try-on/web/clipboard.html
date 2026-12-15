@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>DBLA · ChatGPT</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 16px; background: #f7f5f1; color: #34332e; font: 14px 'Segoe UI', sans-serif }
+  strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  div { display: flex; gap: 8px; margin: 12px 0 }
+  button { flex: 1; padding: 11px 6px; border: 1px solid #aba69b; border-radius: 8px;
+    font: 600 14px 'Segoe UI', sans-serif; background: white; color: inherit; cursor: pointer }
+  button:hover { border-color: #294f47 }
+  button.next { background: #294f47; color: white }
+  #path { font-size: 13px; padding: 4px 0; background: transparent; border: none; text-decoration: underline }
+  p { margin: 6px 0; line-height: 1.35; min-height: 36px }
+</style>
+<strong id="name"></strong>
+<div><button id="prompt" class="next"></button><button id="photos"></button></div>
+<p role="status"></p>
+<button id="path"></button>
+<script>
+addEventListener('pywebviewready', async () => {
+  const api = window.pywebview.api;
+  const details = await api.details();
+  const es = details.language === 'es';
+  document.documentElement.lang = es ? 'es' : 'en';
+  const status = document.querySelector('p');
+  document.querySelector('strong').textContent = details.name;
+  const labels = es ? ['Copiar prompt', 'Copiar fotos', 'Copiar ruta de guardado']
+                    : ['Copy prompt', 'Copy photos', 'Copy save path'];
+  status.textContent = es ? 'Copia cada elemento y pégalo en ChatGPT con Ctrl+V.' :
+    'Copy each item and paste it into ChatGPT with Ctrl+V.';
+  const buttons = [...document.querySelectorAll('button')];
+  for (const [index, button] of buttons.entries()) {
+    button.textContent = labels[index];
+    button.onclick = async () => {
+      buttons.forEach(item => item.disabled = true);
+      try {
+        const result = await api.copy(button.id);
+        if (result.expired) {
+          status.textContent = es ? 'Este trabajo ya terminó.' : 'This job is no longer active.';
+          return;
+        }
+        if (result.error) throw new Error();
+        status.textContent = index === 2
+          ? (es ? 'Pega la ruta al guardar la imagen.' : 'Paste the path when saving the image.')
+          : (es ? 'Listo. Pega en ChatGPT con Ctrl+V.' : 'Copied. Paste into ChatGPT with Ctrl+V.');
+        buttons.forEach((item, i) => item.classList.toggle('next', index === 0 && i === 1));
+      } catch {
+        status.textContent = es ? 'Vuelve a intentar la copia.' : 'Could not copy. Try again.';
+      } finally {
+        buttons.forEach(item => item.disabled = false);
+      }
+    };
+  }
+});
+</script>
+</html>

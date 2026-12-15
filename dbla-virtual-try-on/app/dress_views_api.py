@@ -108,7 +108,8 @@ class DressViewsApi:
                 self._views.save(directory, data)
                 reply = {"project": data, "staged": str(run)}
                 if engine == "chatgpt_web":
-                    reply.update(browser=fill_chatgpt_draft(run), download=str(download))
+                    reply.update(browser=fill_chatgpt_draft(run, self.settings.chatgpt_chrome_profile),
+                                 download=str(download))
                     try:
                         self._copy_to_clipboard(str(download).encode("utf-8"))
                     except (OSError, subprocess.SubprocessError):

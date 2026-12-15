@@ -4,13 +4,16 @@ import json
 import re
 import shutil
 from contextlib import suppress
-from threading import Lock
+from threading import Lock, Thread
 from pathlib import Path
 from urllib.parse import urlparse
+from uuid import uuid4
 
 from PIL import Image, ImageOps
 
-from app.chrome_connection import chrome_path, start_chatgpt_chrome
+from app.chrome_connection import chrome_path, focus_chatgpt_window, start_chatgpt_chrome
+from app.chrome_bridge import bridge
+from app.generators.chatgpt_download import watch_result
 from app.generators import GenResult
 
 DOWNLOAD_DIR = "descarga"
@@ -20,7 +23,8 @@ COMPOSER = (
     "#prompt-textarea, [data-testid='prompt-textarea'], div.ProseMirror[contenteditable=true], "
     "[contenteditable=true][role=textbox][aria-multiline=true]"
 )
-PHOTO_INPUT = re.compile(r"attach (?:photos|files)|adjuntar (?:fotos|archivos)|upload (?:photos|files)", re.I)
+PHOTO_INPUT = re.compile(r"^(?:attach photos|adjuntar fotos|upload photos)$", re.I)
+FILE_INPUT = re.compile(r"^(?:attach files|adjuntar archivos|upload files)$", re.I)
 ATTACH = (
     "button[data-testid='composer-plus-btn'], button[data-testid='attach-button'], "
     "button[aria-label*='attach' i], button[aria-label*='adjuntar' i], "
@@ -31,6 +35,8 @@ LOGIN = re.compile(r"^(?:log in|sign in|iniciar sesi[oó]n|connexion|se connecte
 MODEL_PICKER = re.compile(r"select (?:a )?(?:chatgpt )?model|seleccionar (?:el )?modelo", re.I)
 MEDIUM = re.compile(r"\b(?:medium|medio)\b", re.I)
 PREPARE_LOCK = Lock()
+
+
 SEND = "button[data-testid='send-button'], button#composer-submit-button, button[aria-label='Send prompt'], button[aria-label='Enviar mensaje']"
 ENABLED_BUTTON = "button:enabled:not([aria-disabled='true'])"
 PREVIEWS = "img[src^='blob:'], img[src^='data:image/']"
@@ -39,18 +45,87 @@ PREVIEWS = "img[src^='blob:'], img[src^='data:image/']"
 def _access_state(page) -> str:
     if urlparse(page.url).hostname != "chatgpt.com":
         return "signin"
-    if page.locator("iframe[src*='challenges.cloudflare.com'], iframe[src*='captcha']").filter(visible=True).count():
+    if page.title().lower().startswith(("un momento", "just a moment")) or page.locator(
+        "iframe[src*='challenges.cloudflare.com'], iframe[src*='captcha']"
+    ).filter(visible=True).count():
         return "verify"
     login = page.get_by_role("button", name=LOGIN).or_(page.get_by_role("link", name=LOGIN))
     return "signin" if login.filter(visible=True).count() else ""
 
 
-def fill_chatgpt_draft(staging: Path) -> dict:
-    """Prepare, but never submit, a draft. Report the step and confirmed photos."""
-    result = dict(opened=False, attached=0, prepared=False, prompt_ready=False, medium=False, step="files")
+def _available_composer(context, prompt):
+    """Reuse a loaded home tab only when it is empty or contains this exact prompt."""
+    from playwright.sync_api import Error
+
+    expected = " ".join(prompt.split())
+    for page in reversed(context.pages):
+        with suppress(Error):
+            url = urlparse(page.url)
+            if url.hostname != "chatgpt.com" or url.path != "/" or _access_state(page):
+                continue
+            editor = page.locator(COMPOSER).filter(visible=True).first
+            if not editor.is_visible():
+                continue
+            form = page.locator("form").filter(has=editor)
+            if not form.count() or form.locator("img, [data-testid*='attachment'], [data-testid*='file-chip']").count():
+                continue
+            if " ".join(editor.inner_text(timeout=1200).split()) in ("", expected):
+                return page
+    return None
+
+
+def _existing_tab(context, prompt):
+    """Prefer a usable composer, then preserve any pending login, check or draft."""
+    page = _available_composer(context, prompt)
+    if page:
+        return page, ""
+    for page in reversed(context.pages):
+        url = urlparse(page.url)
+        if url.hostname in {"auth.openai.com", "auth0.openai.com"}:
+            return page, "signin"
+        if url.hostname == "chatgpt.com":
+            state = _access_state(page)
+            if state or url.path == "/":
+                return page, state or "occupied"
+    return None, ""
+
+
+def open_connected_chrome(profile: Path | None) -> dict:
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
+        return {"step": "playwright"}
+    try:
+        port = start_chatgpt_chrome(profile, explicit=True)
+        if not port:
+            return {"step": "connection"}
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{port}", timeout=6500)
+            context = browser.contexts[0]
+            page, state = _existing_tab(context, "")
+            if not page:
+                page = next((p for p in context.pages if p.url == "about:blank"), None) or context.new_page()
+                page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=20000)
+            page.bring_to_front()
+            return {"step": state or _access_state(page) or "ready"}
+    except (Error, OSError, IndexError):
+        return {"step": "connection"}
+
+
+def fill_chatgpt_draft(staging: Path, profile: Path | None = None) -> dict:
+    """Prepare, but never submit, a draft. Report the step and confirmed photos."""
+    result = dict(opened=False, attached=0, prepared=False, prompt_ready=False, medium=False, step="files")
+    try:
+        extension = bridge.prepare(staging)
+        if extension:
+            return extension
+    except OSError:
+        return result
+    try:
+        from playwright.sync_api import Error, sync_playwright
+    except ImportError:
+        if focus_chatgpt_window():
+            return {**result, "opened": True, "step": "existing"}
         return {**result, "step": "playwright"}
     if not PREPARE_LOCK.acquire(blocking=False):
         return {**result, "step": "busy"}
@@ -61,51 +136,74 @@ def fill_chatgpt_draft(staging: Path) -> dict:
         if not files or not prompt.strip():
             return result
         result["step"] = "connection"
-        port = start_chatgpt_chrome()
+        port = start_chatgpt_chrome(profile)
         if not port:
+            if focus_chatgpt_window():
+                return {**result, "opened": True, "step": "existing"}
             return result
         with sync_playwright() as playwright:
             browser = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{port}", timeout=6500)
             context = browser.contexts[0]
             result.update(opened=True, step="page")
             job_token = hashlib.sha256(str(staging.resolve()).encode("utf-8")).hexdigest()
-            page, existing = _draft_page(context, job_token)
-            if not existing:
+            page, existing = _draft_page(context, job_token, create=False)
+            if not page:
+                page, state = _existing_tab(context, prompt)
+                if state:
+                    if state in {"verify", "signin"} and focus_chatgpt_window():
+                        return {**result, "step": "existing"}
+                    page.bring_to_front()
+                    return {**result, "step": state}
+            if page is None:
+                if focus_chatgpt_window():
+                    return {**result, "step": "existing"}
+                page = next((item for item in context.pages if item.url == "about:blank"), None) or context.new_page()
                 page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=20000)
             page.bring_to_front()
+            # Let ChatGPT restore the session before interpreting a transient login button.
+            if urlparse(page.url).hostname == "chatgpt.com":
+                with suppress(Error):
+                    page.locator(COMPOSER).filter(visible=True).first.wait_for(timeout=6000)
+            if urlparse(page.url).hostname == "chatgpt.com":
+                page.evaluate("token => sessionStorage.setItem('dbla-waiting-draft', token)", job_token)
+            result["step"] = _access_state(page) or "composer"
+            if result["step"] != "composer":
+                return result
             try:
-                if urlparse(page.url).hostname == "chatgpt.com":
-                    page.evaluate("token => sessionStorage.setItem('dbla-waiting-draft', token)", job_token)
-                result["step"] = _access_state(page) or "composer"
-                if result["step"] != "composer":
-                    return result
                 if existing == "ready" and _existing_draft_is_ready(page, prompt, files):
                     medium = page.evaluate("sessionStorage.getItem('dbla-medium')") == job_token
                     result.update(prepared=True, step="ready", prompt_ready=True, attached=len(files), medium=medium)
-                    return result
-                if existing == "ready" or (existing == "waiting" and _composer_has_content(page)):
-                    page = context.new_page()
-                    page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=20000)
-                    page.bring_to_front()
-                    result["step"] = _access_state(page) or "composer"
-                    if result["step"] != "composer":
-                        return result
-                page.evaluate("sessionStorage.removeItem('dbla-waiting-draft')")
-                _fill_composer(page, prompt, files, result)
-                with suppress(Error):
+                elif existing and _composer_has_content(page):
+                    return {**result, "step": "occupied"}
+                else:
+                    page.evaluate("sessionStorage.removeItem('dbla-waiting-draft')")
+                    _fill_composer(page, prompt, files, result)
                     page.evaluate("token => sessionStorage.setItem('dbla-ready-draft', token)", job_token)
                     if result["medium"]:
                         page.evaluate("token => sessionStorage.setItem('dbla-medium', token)", job_token)
             except Error:
                 result["step"] = _access_state(page) or result["step"]
+            if result["prompt_ready"] and result["step"] not in {"signin", "verify"}:
+                token = uuid4().hex
+                page.evaluate("id => sessionStorage.setItem('dbla-download', id)", token)
+                session = context.new_cdp_session(page)
+                target = session.send("Target.getTargetInfo")["targetInfo"]["targetId"]
+                session.detach()
+                directory = staging / DOWNLOAD_DIR
+                (directory / ".manual").unlink(missing_ok=True)
+                Thread(target=watch_result, args=(port, target, token, prompt, directory),
+                       name="DBLA ChatGPT download", daemon=True).start()
+                result["automatic_download"] = True
     except (Error, IndexError, OSError, ValueError):
+        if not result["prompt_ready"] and focus_chatgpt_window():
+            return {**result, "opened": True, "step": "existing"}
         return result
     finally:
         PREPARE_LOCK.release()
     return result
 
 
-def _draft_page(context, job_token):
+def _draft_page(context, job_token, *, create=True):
     from playwright.sync_api import Error
 
     for page in reversed(context.pages):
@@ -120,6 +218,8 @@ def _draft_page(context, job_token):
             }""", job_token)
             if state:
                 return page, state
+    if not create:
+        return None, ""
     blank = next((page for page in context.pages if page.url == "about:blank"), None)
     return blank or context.new_page(), ""
 
@@ -216,9 +316,10 @@ def _attach_draft_image(page, path: Path) -> None:
     new_preview = previews.nth(previews.count()) if previews is not None else None
     inputs = page.locator("input[type=file]:not([disabled])")
     labeled = page.get_by_label(PHOTO_INPUT).and_(inputs)
+    files = page.get_by_label(FILE_INPUT).and_(inputs)
     form_inputs = scoped.locator("input[type=file]:not([disabled])") if scoped is not None else None
     image_inputs = inputs.and_(page.locator("input[accept*='image'], input[accept*='.jpg']"))
-    direct = next((option for option in (labeled, form_inputs, image_inputs)
+    direct = next((option for option in (labeled, files, form_inputs, image_inputs)
                    if option is not None and option.count() == 1), None)
     if direct is not None:
         direct.set_input_files(str(path), timeout=4500)

@@ -24,7 +24,9 @@ function updateDownloadFolder(mode) {
   panel.hidden = !pending || (mode === 'catalog' && pending.key !== current);
   if (panel.hidden) return;
   const [label, address, buttons] = panel.children;
-  label.textContent = t('Guarda la imagen descargada aquí', 'Save the downloaded image here');
+  label.textContent = pending.automatic
+    ? t('Descarga automática activa', 'Automatic download active')
+    : t('Guarda la imagen descargada aquí', 'Save the downloaded image here');
   address.textContent = pending.path;
   buttons.children[0].textContent = t('Copiar prompt', 'Copy prompt');
   buttons.children[1].textContent = t('Copiar ruta de guardado', 'Copy save path');
@@ -32,6 +34,8 @@ function updateDownloadFolder(mode) {
   buttons.children[3].textContent = t('Preparar de nuevo en Chrome', 'Prepare again in Chrome');
   buttons.children[3].disabled = Boolean(pending.preparing);
   buttons.children[4].textContent = t('Abrir fotos preparadas', 'Open prepared photos');
+  buttons.children[5].textContent = t('Copiar fotos', 'Copy photos');
+  buttons.children[6].textContent = t('Ventana flotante', 'Floating controls');
 }
 
 for (const mode of ['catalog', 'client', 'reference']) {
@@ -97,7 +101,22 @@ for (const mode of ['catalog', 'client', 'reference']) {
       show(t('No se pudo abrir la carpeta de fotos.', 'Could not open the photo folder.'));
     }
   };
-  buttons.append(copy, copyPath, open, retry, photos);
+  const copyPhotos = document.createElement('button');
+  copyPhotos.className = 'button compact';
+  copyPhotos.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending) return;
+    const result = await api().copy_chatgpt_photos(pending.apiMode, pending.key);
+    show(result.error || t(`${result.count} fotos copiadas. Pégalas en ChatGPT con Ctrl+V.`,
+      `${result.count} photos copied. Paste them into ChatGPT with Ctrl+V.`));
+  };
+  const floating = document.createElement('button');
+  floating.className = 'button compact';
+  floating.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (pending) await api().show_clipboard_panel(pending.apiMode, pending.key);
+  };
+  buttons.append(copy, copyPath, open, retry, photos, copyPhotos, floating);
   panel.append(document.createElement('strong'), document.createElement('code'), buttons);
 }
 
@@ -109,51 +128,66 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode) 
   updateDownloadFolder(mode);
   const promptPath = directory + slash + 'prompt.txt';
   let copied = false;
-  try {
-    const response = await api().copy_chatgpt_prompt(apiMode, key);
-    copied = !response.error;
-  } catch {
-    // The file remains available if the clipboard is temporarily busy.
-  }
   let draft = { opened: false, attached: 0, prepared: false };
   ({ catalog: feedback, client: clientFeedback, reference: referenceFeedback })[mode](
     t('Abriendo ChatGPT y preparando las fotos…', 'Opening ChatGPT and preparing the photos…'));
   try {
     draft = await api().prepare_chatgpt_tab(apiMode, key);
+    pending.automatic = draft.automatic_download;
   } catch {
     // The ordinary browser handoff is available if the connected session fails.
   } finally {
     pending.preparing = false;
     updateDownloadFolder(mode);
   }
-  const save = t('Guarda la imagen en la carpeta indicada para que DBLA la importe automáticamente.',
+  const save = pending.automatic
+    ? t('Después de enviar, deja esta pestaña y DBLA abiertas. DBLA descargará la imagen y la importará para revisión.',
+      'After sending, keep this tab and DBLA open. DBLA will download the image and import it for review.')
+    : t('Guarda la imagen en la carpeta indicada para que DBLA la importe automáticamente.',
     'Save the image to the indicated folder and DBLA will import it automatically.');
   if (draft.prepared) {
-    let pathCopied = false;
-    try {
-      pathCopied = !(await api().copy_chatgpt_download_path(apiMode, key)).error;
-    } catch {
-      // The folder remains visible in the download panel.
-    }
     return [
       t(`El borrador tiene el prompt y ${draft.attached} fotos adjuntas. Revisa y pulsa Enviar.`,
         `The draft has the full prompt and ${draft.attached} attached photos. Review and click Send.`),
-      draft.medium ? t('Esfuerzo Medio confirmado.', 'Medium effort confirmed.') :
+      draft.extension ? '' : draft.medium ? t('Esfuerzo Medio confirmado.', 'Medium effort confirmed.') :
         t('Si tu selector muestra Medio, puedes elegirlo en Chrome.', 'If Medium is available, you can select it in Chrome.'),
-      pathCopied ? t('Ruta de descarga copiada. Pégala con Ctrl+V al guardar.',
-        'Download folder copied. Paste it with Ctrl+V when saving.') : '',
       save,
     ].filter(Boolean).join(' ');
   }
-  const opened = draft.opened || draft.step === 'busy' || await api().open_chatgpt().catch(() => false);
+  const opened = draft.opened || draft.step === 'busy';
+  if (draft.step !== 'busy' && draft.step !== 'files') {
+    if (!draft.prompt_ready) {
+      const response = await api().copy_chatgpt_prompt(apiMode, key).catch(() => null);
+      copied = response && !response.error;
+    }
+    await api().show_clipboard_panel(apiMode, key).catch(() => {});
+  }
+  if (draft.step === 'extension') {
+    return t('Comprueba el borrador en Chrome. Usa la ventana flotante para añadir lo que falte.',
+      'Check the draft in Chrome. Use the floating controls to add any missing items.');
+  }
+  if (draft.step === 'existing') {
+    return [
+      t('Usa la ventana de ChatGPT que ya está abierta.', 'Use the ChatGPT window already open.'),
+      copied ? t('Pega el prompt con Ctrl+V.', 'Paste the prompt with Ctrl+V.') : promptPath,
+      t('Pulsa Copiar fotos y pégalas con Ctrl+V. Guarda el resultado en la carpeta indicada.',
+        'Click Copy photos and paste them with Ctrl+V. Save the result to the folder shown.'),
+    ].join(' ');
+  }
+  if (draft.step === 'verify') {
+    return t('Chrome pide verificación. DBLA está en pausa. Si se repite, deja ChatGPT visible en tu Chrome habitual y pulsa Preparar de nuevo en Chrome.',
+      'Chrome requires verification. DBLA is paused. If this repeats, show ChatGPT in your usual Chrome window and click Prepare again in Chrome.');
+  }
+  if (draft.step === 'occupied') {
+    return t('Hay un borrador abierto. Revísalo antes de preparar otro trabajo.',
+      'There is an open draft. Review it before preparing another job.');
+  }
   const diagnosis = {
     files: t('No se encontraron el prompt o las fotos del trabajo. Prepara la generación una vez más.',
       'The job prompt or photos were missing. Prepare the generation again.'),
     connection: t('DBLA no pudo conectar con el Chrome dedicado.', 'DBLA could not connect to its dedicated Chrome.'),
     signin: t('Inicia sesión en el Chrome dedicado y vuelve a preparar el borrador.',
       'Sign in in the DBLA Chrome window, then click Prepare again in Chrome.'),
-    verify: t('Completa la verificación en Chrome y pulsa Preparar de nuevo en Chrome.',
-      'Complete the verification in Chrome, then click Prepare again in Chrome.'),
     busy: t('Ya se está preparando otro borrador. Espera a que termine y vuelve a intentarlo.',
       'Another draft is being prepared. Wait for it to finish, then try again.'),
     page: t('ChatGPT tardó demasiado en cargar. Cuando se abra, puedes preparar el borrador de nuevo.',
@@ -164,9 +198,9 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode) 
       'DBLA could not confirm Medium reasoning effort in ChatGPT.'),
     attachments: t('El prompt quedó escrito. Revisa cuáles fotos llegaron antes de añadir otras.',
       'The prompt is in the composer. Check which photos arrived before adding more.'),
-    playwright: t('Falta Playwright en el entorno de DBLA.', 'Playwright is missing from the DBLA environment.'),
     upload: t('ChatGPT recibió las fotos, pero aún no confirmó que estén listas. Revisa el botón Enviar en Chrome o vuelve a preparar el borrador.',
       'ChatGPT received the photos, but the Send button is still unavailable. Check Chrome or try preparing the draft again.'),
+    playwright: t('Falta Playwright en el entorno de DBLA.', 'Playwright is missing from the DBLA environment.'),
   }[draft.step];
   const instructions = [
     diagnosis,
@@ -1422,7 +1456,15 @@ setInterval(() => {
   const [run, show] = operations[mode];
   void run(async () => {
     const result = await api().import_chatgpt_download(download.apiMode, download.key);
-    if (result.pending) return;
+    if (result.pending) {
+      if (result.manual && download.automatic) {
+        download.automatic = false;
+        updateDownloadFolder(mode);
+        show(t('La descarga automática se detuvo. Guarda la imagen en la carpeta indicada.',
+          'Automatic download stopped. Save the image to the folder shown.'));
+      }
+      return;
+    }
     chatgptDownloads.delete(mode);
     if (result.error) { show(result.error); return; }
     if (download.apiMode === 'series') {
@@ -1464,6 +1506,8 @@ function applyPreferences(settings) {
     $(`workspace-pick-${field}`).textContent = t('Elegir carpeta', 'Choose folder');
   }
   $('workspace-save-folders').textContent = t('Guardar carpetas', 'Save folders');
+  $('connect-chrome').textContent = t('Abrir Chrome conectado', 'Open connected Chrome');
+  $('extension-folder').textContent = t('Carpeta de la extensión', 'Extension folder');
   $('workspace-update-title').textContent = t('Actualizaciones', 'Updates');
   $('workspace-version').textContent = t(`Versión ${settings.version}`, `Version ${settings.version}`);
   $('workspace-update').textContent = t('Actualizar DBLA', 'Update DBLA');
@@ -1512,6 +1556,33 @@ $('workspace-save-folders').onclick = () => changePreferences(async () => {
   }
   return result;
 });
+$('connect-chrome').onclick = async () => {
+  const button = $('connect-chrome');
+  const status = $('chrome-status');
+  button.disabled = true;
+  status.textContent = t('Conectando…', 'Connecting…');
+  try {
+    const result = await api().connect_chrome();
+    status.textContent = ({
+      ready: t('Chrome conectado.', 'Chrome connected.'),
+      verify: t('Verificación pendiente. Puedes usar la extensión en tu Chrome habitual.',
+        'Verification pending. You can use the extension in your usual Chrome window.'),
+      signin: t('Inicia sesión en Chrome.', 'Sign in to Chrome.'),
+      occupied: t('Revisa el borrador abierto.', 'Check your open draft.'),
+    })[result.step] || t('No se pudo conectar.', 'Could not connect.');
+  } catch {
+    status.textContent = t('No se pudo conectar.', 'Could not connect.');
+  } finally {
+    button.disabled = false;
+  }
+};
+$('extension-folder').onclick = async () => {
+  const result = await api().extension_folder();
+  $('chrome-status').textContent = result.error || t(
+    'En chrome://extensions activa Modo de desarrollador y usa Cargar descomprimida. Recarga ChatGPT y abre un chat vacío. ',
+    'In chrome://extensions enable Developer mode and choose Load unpacked. Reload ChatGPT and open an empty chat. '
+  ) + result.path;
+};
 $('workspace-update').onclick = async () => {
   const button = $('workspace-update');
   button.disabled = true;

@@ -408,7 +408,11 @@
     if (result.download) {
       const draft = result.browser?.prepared ? t('Borrador listo en ChatGPT.', 'Draft ready in ChatGPT.') :
         t('Abre la carpeta del trabajo para usar el prompt y las fotos.', 'Open the job folder for the prompt and photos.');
-      notice(draft + ' ' + t('Genera y guarda la imagen aquí:', 'Generate and save the image here:') + ' ' + result.download);
+      const save = result.browser?.automatic_download
+        ? t('Pulsa Enviar y deja la pestaña abierta. DBLA descargará la imagen en',
+          'Click Send and leave the tab open. DBLA will download the image to')
+        : t('Genera y guarda la imagen aquí:', 'Generate and save the image here:');
+      notice(draft + ' ' + save + ' ' + result.download);
     } else if (result.staged) {
       notice(t('Archivos preparados en ', 'Files prepared in ') + result.staged);
     }

@@ -22,12 +22,64 @@ def chrome_path() -> Path | None:
     return next((path for path in CHROME_PATHS if path.is_file()), None)
 
 
-def start_chatgpt_chrome() -> int | None:
+def chatgpt_window() -> int | None:
+    """Find an existing Windows Chrome window showing the ChatGPT home tab."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    user = ctypes.WinDLL("user32")
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.QueryFullProcessImageNameW.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    matches = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def inspect_window(hwnd, _):
+        title = ctypes.create_unicode_buffer(256)
+        user.GetWindowTextW(hwnd, title, len(title))
+        if not user.IsWindowVisible(hwnd) or title.value != "ChatGPT - Google Chrome":
+            return True
+        pid = wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        process = kernel.OpenProcess(0x1000, False, pid.value)
+        if process:
+            try:
+                path = ctypes.create_unicode_buffer(1024)
+                size = wintypes.DWORD(len(path))
+                if kernel.QueryFullProcessImageNameW(process, 0, path, ctypes.byref(size)):
+                    if Path(path.value).name.lower() == "chrome.exe":
+                        matches.append(hwnd)
+            finally:
+                kernel.CloseHandle(process)
+        return not matches
+
+    user.EnumWindows(inspect_window, 0)
+    return matches[0] if matches else None
+
+
+def focus_chatgpt_window() -> bool:
+    hwnd = chatgpt_window()
+    if not hwnd:
+        return False
+    import ctypes
+    user = ctypes.windll.user32
+    if user.IsIconic(hwnd):
+        user.ShowWindow(hwnd, 9)
+    user.SetForegroundWindow(hwnd)
+    return True
+
+
+def start_chatgpt_chrome(profile: Path | None = None, *, explicit=False) -> int | None:
     """Use a private profile and the debug port Chrome assigns to this profile."""
     chrome = chrome_path()
     if chrome is None:
         return None
-    profile = chatgpt_profile()
+    profile = profile or chatgpt_profile()
     profile.mkdir(parents=True, exist_ok=True)
     endpoint = profile / "DevToolsActivePort"
 
@@ -44,6 +96,8 @@ def start_chatgpt_chrome() -> int | None:
 
     if port := current_port():
         return port
+    if not explicit and chatgpt_window():
+        return None
     subprocess.Popen([
         str(chrome), f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
         "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "about:blank",
