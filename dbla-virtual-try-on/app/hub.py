@@ -174,6 +174,22 @@ def add_design(record, data):
     return "Design version saved"
 
 
+def reject_design(record, data):
+    if record["shipment"]:
+        raise ValueError("This commission has already shipped.")
+    designs = record["designs"]
+    if not designs or designs[-1]["version"] != data.get("version"):
+        raise ValueError("Refresh and choose the current design.")
+    design = designs[-1]
+    if design["approved"] or design.get("rejection"):
+        raise ValueError("A decision is already recorded for this design. Save a new version to record another decision.")
+    design["rejection"] = {
+        "reason": text(data.get("reason"), "why the customer requested changes", 4000),
+        "recorded_at": now(),
+    }
+    return f"Customer requested changes to design v{design['version']}"
+
+
 def label_reference(record, data):
     image = asset(record, data.get("file"), ("reference",))
     image["label"] = text(data.get("label"), "the reference label", 500)
@@ -197,6 +213,8 @@ def record_approval(record, data, category):
     if not versions or versions[-1]["version"] != data.get("version"):
         raise ValueError("Refresh and choose the current version.")
     entry = versions[-1]
+    if category == "designs" and entry.get("rejection"):
+        raise ValueError("Save a revised design before recording approval.")
     if category == "agreements" and (entry["design"] != record["designs"][-1]["version"] or
                                      entry.get("plan", 0) != record.get("plan_revision", 0)):
         raise ValueError("Create an agreement for the current design and payment schedule.")

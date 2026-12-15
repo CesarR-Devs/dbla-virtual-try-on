@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.generators.chatgpt_web import BROWSER_ENGINES
-from app.prompt import FRAME_LOCK
+from app.prompt import FRAME_LOCK, frame_format
 
 @dataclass
 class AngleSeries:
@@ -53,15 +53,24 @@ class AngleSeries:
         )
 
 
-def continuity_prompt(angle: str, anchor: str, width: int, height: int) -> str:
+def continuity_prompt(angle: str, anchor: str, width: int, height: int,
+                      details: str = "", cleanup_reference: str | None = None, shot: str = "") -> str:
+    cleanup = (
+        f'\nCLEANED COPY: "{cleanup_reference}" (attachment 3). Use this only to separate the '
+        "dress from the original background. Resolve missing fabric or edges from the original.\n"
+        if cleanup_reference else ""
+    )
     return f"""Create exactly one catalog photograph of this wedding gown.
 
-REQUIRED CAMERA VIEW: "{angle}" (attachment 1). Match its side of the dress,
-camera angle, height, perspective and crop. Match its {width}:{height} aspect ratio.
-Keep the visible silhouette, neckline,
-lace, seams, beading, hem, color and train faithful to this garment photograph.
+REQUIRED CAMERA VIEW: "{angle}" (attachment 1). Use this original photo as the
+only camera and framing reference. Match its side of the dress, camera angle,
+height, perspective and crop. {frame_format((width, height), shot)}
+Keep the visible silhouette, neckline, lace, seams, beading, hem, color and train
+faithful to this garment photograph.
 
 {FRAME_LOCK}
+{cleanup}
+{details}
 
 CONTINUITY ANCHOR: "{anchor}" (attachment 2). Use the very same adult model,
 with the same facial features, skin tone, hair, styling and proportions. Keep her
@@ -72,7 +81,8 @@ and location only. Disregard its camera distance, zoom, aspect ratio and framing
 If the anchor is a full-length photograph and "{angle}" is a close-up, the output
 must be a close-up at the same scale as "{angle}".
 
-Keep believable skin texture, hair, anatomy, garment drape and contact shadows.
+Keep believable skin texture, hair, anatomy and garment drape within the original
+crop. Use contact shadows only where the ground is visible in the source.
 Keep any parts outside the original crop outside it. Do not invent missing garment
 details. Return the single photograph without labels, watermark or collage.
 """

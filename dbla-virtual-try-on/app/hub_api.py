@@ -3,6 +3,7 @@
 import logging
 import os
 import sqlite3
+import subprocess
 import webbrowser
 from functools import cached_property
 from urllib.parse import quote, urlencode
@@ -16,7 +17,7 @@ EDITS = {
     "details": hub.update_details, "save_design": hub.add_design, "save_agreement": hub.add_agreement,
     "save_finals": hub.add_final, "payment_plan": hub.set_plan, "confirm_payment": hub.record_payment,
     "reverse_payment": hub.reverse_payment, "dispute": hub.set_dispute, "clear_hold": hub.clear_payment_hold,
-    "ship": hub.ship, "label_reference": hub.label_reference,
+    "ship": hub.ship, "label_reference": hub.label_reference, "reject_design": hub.reject_design,
 }
 APPROVALS = {"approve_design": "designs", "accept_agreement": "agreements", "approve_finals": "finals"}
 
@@ -112,7 +113,7 @@ class HubApi:
             return {}
         if action in {"shopify_link", "shopify_open", "shopify_sync", "shopify_confirm"}:
             return self._studio_shopify(action, record, options)
-        if action in {"generate", "open_job", "browser_draft", "copy_prompt"}:
+        if action in {"generate", "open_job", "browser_draft", "copy_prompt", "copy_download_path"}:
             return self._studio_generation(action, record, options)
         raise ValueError("Choose a supported studio action.")
 
@@ -205,8 +206,19 @@ class HubApi:
                 return {"copied": True}
             if current["engine"] not in BROWSER_ENGINES:
                 raise ValueError("Prepare a ChatGPT web job first.")
+            download = str(directory / DOWNLOAD_DIR)
+            if action == "copy_download_path":
+                self._copy_to_clipboard(download.encode("utf-8"))
+                return {"copied_path": True}
             browser = fill_chatgpt_draft(directory, self.settings.chatgpt_chrome_profile)
-            return {"browser": browser, "download": str(directory / DOWNLOAD_DIR)}
+            if not browser["opened"] and browser.get("step") in {"playwright", "connection", "page"}:
+                browser["opened"] = self.open_chatgpt()
+            if browser["prepared"]:
+                try:
+                    self._copy_to_clipboard(download.encode("utf-8"))
+                except (OSError, subprocess.SubprocessError):
+                    logger.warning("Could not copy the ChatGPT download folder")
+            return {"browser": browser, "download": download}
         if record["shipment"]:
             raise ValueError("This commission has already shipped.")
         engine = options.get("engine")
@@ -214,12 +226,19 @@ class HubApi:
             raise ValueError("Choose an available image engine.")
         if engine != "manual" and options.get("consent") is not True:
             raise ValueError("Confirm permission before sending the selected references to an image service.")
+        design = record["designs"][-1] if record["designs"] else None
+        rejection = (design or {}).get("rejection")
         selected = options.get("refs")
-        if not isinstance(selected, list) or not 1 <= len(selected) <= 8 or len(set(selected)) != len(selected):
-            raise ValueError("Select between one and eight reference photos.")
+        if (not isinstance(selected, list) or not all(isinstance(item, str) for item in selected)
+                or len(set(selected)) != len(selected)):
+            raise ValueError("Choose distinct reference photos.")
+        if rejection:
+            selected = [design["image"], *(item for item in selected if item != design["image"])]
+        if not 1 <= len(selected) <= 8:
+            raise ValueError("Use up to eight photos, including the previous design when revising.")
         refs = [hub.asset(record, entry, ("reference", "design")) for entry in selected]
         references = [self._hub_files / identifier / entry["path"] for entry in refs]
-        description = hub.text(options.get("brief"), "the design instructions", 9000)
+        description = hub.text(options.get("brief"), "the design instructions", 9000, required=not rejection)
         job = uuid4().hex
         directory = self._hub_files / identifier / "jobs" / job
         generator = self._generator(directory, engine)
@@ -232,15 +251,30 @@ class HubApi:
             "Show the requested camera view and dress silhouette. Do not copy faces or include text.\n\n"
             f"{description}\n\nReference files in order:\n{roles}"
         )
+        if rejection:
+            prompt = (
+                "Create one revised bridal gown concept on a neutral studio background. "
+                f"The previous design is the first image, {names[0]}. "
+                "Use it as the base and preserve its silhouette, fabric and other details wherever the requested changes allow. "
+                "Apply the customer's feedback only to the gown and its presentation. "
+                "The feedback takes precedence over conflicting visual details in the original brief. "
+                "Use the other images as inspiration only for the requested changes. Do not copy faces or include text.\n\n"
+                f"Customer feedback on design v{design['version']}:\n{rejection['reason']}\n\n"
+                f"Additional design instructions:\n{description or 'Use the customer feedback above.'}\n\n"
+                f"Reference files in order:\n{roles}"
+            )
         outcome = generator.generate(prompt, references, directory / "design.png")
         if outcome.error:
             return {"error": outcome.error}
 
         def save(record):
+            if (record["designs"][-1] if record["designs"] else None) != design:
+                raise ValueError("The current design changed while this concept was being prepared. Prepare it again.")
             candidate = hub_files.add_file(self._hub_files, record, "Generated design concept",
                                            hub_files.read_file(outcome.image), "design") if outcome.image else None
             record["generation"] = {"id": job, "engine": engine, "at": hub.now(),
-                                    "candidate": candidate["id"] if candidate else None}
+                                    "candidate": candidate["id"] if candidate else None,
+                                    "revision_of": design["version"] if rejection else None}
             return "Design concept generated" if candidate else "Design generation prepared"
 
         return {"client": self._hub.update(identifier, save), "staged": not bool(outcome.image)}

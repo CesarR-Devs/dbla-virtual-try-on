@@ -16,6 +16,12 @@ When your administrator has set up an update folder, click **Settings → Update
 
 Setup installs a fresh copy of the program and then retires older copies created by the installer. Your photos, client files, settings, and update channel are kept. If the old app is still closing, setup retries the cleanup in the background.
 
+## Using your existing Chrome session
+
+For ChatGPT web, open **Extension folder** in DBLA settings. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select that folder. Reload ChatGPT and open an empty chat.
+
+Start a draft in DBLA. Review the prompt and attached photos in Chrome and click **Send**. Keep DBLA and the chat open while the image is generated so DBLA can save it to the job folder.
+
 ## For the person distributing DBLA
 
 The private GitHub release ZIP is suitable for sending directly to the operator. For updates without a GitHub account, prepare the operator's ZIP with a trusted shared folder that appears at the same path on their laptop. Grant the operator read access and reserve write access for release publishers.

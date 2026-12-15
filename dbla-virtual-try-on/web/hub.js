@@ -9,6 +9,8 @@
     proof: 'Approval evidence', final: 'Final photo', progress: 'Progress photo', email: 'Email' };
   const engineNames = { manual: 'Manual', chatgpt_web: 'ChatGPT web', gemini_web: 'Gemini web', chrome: 'Gemini (automatic Chrome)',
     gemini: 'Gemini API', openai: 'OpenAI API' };
+  const BROWSER = new Set(['chatgpt_web', 'gemini_web']);
+  const site = (engine) => (engine === 'gemini_web' ? 'Gemini' : 'ChatGPT');
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (item) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[item]);
   const button = (label, command, value = '', primary = false, disabled = false) =>
@@ -218,7 +220,9 @@
 
   function design() {
     const latest = currentDesign();
-    const candidate = client.generation?.candidate;
+    const rejection = latest?.rejection;
+    const job = !rejection || client.generation?.revision_of === latest.version ? client.generation : null;
+    const candidate = job?.candidate;
     const optionFields = ['fabric', 'lace', 'color', 'finish'].map((key) =>
       textarea(key[0].toUpperCase() + key.slice(1) + ' options', key + '_options', latest?.options?.[key])).join('');
     const current = latest ? '<img class="hub-model-preview" alt="Current gown design" data-hub-preview="' + esc(latest.image) +
@@ -226,7 +230,11 @@
         .filter(([, value]) => value).map(([label, value]) => row(label[0].toUpperCase() + label.slice(1), value)).join('') +
       (Object.values(latest.options || {}).some(Boolean) ? details('Options offered', Object.entries(latest.options)
         .filter(([, value]) => value).map(([label, value]) => row(label[0].toUpperCase() + label.slice(1), value)).join('')) : '') +
-      (!latest.approved ? details('Record design approval', approvalForm('approve_design', latest.version, 'Record approval')) : '') :
+      (rejection ? row('Customer requested changes', rejection.reason) :
+        !latest.approved ? details('Record design approval', approvalForm('approve_design', latest.version, 'Record approval')) +
+          details('Record changes requested by the customer', form('reject_design',
+            textarea('Why did the customer reject this design? What should change?', 'reason', '',
+              'required maxlength="4000"'), 'Save customer feedback', latest.version)) : '') :
       hint('Generate a concept or upload one to start a design version.');
     const imageChoices = [...filesOf('design'), ...filesOf('reference')];
     return board(card(latest ? 'Design v' + latest.version : 'Design preview', current +
@@ -238,15 +246,22 @@
           latest?.materials[key] || '')).join('') + '</div>' + textarea('Design notes', 'notes', latest?.materials.notes) +
         details('Record the options offered', '<div class="hub-fields">' + optionFields + '</div>'),
       'Save design version'))) + card('Earlier versions', client.designs.length > 1 ? client.designs.slice(0, -1).reverse().map((entry) =>
-      row('Design v' + entry.version, recorded(entry.approved), button('Open image', 'open_file', entry.image))).join('') :
+      row('Design v' + entry.version, entry.rejection?.reason || recorded(entry.approved),
+        button('Open image', 'open_file', entry.image))).join('') :
       hint('Saved versions will appear here.')),
-    card('Generate a concept', form('generate', textarea('Design instructions', 'brief', '', 'required maxlength="9000"') +
+    card(rejection ? 'Generate a revision' : 'Generate a concept', form('generate',
+      (rejection ? hint('DBLA will include design v' + latest.version + ' and the customer’s feedback.') : '') +
+      textarea(rejection ? 'Additional instructions (optional)' : 'Design instructions', 'brief', '',
+        rejection ? 'maxlength="9000"' : 'required maxlength="9000"') +
       dropdown('Image engine', 'engine', engines.map((name) => option(name, engineNames[name] || name)).join('')) +
-      hint('Select up to eight inspiration photos. Include only details needed for this concept.') +
-      filesOf('reference', 'design').map((file) => checkbox('refs', file.id, file.label || file.name)).join('') +
-      checkbox('consent', 'yes', 'I have permission to send these selected images to the chosen service.'), 'Prepare concept') +
-      (client.generation && !candidate ? actions(button('Open job files', 'open_job'), button('Copy prompt', 'copy_prompt'),
-        ...(BROWSER.has(client.generation.engine) ? [button(`Open ${site(client.generation.engine)} draft`, 'browser_draft')] : []),
+      hint(rejection ? 'Select up to seven additional reference photos.' : 'Select up to eight inspiration photos.') +
+      filesOf('reference', 'design').filter((file) => !rejection || file.id !== latest.image)
+        .map((file) => checkbox('refs', file.id, file.label || file.name)).join('') +
+      checkbox('consent', 'yes', 'I have permission to send these images and design instructions to the chosen service.'),
+      rejection ? 'Prepare revision' : 'Prepare concept') +
+      (job && !candidate ? actions(button('Open job files', 'open_job'), button('Copy prompt', 'copy_prompt'),
+        ...(BROWSER.has(job.engine) ? [button(`Open or retry ${site(job.engine)} draft`, 'browser_draft'),
+          button('Copy download path', 'copy_download_path')] : []),
         button('Import result', 'import_files', 'design')) : '')) +
       card('Photo references', gallery(filesOf('reference')) + actions(button('Add references', 'import_files', 'reference')) +
       (filesOf('reference').length ? details('Label a reference', form('label_reference',
@@ -491,12 +506,28 @@
     if (result.warning) notice(result.warning);
     else if (command === 'try_on') window.openHubTryOn?.(result);
     else if (result.path) notice('Saved locally at ' + result.path);
-    else if (result.download && result.browser?.automatic_download) {
-      notice('Review the draft, click Send and leave the tab open. DBLA will download the image to ' + result.download);
-    } else if (result.download) notice((result.browser?.prepared ? 'Browser draft ready. ' : 'Open the prepared job files. ') +
-      'Download the result to ' + result.download + ' or import it manually.');
-    else if (result.staged) notice('Design job prepared. Use Open job files or Copy prompt.');
+    else if (result.download) {
+      const name = site(client.generation?.engine);
+      const status = {
+        signin: `Sign in to ${name} in Chrome, then click Open or retry ${name} draft.`,
+        verify: `Complete the verification in Chrome, then click Open or retry ${name} draft.`,
+        busy: `Another ${name} draft is being prepared. Try again when it finishes.`,
+        ready: `Check the photos and prompt in Chrome, then click Send.`,
+      }[result.browser?.step] || 'Try opening the draft again, or open the job files to attach the photos and paste the prompt yourself.';
+      notice(status + (result.browser?.automatic_download
+        ? ' Keep the tab open for automatic download.'
+        : ' Save the result to ' + result.download + ' or import it manually.'));
+    }
+    else if (result.staged) {
+      if (BROWSER.has(client.generation?.engine)) {
+        notice(`Preparing the ${site(client.generation.engine)} draft in Chrome…`);
+        await mutate('browser_draft');
+      } else {
+        notice('Design job prepared. Use Open job files or Copy prompt.');
+      }
+    }
     else if (result.copied) notice('Prompt copied.');
+    else if (result.copied_path) notice('Download path copied.');
     else if (result.opened === false) notice('Windows could not find an app to open this file or draft.');
   }
 

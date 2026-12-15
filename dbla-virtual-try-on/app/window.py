@@ -20,6 +20,7 @@ import subprocess
 import webbrowser
 from base64 import b64encode
 from dataclasses import replace
+from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from threading import Lock, Timer
@@ -41,7 +42,8 @@ from app.cleanup import isolate_on_grey
 from app.deliver import deliver, delivery_matches_key
 from app.generators import AdapterFactory
 from app.generators.chatgpt_web import DOWNLOAD_DIR, BROWSER_ENGINES, ChatGPTWebGenerator, fill_chatgpt_draft
-from app.locksheet import LockSheet, load as load_sheet
+from app.locksheet import EDITABLE_FIELDS, LockSheet, load as load_sheet, save as save_sheet
+from app.prompt import SHOT_INSTRUCTIONS, aspect_ratio_changed, frame_format, garment_lock, photo_dimensions
 from app.prompt import build as build_prompt_text
 from app.preferences import Preferences, VARIABLES
 from app.scanner import IMAGE_SUFFIXES, Job, scan
@@ -50,6 +52,7 @@ from app.services import CleanupService, DeliveryService, GenerationService, Ing
 from app.store import State, Store
 from app.supervision import review
 from app.updater import install_update, version
+from app.vision import upright_reference
 
 DEFAULT_SCENE = "a tropical lawn in soft late-afternoon light"
 # What to ask the seamstress for, by the view the photograph shows.
@@ -364,10 +367,11 @@ class Api(DressViewsApi, HubApi):
             ordered = [first, *(path for path in angles if path != first)]
             run = self.settings.work / "staging-referencias" / uuid4().hex
             generator = self._generator(run, engine)
-            names = generator.attachment_names(ordered) if isinstance(generator, ChatGPTWebGenerator) else [
-                path.name for path in ordered
-            ]
-            result = generator.generate(build_reference_prompt(names), ordered, run / "referencia.png")
+            with TemporaryDirectory() as directory:
+                sources = [upright_reference(first, Path(directory)), *ordered[1:]]
+                names = self._attachment_names(generator, sources)
+                prompt = build_reference_prompt(names, frame_format(photo_dimensions(first)))
+                result = generator.generate(prompt, sources, run / "referencia.png")
         except (OSError, ValueError, Image.DecompressionBombError):
             return {"error": "No se pudieron preparar los ángulos del vestido."}
         if result.error:
@@ -509,7 +513,8 @@ class Api(DressViewsApi, HubApi):
         result = self._result_path(key)
         result_angle = self.store.result_angle(job.sha256, result) if result else None
         needs_photo = row is not None and row.state is State.NEEDS_PHOTO
-        show_crop_choices = needs_photo or self.store.crop_choice(job.sha256) is None
+        angle = self._catalog_primary_angle(job)
+        show_crop_choices = needs_photo or self.store.crop_choice(self._catalog_crop_key(job, angle)) is None
         report = None
         for state, note, _ in reversed(self.store.history(key)):
             if state is State.GENERATED:
@@ -521,13 +526,16 @@ class Api(DressViewsApi, HubApi):
                 "state": row.state.value if row else State.NEW.value,
                 "primary": str(job.primary),
                 "references": [str(p) for p in job.references],
-                "primary_index": job.references.index(self._catalog_primary_angle(job)),
+                "primary_index": job.references.index(angle),
+                "cleanup_active": self._catalog_cleaned_photo(key, angle) is not None,
+                "shot": self.store.catalog_shot(str(angle)),
                 "saved_reference": saved.name if saved else "",
                 "has_delivery": self._catalog_delivery(key) is not None,
                 "use_saved_reference": bool(saved and key in self._catalog_use_library),
                 "background": self._catalog_backgrounds[key].name if key in self._catalog_backgrounds else "",
                 "result": result,
                 "result_angle": job.references.index(result_angle) if result_angle in job.references else None,
+                "framing_changed": bool(result_angle in job.references and aspect_ratio_changed(result_angle, Path(result))),
                 "warnings": job.warnings,
                 "view": view_of(self._catalog_primary_angle(job)),
                 "reasons": row.note.split("; ") if row and row.state is State.FAILED and row.note else [],
@@ -585,12 +593,108 @@ class Api(DressViewsApi, HubApi):
         if job is None or type(index) is not int or not 0 <= index < len(job.references):
             return {"error": "Ese ángulo no está disponible. / This angle is unavailable."}
         self.store.select_catalog_photo(key, job.references[index])
-        self._catalog_use_library.discard(key)
         return {}
 
     def _catalog_primary_angle(self, job: Job) -> Path:
         chosen = self.store.catalog_photo(job.key)
         return chosen if chosen in job.references else job.primary
+
+    @staticmethod
+    def _catalog_crop_key(job: Job, angle: Path) -> str:
+        return job.sha256 if angle == job.primary else f"{job.sha256}/{job.key}/{angle.name}"
+
+    def _catalog_prep_folder(self, key: str) -> Path:
+        identity = f"{os.path.normcase(str(self.settings.inbox.resolve()))}\n{key}"
+        return self.settings.work / "catalog-preparation" / sha256(identity.encode("utf-8")).hexdigest()
+
+    def _catalog_sheet(self, key: str) -> LockSheet | None:
+        sku = _sku_of(key)
+        return load_sheet(sku, self._catalog_prep_folder(key)) or load_sheet(sku, self.sheets)
+
+    def _catalog_cleanup_paths(self, key: str, angle: Path) -> tuple[Path, Path]:
+        stat = angle.stat()
+        identity = f"{angle.name}\n{stat.st_size}\n{stat.st_mtime_ns}"
+        name = sha256(identity.encode("utf-8")).hexdigest()[:20]
+        folder = self._catalog_prep_folder(key)
+        return folder / f"dbla-cleaned-{name}.png", folder / f"preview-{name}.png"
+
+    def _catalog_cleaned_photo(self, key: str, angle: Path) -> Path | None:
+        try:
+            applied, _ = self._catalog_cleanup_paths(key, angle)
+            return applied if applied.is_file() else None
+        except OSError:
+            return None
+
+    def catalog_preparation(self, key: str, index: int) -> dict:
+        job = self._jobs.get(key)
+        if job is None or type(index) is not int or not 0 <= index < len(job.references):
+            return {"error": "Selecciona una foto del vestido. / Choose a dress photo."}
+        try:
+            sheet = self._catalog_sheet(key)
+        except (OSError, ValueError, TypeError):
+            return {"error": "No se pudo leer la ficha. / Could not read the dress details."}
+        return {"fields": {field: getattr(sheet, field, "") for field in EDITABLE_FIELDS},
+                "cleaned": self._catalog_cleaned_photo(key, job.references[index]) is not None}
+
+    def save_catalog_dress_details(self, key: str, fields: dict) -> dict:
+        job = self._jobs.get(key)
+        if job is None or not isinstance(fields, dict):
+            return {"error": "Selecciona un vestido. / Choose a dress."}
+        values = {field: fields.get(field, "") for field in EDITABLE_FIELDS}
+        if any(not isinstance(value, str) or len(value) > 1000 for value in values.values()):
+            return {"error": "Usa hasta 1000 caracteres por campo. / Use up to 1,000 characters per field."}
+        try:
+            sheet = self._catalog_sheet(key) or _placeholder_sheet(key, "", job)
+            edited = replace(sheet, **{field: value.strip() for field, value in values.items()},
+                             written_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                             written_from=[photo.name for photo in job.references])
+            save_sheet(edited, self._catalog_prep_folder(key))
+        except (OSError, ValueError, TypeError):
+            return {"error": "No se pudo guardar la ficha. / Could not save the dress details."}
+        return {}
+
+    def preview_catalog_cleanup(self, key: str, index: int) -> dict:
+        job = self._jobs.get(key)
+        if job is None or type(index) is not int or not 0 <= index < len(job.references):
+            return {"error": "Selecciona una foto del vestido. / Choose a dress photo."}
+        angle = job.references[index]
+        try:
+            _, draft = self._catalog_cleanup_paths(key, angle)
+            with TemporaryDirectory(dir=self.settings.work) as directory:
+                candidate = isolate_on_grey(angle, Path(directory) / draft.name)
+                draft.parent.mkdir(parents=True, exist_ok=True)
+                candidate.replace(draft)
+            original, cleaned = self._preview_path(angle), self._preview_path(draft)
+            if original and cleaned:
+                return {"original": original, "cleaned": cleaned}
+        except (OSError, ValueError, Image.DecompressionBombError):
+            pass
+        return {"error": "No se pudo separar el vestido del fondo. Usa la foto original o prueba con una más clara. / "
+                         "DBLA could not separate the dress from the background. Use the original or try a clearer photo."}
+
+    def set_catalog_cleanup(self, key: str, index: int, use: bool) -> dict:
+        job = self._jobs.get(key)
+        if job is None or type(index) is not int or not 0 <= index < len(job.references):
+            return {"error": "Selecciona una foto del vestido. / Choose a dress photo."}
+        try:
+            applied, draft = self._catalog_cleanup_paths(key, job.references[index])
+            if use is True:
+                draft.replace(applied)
+            elif use is False:
+                applied.unlink(missing_ok=True)
+            else:
+                raise ValueError("Invalid cleanup choice")
+        except (OSError, ValueError):
+            return {"error": "No se pudo aplicar la limpieza. / Could not change photo cleanup."}
+        return {"cleaned": use}
+
+    def save_catalog_shot(self, key: str, index: int, shot: str) -> dict:
+        job = self._jobs.get(key)
+        if (job is None or type(index) is not int or not 0 <= index < len(job.references)
+                or not isinstance(shot, str) or (shot and shot not in SHOT_INSTRUCTIONS)):
+            return {"error": "Selecciona un encuadre válido. / Choose a valid shot size."}
+        self.store.save_catalog_shot(str(job.references[index]), shot)
+        return {}
 
     def preview_catalog_background(self, key: str) -> str:
         path = self._catalog_backgrounds.get(key)
@@ -692,36 +796,51 @@ class Api(DressViewsApi, HubApi):
         job = self._jobs.get(key)
         if job is None:
             return {"error": f"{key} is not in the inbox"}
-        return self._build_catalog_prompt(job, scene, background_name)
+        try:
+            angle, saved, cleaned, references = self._catalog_sources(job)
+            background = self._catalog_backgrounds.get(key)
+            return self._build_catalog_prompt(job, scene, angle, references,
+                                              [path.name for path in references], saved, cleaned,
+                                              background_name or (background.name if background else None))
+        except (OSError, ValueError, TypeError, Image.DecompressionBombError) as error:
+            return {"error": str(error)}
 
-    def _build_catalog_prompt(self, job: Job, scene: str, background_name: str | None,
-                              saved: Path | None = None,
-                              primary_attachment_name: str | None = None) -> dict:
-        key = job.key
-        if key in self._catalog_use_library and saved is None:
-            saved = self._catalog_library_reference(job)
-            if saved is None:
-                return {"error": "La referencia guardada ya no está disponible. / The saved reference is unavailable."}
-        stored = load_sheet(_sku_of(key), self.sheets)
-        sheet = stored or _placeholder_sheet(key, view_of(job.primary), job)
-        chosen = self._catalog_primary_angle(job)
-        angle_reference = primary_attachment_name
+    def _catalog_sources(self, job: Job) -> tuple[Path, Path | None, Path | None, list[Path]]:
+        angle = self._catalog_primary_angle(job)
+        saved = self._catalog_library_reference(job) if job.key in self._catalog_use_library else None
+        if job.key in self._catalog_use_library and saved is None:
+            raise ValueError("La referencia guardada ya no está disponible. / The saved reference is unavailable.")
+        brush = self.cleanup_get_cleaned_path(job.key)
+        cleaned = self._catalog_cleaned_photo(job.key, angle) or (Path(brush) if brush else None)
+        references = [angle, *(path for path in job.references if path != angle)]
         if saved:
-            job = replace(job, primary=saved, references=[saved, *job.references])
-            sheet = replace(sheet, view="preserve the attached viewpoint")
-        elif chosen != job.primary:
-            job = replace(job, primary=chosen, references=[chosen, *(p for p in job.references if p != chosen)])
-            sheet = replace(sheet, view="preserve the attached viewpoint")
-            angle_reference = primary_attachment_name or chosen.name
-        cut = self.store.crop_choice(job.sha256) == "same_crop"
-        if background_name is None and key in self._catalog_backgrounds:
-            background_name = self._catalog_backgrounds[key].name
-        return {"key": key, "scene": scene, "view": sheet.view,
+            references.insert(1, saved)
+        if cleaned:
+            references.append(cleaned)
+        return angle, saved, cleaned, references
+
+    def _build_catalog_prompt(self, job: Job, scene: str, angle: Path, references: list[Path],
+                              names: list[str], saved: Path | None, cleaned: Path | None,
+                              background_name: str | None) -> dict:
+        stored = self._catalog_sheet(job.key)
+        sheet = stored or _placeholder_sheet(job.key, "", job)
+        sheet = replace(sheet, view="preserve the attached viewpoint")
+        cut = self.store.crop_choice(self._catalog_crop_key(job, angle)) == "same_crop"
+        return {"key": job.key, "scene": scene, "view": sheet.view,
                 "has_lock_sheet": stored is not None,
-                "prompt": build_prompt_text(job, sheet, scene, source_is_cut=cut,
+                "prompt": build_prompt_text(replace(job, primary=angle, references=references),
+                                            sheet, scene, source_is_cut=cut,
                                             background_name=background_name,
-                                            library_reference=(primary_attachment_name or saved.name) if saved else None,
-                                            angle_reference=angle_reference)}
+                                            library_reference=names[1] if saved else None,
+                                            angle_reference=names[0],
+                                            dimensions=photo_dimensions(angle),
+                                            shot=self.store.catalog_shot(str(angle)),
+                                            cleanup_reference=names[-1] if cleaned else None)}
+
+    @staticmethod
+    def _attachment_names(generator, references: list[Path]) -> list[str]:
+        return (generator.attachment_names(references) if isinstance(generator, ChatGPTWebGenerator)
+                else [path.name for path in references])
 
     # --- Generación ---
 
@@ -736,94 +855,52 @@ class Api(DressViewsApi, HubApi):
             return {"error": "El generador seleccionado no está disponible."}
 
         self._chatgpt_catalog_runs.pop(key, None)
-        saved = self._catalog_library_reference(job) if key in self._catalog_use_library else None
-        if key in self._catalog_use_library and saved is None:
-            return {"error": "La referencia guardada ya no está disponible. / The saved reference is unavailable."}
-        if engine in BROWSER_ENGINES:
-            return self._stage_catalog_chatgpt(job, scene, saved, engine)
-
+        try:
+            angle, saved, cleaned, references = self._catalog_sources(job)
+        except ValueError as error:
+            return {"error": str(error)}
         staging = self._staging(key)
         background = self._catalog_backgrounds.get(key)
-        if engine == "manual" and (saved or background):
-            staging = staging / ("con-referencia" if saved else "con-ambiente") / uuid4().hex
+        if engine in BROWSER_ENGINES:
+            staging = staging / "chatgpt-web" / uuid4().hex
+        elif engine == "manual" and (saved or cleaned or background):
+            staging = staging / ("con-referencia" if saved else "con-limpieza" if cleaned else "con-ambiente") / uuid4().hex
         generator = self._generator(staging, engine)
-        chosen = self._catalog_primary_angle(job)
-        references = [chosen, *(path for path in job.references if path != chosen)]
-        if saved:
-            references = [saved, *job.references]
-        elif cleaned_path := self.cleanup_get_cleaned_path(key):
-            references.insert(0, Path(cleaned_path))
         output = staging / f"{uuid4().hex}.png"
-        if background is None:
-            built = self._build_catalog_prompt(job, scene, None, saved)
-            result = generator.generate(built["prompt"], references, output)
-        else:
+        try:
             with TemporaryDirectory() as directory:
-                try:
+                sources = references.copy()
+                sources[0] = upright_reference(angle, Path(directory))
+                if saved and any(photo.name.casefold() == saved.name.casefold() for photo in job.references):
+                    copy = Path(directory) / f"dbla-saved-reference-{uuid4().hex[:8]}{saved.suffix}"
+                    shutil.copyfile(saved, copy)
+                    sources[1] = copy
+                if background:
                     prepared = Path(directory) / f"ambiente-{uuid4().hex[:8]}.png"
                     with Image.open(background) as image:
                         ImageOps.exif_transpose(image).convert("RGB").save(prepared)
-                except (OSError, ValueError, Image.DecompressionBombError):
-                    return {"error": "Selecciona de nuevo la foto de ambiente. / Select the background photo again."}
-                built = self._build_catalog_prompt(job, scene, prepared.name, saved)
-                result = generator.generate(built["prompt"], [*references, prepared], output)
-
-        actual_angle = chosen
-        if saved:
-            try:
-                metadata = json.loads(saved.with_suffix(".json").read_text(encoding="utf-8"))
-                actual_angle = next((path for path in job.references if path.name == metadata["primary"]), None)
-            except (OSError, ValueError, KeyError, TypeError):
-                actual_angle = None
-
+                    sources.append(prepared)
+                names = self._attachment_names(generator, sources)
+                built = self._build_catalog_prompt(job, scene, angle, references, names[:len(references)],
+                                                  saved, cleaned, names[-1] if background else None)
+                result = generator.generate(built["prompt"], sources, output)
+        except (OSError, ValueError, TypeError, Image.DecompressionBombError):
+            return {"error": "No se pudo preparar el vestido. / Could not prepare this dress."}
+        if engine in BROWSER_ENGINES and not result.error:
+            self._chatgpt_catalog_runs[key] = staging
         if not result.error:
             self._pending_catalog_angles.pop(key, None)
-            if not result.image and actual_angle:
-                self._pending_catalog_angles[key] = actual_angle
+            if not result.image:
+                self._pending_catalog_angles[key] = angle
         if result.image is not None:
-            self.attach_result(key, result.image, actual_angle)
-
-        response = {"key": key, "generator": generator.name, "has_lock_sheet": built["has_lock_sheet"],
-                    "image": str(result.image) if result.image else "", "staged_in": str(staging)}
-        if result.error:
-            response["error"] = result.error
-        return response
-
-    def _stage_catalog_chatgpt(self, job: Job, scene: str, saved: Path | None, engine: str = "chatgpt_web") -> dict:
-        key = job.key
-        stage = self._staging(key) / "chatgpt-web" / uuid4().hex
-        generator = self._generator(stage, engine)
-        chosen = self._catalog_primary_angle(job)
-        cleaned = self.cleanup_get_cleaned_path(key) if not saved else None
-        primary = saved or (Path(cleaned) if cleaned else chosen)
-        references = [primary, *(path for path in job.references if path != chosen or saved)]
-        background = self._catalog_backgrounds.get(key)
-        try:
-            with TemporaryDirectory() as temporary:
-                if background:
-                    prepared = Path(temporary) / f"ambiente-{uuid4().hex[:8]}.png"
-                    with Image.open(background) as image:
-                        ImageOps.exif_transpose(image).convert("RGB").save(prepared)
-                    references.append(prepared)
-                names = generator.attachment_names(references)
-                built = self._build_catalog_prompt(job, scene, names[-1] if background else None, saved, names[0])
-                result = generator.generate(built["prompt"], references, stage / "resultado.png")
-        except (OSError, ValueError, Image.DecompressionBombError):
-            return {"error": "No se pudieron preparar las fotos. / Could not prepare the photos."}
-        if result.error:
-            return {"error": result.error}
-        if saved:
-            try:
-                metadata = json.loads(saved.with_suffix(".json").read_text(encoding="utf-8"))
-                chosen = next((path for path in job.references if path.name == metadata["primary"]), None)
-            except (OSError, ValueError, KeyError, TypeError):
-                chosen = None
-        self._pending_catalog_angles.pop(key, None)
-        if chosen:
-            self._pending_catalog_angles[key] = chosen
-        self._chatgpt_catalog_runs[key] = stage
-        return {"key": key, "generator": generator.name, "staged_in": str(stage),
-                "has_lock_sheet": built["has_lock_sheet"], "image": ""}
+            self.attach_result(key, result.image, angle)
+        return {"key": key, "staged_in": str(staging), "generator": generator.name,
+                "has_lock_sheet": built["has_lock_sheet"],
+                "image": str(result.image) if result.image else "",
+                "error": result.error} if result.error else {
+                "key": key, "staged_in": str(staging), "generator": generator.name,
+                "has_lock_sheet": built["has_lock_sheet"],
+                "image": str(result.image) if result.image else ""}
 
     def _staging(self, key: str) -> Path:
         return self.settings.work / "staging" / key.replace("/", "__")
@@ -952,43 +1029,50 @@ class Api(DressViewsApi, HubApi):
 
     def _generate_catalog_series_angle(self, key: str, run: AngleSeries, index: int) -> dict:
         angle = run.angles[index]
+        job = self._jobs[key]
         stage = run.folder / "intentos" / f"{index + 1:03d}-{uuid4().hex[:8]}"
         try:
             generator = self._generator(stage, run.engine)
+            dimensions = photo_dimensions(angle)
+            shot = self.store.catalog_shot(str(angle))
+            cleaned = self._catalog_cleaned_photo(key, angle)
+            stored = self._catalog_sheet(key)
             with TemporaryDirectory() as temporary:
+                camera_photo = upright_reference(angle, Path(temporary))
                 if run.results:
-                    sources = [angle, run.anchor or run.results[0]]
-                    names = (generator.attachment_names(sources) if isinstance(generator, ChatGPTWebGenerator)
-                             else [path.name for path in sources])
-                    with Image.open(angle) as image:
-                        width, height = image.size
-                        if image.getexif().get(274) in {5, 6, 7, 8}:
-                            width, height = height, width
-                    prompt = continuity_prompt(*names, width, height)
+                    sources = [camera_photo, run.anchor or run.results[0]]
+                    if cleaned:
+                        sources.append(cleaned)
+                    names = self._attachment_names(generator, sources)
+                    prompt = continuity_prompt(names[0], names[1], *dimensions,
+                                               details=garment_lock(stored) if stored else "",
+                                               cleanup_reference=names[2] if cleaned else None, shot=shot)
                 else:
-                    job = self._jobs[key]
-                    sources = list(run.angles)
-                    background_name = None
+                    references = [camera_photo, *(photo for photo in run.angles if photo != angle)]
+                    if cleaned:
+                        references.append(cleaned)
+                    sources = references.copy()
                     if run.background:
                         background = Path(temporary) / "dbla-ambiente.png"
                         with Image.open(run.background) as image:
                             ImageOps.exif_transpose(image).convert("RGB").save(background)
                         sources.append(background)
-                    names = (generator.attachment_names(sources) if isinstance(generator, ChatGPTWebGenerator)
-                             else [path.name for path in sources])
-                    if run.background:
-                        background_name = names[-1]
-                    angle_job = replace(job, primary=angle, references=run.angles)
-                    sheet = load_sheet(_sku_of(key), self.sheets) or _placeholder_sheet(key, "", angle_job)
+                    names = self._attachment_names(generator, sources)
+                    angle_job = replace(job, primary=angle, references=references)
+                    sheet = stored or _placeholder_sheet(key, "", angle_job)
                     sheet = replace(sheet, view="preserve the attached viewpoint")
-                    prompt = build_prompt_text(angle_job, sheet, DEFAULT_SCENE, source_is_cut=False,
-                                               background_name=background_name, angle_reference=names[0])
+                    prompt = build_prompt_text(angle_job, sheet, DEFAULT_SCENE,
+                                               source_is_cut=self.store.crop_choice(
+                                                   self._catalog_crop_key(job, angle)) == "same_crop",
+                                               background_name=names[-1] if run.background else None,
+                                               angle_reference=names[0], dimensions=dimensions, shot=shot,
+                                               cleanup_reference=names[len(references) - 1] if cleaned else None)
                 result = generator.generate(prompt, sources, stage / "resultado.png")
                 if result.image:
                     saved = self._save_catalog_series_angle(run, result.image, index)
                     self._persist_catalog_series(key, run)
                     return saved
-        except (OSError, ValueError, KeyError, Image.DecompressionBombError):
+        except (OSError, ValueError, KeyError, TypeError, Image.DecompressionBombError):
             return {"error": "No se pudo preparar o guardar este ángulo.", "series": run.describe()}
         if result.error:
             return {"error": result.error, "series": run.describe()}
@@ -1002,6 +1086,11 @@ class Api(DressViewsApi, HubApi):
         if not run or type(index) is not int or not 0 <= index < len(run.results):
             return ""
         return self._preview_path(run.results[index])
+
+    def catalog_series_framing_changed(self, key: str, index: int) -> bool:
+        run = self._get_catalog_series(key)
+        return bool(run and type(index) is int and 0 <= index < len(run.results)
+                    and aspect_ratio_changed(run.angles[index], run.results[index]))
 
     def choose_catalog_series_image(self, key: str) -> dict:
         run = self._get_catalog_series(key)
@@ -1555,7 +1644,8 @@ class Api(DressViewsApi, HubApi):
         job = self._jobs.get(key)
         if job is None:
             return {"error": f"{key} is not in the inbox"}
-        self.store.save_crop_choice(job.sha256, choice)
+        angle = self._catalog_primary_angle(job)
+        self.store.save_crop_choice(self._catalog_crop_key(job, angle), choice)
         if choice == "needs_photo":
             ask = MISSING_SHOT.get(view_of(self._catalog_primary_angle(job)), MISSING_SHOT["front"])
             self.store.set_state(key, State.NEEDS_PHOTO, ask)

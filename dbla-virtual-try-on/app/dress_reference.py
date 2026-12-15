@@ -35,7 +35,7 @@ def preferred_angle(angles: list[Path]) -> int:
     )
 
 
-def build_prompt(attachment_names: list[str]) -> str:
+def build_prompt(attachment_names: list[str], framing: str = "") -> str:
     viewpoint, *supporting = attachment_names
     other_angles = "\n".join(
         f'- "{name}" (attachment {index})' for index, name in enumerate(supporting, start=2)
@@ -44,7 +44,9 @@ def build_prompt(attachment_names: list[str]) -> str:
 in the attached photographs.
 
 REQUIRED OUTPUT VIEWPOINT AND FRAMING: "{viewpoint}" (attachment 1).
-Match the camera angle, side of the dress, perspective and crop of "{viewpoint}".
+Match the camera angle, side of the dress, perspective, apparent camera distance,
+zoom and crop of "{viewpoint}". Keep the dress at the same scale and preserve where
+the original frame cuts through it. {framing}
 
 SUPPORTING REFERENCES ONLY:
 {other_angles}

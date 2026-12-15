@@ -361,6 +361,89 @@ def test_catalog_thumbnail_choice_sets_first_attachment_and_prompt(api):
     assert "front-facing" not in prompt
 
 
+def test_optional_catalog_preparation_keeps_original_camera_for_each_angle(api, monkeypatch):
+    import numpy as np
+
+    from app.generators import GenResult
+
+    monkeypatch.setattr("app.cleanup.foreground_mask", lambda image: np.ones(image.shape[:2], dtype=bool))
+    key = "set/E2343"
+    job = api.open_job(key)
+    front_index = next(i for i, path in enumerate(job["references"]) if Path(path).name == "front.jpg")
+    detail_index = next(i for i, path in enumerate(job["references"]) if Path(path).name == "back.jpg")
+    front, detail = (Path(job["references"][i]) for i in (front_index, detail_index))
+    exif = Image.Exif()
+    exif[274] = 6
+    photo = Image.new("RGB", (120, 70), "ivory")
+    photo.paste("black", (0, 0, 120, 15))
+    photo.save(detail, exif=exif)
+    original_bytes = detail.read_bytes()
+    initial_state = job["state"]
+    assert not api.build_prompt(key)["has_lock_sheet"]
+    assert not api.catalog_preparation(key, detail_index)["cleaned"]
+
+    assert api.choose_catalog_angle(key, detail_index) == {}
+    assert api.save_catalog_dress_details(key, {"neckline": "Scalloped lace"}) == {}
+    assert api.save_catalog_shot(key, detail_index, "detail") == {}
+    assert api.choose_crop(key, "same_crop")["key"] == key
+    preview = api.preview_catalog_cleanup(key, detail_index)
+    assert preview["original"] and preview["cleaned"]
+    assert detail.read_bytes() == original_bytes
+    assert "CLEANED COPY" not in api.build_prompt(key)["prompt"]
+    assert api.set_catalog_cleanup(key, detail_index, True)["cleaned"]
+    assert api.open_job(key)["state"] == initial_state
+
+    reopened = type(api)(api.settings, scan_on_start=False)
+    reopened._jobs = api._jobs.copy()
+    preparation = reopened.catalog_preparation(key, detail_index)
+    assert preparation["cleaned"] and preparation["fields"]["neckline"] == "Scalloped lace"
+    assert not reopened.catalog_preparation(key, front_index)["cleaned"]
+    assert reopened.open_job(key)["shot"] == "detail"
+
+    staged = Path(api.generate(key, engine="chatgpt_web")["staged_in"])
+    prompt = (staged / "prompt.txt").read_text(encoding="utf-8")
+    attachments = sorted((staged / "references").iterdir())
+    assert attachments[0].name == "001-back.jpg"
+    with Image.open(attachments[0]) as image:
+        assert image.size == (70, 120) and image.getexif().get(274, 1) == 1
+    assert 'PRIMARY DRESS PHOTO: "001-back.jpg" (attachment 1)' in prompt
+    assert "70:120 aspect ratio" in prompt and "marked this as a close-up" in prompt
+    assert "Scalloped lace" in prompt and "must still run off" in prompt
+    cleaned = attachments[-1]
+    assert f'CLEANED COPY: "{cleaned.name}" (attachment 4)' in prompt
+    with Image.open(cleaned) as image:
+        assert image.size == (70, 120)
+
+    calls = []
+
+    class Generator:
+        def generate(self, prompt, references, out):
+            calls.append((prompt, references))
+            out.parent.mkdir(parents=True)
+            Image.new("RGB", (48, 48), "blue").save(out)
+            return GenResult(out)
+
+    monkeypatch.setattr(api, "_generator", lambda *_: Generator())
+    api.choose_catalog_angle(key, front_index)
+    api.start_catalog_series(key, "manual", use_current_result=False)
+    api.confirm_catalog_series_anchor(key)
+    api.next_catalog_series_angle(key)
+    (front_prompt, front_sources), (detail_prompt, detail_sources), *_ = calls
+    assert front_sources[0] == front
+    assert "marked this as a close-up" not in front_prompt and "CLEANED COPY" not in front_prompt
+    assert "must still run off" not in front_prompt
+    assert detail_sources[0].name == detail.name
+    assert 'REQUIRED CAMERA VIEW: "back.jpg"' in detail_prompt
+    assert "70:120 aspect ratio" in detail_prompt and "marked this as a close-up" in detail_prompt
+    assert "Scalloped lace" in detail_prompt and "CLEANED COPY" in detail_prompt
+    assert api.catalog_series_framing_changed(key, 1)
+
+    assert api.set_catalog_cleanup(key, detail_index, False) == {"cleaned": False}
+    api.choose_catalog_angle(key, detail_index)
+    assert "CLEANED COPY" not in api.build_prompt(key)["prompt"]
+    assert detail.read_bytes() == original_bytes
+
+
 def test_catalog_series_waits_for_anchor_and_reuses_it_for_each_angle(api, monkeypatch):
     from app.generators import GenResult
 
@@ -526,8 +609,10 @@ def test_catalog_can_use_only_a_library_reference_from_the_same_dress_folder(api
     attachments = sorted(path.name for path in (stage / "references").iterdir())
     prompt = (stage / "prompt.txt").read_text(encoding="utf-8")
     assert len(attachments) == 4
-    assert attachments[0] == "001-set-e2343.png"
-    assert 'PRIMARY DRESS REFERENCE: "001-set-e2343.png" (attachment 1)' in prompt
+    assert attachments[:2] == ["001-front.jpg", "002-set-e2343.png"]
+    assert 'PRIMARY DRESS PHOTO: "001-front.jpg" (attachment 1)' in prompt
+    assert 'PRIMARY DRESS REFERENCE: "002-set-e2343.png" (attachment 2)' in prompt
+    assert "saved cutout supplies garment details only" in prompt
     assert "front-facing" not in prompt
     api.choose_catalog_library(key, False)
     assert "PRIMARY DRESS REFERENCE" not in api.build_prompt(key)["prompt"]

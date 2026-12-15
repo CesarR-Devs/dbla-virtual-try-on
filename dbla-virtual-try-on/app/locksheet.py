@@ -14,6 +14,9 @@ from __future__ import annotations
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from uuid import uuid4
+
+EDITABLE_FIELDS = ("silhouette", "neckline", "straps", "lace", "train", "finish", "colour_hex")
 
 
 @dataclass(frozen=True)
@@ -40,8 +43,12 @@ def path_for(sku: str, directory: Path | str) -> Path:
 def save(sheet: LockSheet, directory: Path | str) -> Path:
     target = path_for(sheet.sku, directory)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(asdict(sheet), indent=2, ensure_ascii=False),
-                      encoding="utf-8")
+    temporary = target.with_suffix(f".{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(json.dumps(asdict(sheet), indent=2, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
     return target
 
 

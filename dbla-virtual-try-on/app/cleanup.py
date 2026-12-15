@@ -18,10 +18,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import cv2
 import numpy as np
+from PIL import Image, ImageOps
 
-from app.vision import foreground_mask, load
+from app.vision import foreground_mask
 
 GREY = 128
 BORDER_KEEP = 0.045    # of the short side: wider than vision.BORDER_INSET (0.04)
@@ -29,8 +29,14 @@ BORDER_KEEP = 0.045    # of the short side: wider than vision.BORDER_INSET (0.04
 
 def isolate_on_grey(src: Path | str, dst: Path | str, grey: int = GREY) -> Path:
     """Copy the subject onto a flat grey field of the same size. Returns `dst`."""
-    image = load(src)
+    with Image.open(src) as original:
+        oriented = ImageOps.exif_transpose(original).convert("RGB")
+    if max(high - low for low, high in oriented.getextrema()) <= 2:
+        raise ValueError("The photo has too little contrast to separate the dress from the background.")
+    image = np.asarray(oriented)
     mask = foreground_mask(image)
+    if not mask.any():
+        raise ValueError("No foreground could be separated from the background.")
     # grabCut is seeded from a rect inset on every side, so the outer band is
     # background by construction and a train that runs out of the frame would be
     # painted over with grey — a cutout that states the gown ends at the edge. The
@@ -45,6 +51,5 @@ def isolate_on_grey(src: Path | str, dst: Path | str, grey: int = GREY) -> Path:
     out[mask] = image[mask]
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    if not cv2.imwrite(str(dst), out):
-        raise OSError(f"could not write {dst}")
+    Image.fromarray(out).save(dst)
     return dst

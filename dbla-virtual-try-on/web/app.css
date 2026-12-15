@@ -322,6 +322,10 @@ dialog menu { display: flex; justify-content: flex-end; gap: 6px; padding: 0; ma
 .help-dialog iframe { display: block; width: 100%; height: min(72vh, 720px); border: 0; }
 .settings-dialog h2 { margin-bottom: 10px; }
 .settings-dialog h3 { margin: 14px 0 0; font-size: 13px; }
+.catalog-details-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.catalog-details-fields label { flex-direction: column; font-size: 13px; }
+.catalog-details-fields input { width: 100%; min-height: 34px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.framing-warning { color: #814719; margin-bottom: 8px; }
 .credential-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 6px; margin-top: 8px; }
 .credential-row input { width: 100%; min-height: 33px; border: 1px solid #cfc4c2; border-radius: 6px; padding: 4px 7px; }
 .credential-row small { grid-column: 1 / -1; }

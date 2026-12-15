@@ -9,6 +9,40 @@ from app import hub_mail, hub_shopify
 from app.window import Api
 
 
+def test_customer_feedback_is_saved_and_revises_the_rejected_design(tree, tmp_path):
+    api = Api(tree.settings, scan_on_start=False)
+    key = api.studio_action("create", None, {"name": "Test Client"})["client"]["id"]
+
+    def action(name, **options):
+        return api.studio_action(name, key, options)
+
+    for name, kind in (("old-design.jpg", "design"), ("lace-detail.jpg", "reference")):
+        photo = tmp_path / name
+        Image.new("RGB", (40, 60), "ivory").save(photo)
+        api._pick_hub_files = lambda _, photo=photo: [photo]
+        action("import_files", kind=kind)
+    design, other = action("load")["client"]["files"]
+    action("save_design", image=design["id"])
+    reason = "The train is too long. Keep the original neckline."
+    assert "error" in action("reject_design", version=2, reason=reason)
+    assert "error" in action("reject_design", version=1, reason="  ")
+    assert action("reject_design", version=1, reason=reason)["client"]["designs"][0]["rejection"]["reason"] == reason
+    assert not action("load")["status"]["design"]
+    assert "Save a revised design" in action("approve_design", version=1)["error"]
+
+    result = action("generate", engine="manual", refs=[other["id"]], brief="")
+    revision = result["client"]["generation"]
+    assert result["staged"] and revision["revision_of"] == 1
+    job = api._hub_files / key / "jobs" / revision["id"]
+    prompt = (job / "prompt.txt").read_text(encoding="utf-8")
+    assert reason in prompt
+    assert f"The previous design is the first image, {Path(design['path']).name}" in prompt
+    assert prompt.index(design["name"]) < prompt.index(other["name"])
+    assert action("save_design", image=other["id"])["client"]["designs"][-1]["version"] == 2
+    next_job = action("generate", engine="manual", refs=[other["id"]], brief="A new design")
+    assert next_job["client"]["generation"]["revision_of"] is None
+
+
 def test_full_commission_keeps_documents_and_holds_shipping(tree, tmp_path):
     api = Api(tree.settings, scan_on_start=False)
     client = api.studio_action("create", None, {"name": "Test Client", "email": "test@example.invalid",

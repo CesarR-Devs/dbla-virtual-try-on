@@ -60,7 +60,7 @@ def _bind_api(window, api):
                     if not name.startswith("_") and callable(getattr(api, name))))
 
 
-def _load_studio(window, config):
+def _load_studio(window, config, startup_ready):
     try:
         deadline = time.monotonic() + 20
         while not window.events.loaded.wait(timeout=0.2):
@@ -86,11 +86,18 @@ def _load_studio(window, config):
         if window.events.closed.is_set():
             return
         _bind_api(window, api)
+        if startup_ready is not None:
+            def confirm_studio_ready():
+                startup_ready.touch(exist_ok=True)
+
+            window.expose(confirm_studio_ready)
         window.load_url(str(WEB / "index.html"))
     except Exception:
         log = _report_error()
         if not window.events.closed.is_set():
-            if window.events.loaded.is_set():
+            if startup_ready is not None:
+                window.destroy()
+            elif window.events.loaded.is_set():
                 window.evaluate_js("window.showStartupError(" + json.dumps(log) + ")")
             elif os.name == "nt":
                 _show_native_error(log)
@@ -99,6 +106,7 @@ def _load_studio(window, config):
 def main() -> int:  # pragma: no cover - opens a native window
     parser = argparse.ArgumentParser(description="DBLA Studio")
     parser.add_argument("--config", type=Path, default=ROOT / "config" / "settings.yaml")
+    parser.add_argument("--startup-ready", type=Path)
     options = parser.parse_args()
     try:
         import webview
@@ -107,12 +115,13 @@ def main() -> int:  # pragma: no cover - opens a native window
             "DBLA Studio", str(WEB / "startup.html"), width=1440, height=900, min_size=(1100, 700),
             background_color="#f7f5f1",
         )
-        webview.start(_load_studio, (window, options.config), icon=str(WEB / "dbla.ico"))
+        webview.start(_load_studio, (window, options.config, options.startup_ready), icon=str(WEB / "dbla.ico"))
     except (Exception, SystemExit):
         log = _report_error()
         if os.name != "nt":
             raise
-        _show_native_error(log)
+        if options.startup_ready is None:
+            _show_native_error(log)
         return 1
     return 0
 
