@@ -190,6 +190,32 @@ class Store:
             conn.execute("INSERT OR REPLACE INTO crop_choices VALUES (?, ?)",
                          (sha256, choice))
 
+    def attach_result(self, key: str, image: Path) -> None:
+        """Records a generated/imported image path for a job."""
+        row = self.get(key)
+        if row is None:
+            raise KeyError(key)
+        with closing(self._conn()) as conn, conn:
+            conn.execute("UPDATE jobs SET note = ? WHERE sha256 = ?",
+                         (str(image), row.sha256))
+            conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
+                         (row.sha256, State.GENERATED.value, str(image), _now()))
+
+    def result_path(self, key: str) -> str | None:
+        """Returns the stored result image path for a job, if any."""
+        row = self.get(key)
+        if row is None:
+            return None
+        with closing(self._conn()) as conn, conn:
+            for state, note, _ in conn.execute(
+                "SELECT state, note, at FROM history WHERE sha256 = ? ORDER BY rowid DESC",
+                (row.sha256,)):
+                if state in {State.GENERATED.value, State.DELIVERED.value} and note:
+                    path = Path(note)
+                    if path.is_file():
+                        return str(path)
+        return None
+
     def history(self, key: str) -> list[tuple[State, str, str]]:
         row = self.get(key)
         if row is None:

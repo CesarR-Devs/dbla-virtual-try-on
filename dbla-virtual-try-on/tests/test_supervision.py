@@ -33,7 +33,7 @@ def vault(monkeypatch):
 def test_settings_store_only_language_and_activate_credentialed_options(tree, vault):
     api = Api(tree.settings)
     assert api.preferences()["supervisors"] == ["local"]
-    assert api.preferences()["generators"] == ["manual", "chatgpt_web"]
+    assert api.preferences()["generators"] == ["manual", "chatgpt_web", "gemini_web"]
     prefs = api.update_api_key("openai", "test-secret")
     assert prefs["supervisors"] == ["local", "openai"]
     assert "openai" in prefs["generators"] and "test-secret" not in str(prefs)

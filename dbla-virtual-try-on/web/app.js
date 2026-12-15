@@ -15,7 +15,12 @@ const view = { scale: 1, x: 0, y: 0, mode: 'fit' };
 
 const $ = (id) => document.getElementById(id);
 const api = () => window.pywebview.api;
-const stagesFiles = (engine) => engine === 'manual' || engine === 'chatgpt_web';
+const BROWSER = new Set(['chatgpt_web', 'gemini_web']);
+const stagesFiles = (engine) => engine === 'manual' || BROWSER.has(engine);
+const site = (engine) => engine === 'gemini_web' ? 'Gemini' : 'ChatGPT';
+const openLabel = (engine) => t(`Preparar y abrir ${site(engine)}`, `Prepare and open ${site(engine)}`);
+const swapSite = (text, engine) => engine === 'gemini_web'
+  ? text.replaceAll('chatgpt.com', 'gemini.google.com/app').replaceAll('ChatGPT', 'Gemini') : text;
 const chatgptDownloads = new Map();
 
 function updateDownloadFolder(mode) {
@@ -24,11 +29,18 @@ function updateDownloadFolder(mode) {
   panel.hidden = !pending || (mode === 'catalog' && pending.key !== current);
   if (panel.hidden) return;
   const [label, address, buttons] = panel.children;
-  label.textContent = t('Guarda la imagen descargada aquí', 'Save the downloaded image here');
+  label.textContent = pending.automatic
+    ? t('Descarga automática activa', 'Automatic download active')
+    : t('Guarda la imagen descargada aquí', 'Save the downloaded image here');
   address.textContent = pending.path;
   buttons.children[0].textContent = t('Copiar prompt', 'Copy prompt');
   buttons.children[1].textContent = t('Copiar ruta de guardado', 'Copy save path');
   buttons.children[2].textContent = t('Abrir carpeta de descarga', 'Open download folder');
+  buttons.children[3].textContent = t('Preparar de nuevo en Chrome', 'Prepare again in Chrome');
+  buttons.children[3].disabled = Boolean(pending.preparing);
+  buttons.children[4].textContent = t('Abrir fotos preparadas', 'Open prepared photos');
+  buttons.children[5].textContent = t('Copiar fotos', 'Copy photos');
+  buttons.children[6].textContent = t('Ventana flotante', 'Floating controls');
 }
 
 for (const mode of ['catalog', 'client', 'reference']) {
@@ -43,7 +55,7 @@ for (const mode of ['catalog', 'client', 'reference']) {
       const response = await api().copy_chatgpt_prompt(pending.apiMode, pending.key);
       show(response.error
         ? [response.error, response.path].filter(Boolean).join(' ')
-        : t('Prompt copiado. Pégalo en ChatGPT con Ctrl+V.', 'Prompt copied. Paste it into ChatGPT with Ctrl+V.'));
+        : swapSite(t('Prompt copiado. Pégalo en ChatGPT con Ctrl+V.', 'Prompt copied. Paste it into ChatGPT with Ctrl+V.'), pending.engine));
     } catch {
       show(t('No se pudo copiar el prompt.', 'Could not copy the prompt.'));
     }
@@ -74,73 +86,148 @@ for (const mode of ['catalog', 'client', 'reference']) {
   };
   const buttons = document.createElement('div');
   buttons.className = 'download-actions';
-  buttons.append(copy, copyPath, open);
+  const retry = document.createElement('button');
+  retry.className = 'button compact';
+  retry.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending || pending.preparing) return;
+    const directory = pending.directory || pending.path.replace(/[\\/][^\\/]+$/, '');
+    show(await chatgptInstructions(directory, mode, pending.key, pending.apiMode, pending.engine));
+  };
+  const photos = document.createElement('button');
+  photos.className = 'button compact';
+  photos.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending) return;
+    try {
+      const result = await api().open_chatgpt_reference_folder(pending.apiMode, pending.key);
+      if (result.error) show(result.error);
+    } catch {
+      show(t('No se pudo abrir la carpeta de fotos.', 'Could not open the photo folder.'));
+    }
+  };
+  const copyPhotos = document.createElement('button');
+  copyPhotos.className = 'button compact';
+  copyPhotos.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (!pending) return;
+    const result = await api().copy_chatgpt_photos(pending.apiMode, pending.key);
+    show(result.error || swapSite(t(`${result.count} fotos copiadas. Pégalas en ChatGPT con Ctrl+V.`,
+      `${result.count} photos copied. Paste them into ChatGPT with Ctrl+V.`), pending.engine));
+  };
+  const floating = document.createElement('button');
+  floating.className = 'button compact';
+  floating.onclick = async () => {
+    const pending = chatgptDownloads.get(mode);
+    if (pending) await api().show_clipboard_panel(pending.apiMode, pending.key);
+  };
+  buttons.append(copy, copyPath, open, retry, photos, copyPhotos, floating);
   panel.append(document.createElement('strong'), document.createElement('code'), buttons);
 }
 
-async function chatgptInstructions(directory, mode, key = null, apiMode = mode) {
+async function chatgptInstructions(directory, mode, key = null, apiMode = mode, engine = 'chatgpt_web') {
+  // %s marks a file path: swap the fixed text only, then insert the path untouched.
+  const T = (es, en, path = '') => swapSite(t(es, en), engine).replaceAll('%s', () => path);
   const slash = directory.includes('\\') ? '\\' : '/';
   const download = directory + slash + 'descarga';
-  chatgptDownloads.set(mode, { key, path: download, apiMode });
+  const pending = { key, path: download, apiMode, directory, engine, preparing: true };
+  chatgptDownloads.set(mode, pending);
   updateDownloadFolder(mode);
   const promptPath = directory + slash + 'prompt.txt';
+  const refs = directory + slash + 'references';
   let copied = false;
-  try {
-    const response = await api().copy_chatgpt_prompt(apiMode, key);
-    copied = !response.error;
-  } catch {
-    // The file remains available if the clipboard is temporarily busy.
-  }
   let draft = { opened: false, attached: 0, prepared: false };
+  ({ catalog: feedback, client: clientFeedback, reference: referenceFeedback })[mode](
+    T('Abriendo ChatGPT y preparando las fotos…', 'Opening ChatGPT and preparing the photos…'));
   try {
     draft = await api().prepare_chatgpt_tab(apiMode, key);
+    pending.automatic = draft.automatic_download;
   } catch {
     // The ordinary browser handoff is available if the connected session fails.
+  } finally {
+    pending.preparing = false;
+    updateDownloadFolder(mode);
   }
-  const save = t('Guarda la imagen en la carpeta indicada para que DBLA la importe automáticamente.',
+  const save = pending.automatic
+    ? T('Después de enviar, deja esta pestaña y DBLA abiertas. DBLA descargará la imagen y la importará para revisión.',
+      'After sending, keep this tab and DBLA open. DBLA will download the image and import it for review.')
+    : T('Guarda la imagen en la carpeta indicada para que DBLA la importe automáticamente.',
     'Save the image to the indicated folder and DBLA will import it automatically.');
   if (draft.prepared) {
-    let pathCopied = false;
-    try {
-      pathCopied = !(await api().copy_chatgpt_download_path(apiMode, key)).error;
-    } catch {
-      // The folder remains visible in the download panel.
-    }
     return [
-      t(`ChatGPT está en esfuerzo Medio y tiene el prompt y ${draft.attached} fotos adjuntas. Revisa y pulsa Enviar.`,
-        `ChatGPT is set to Medium and has the prompt and ${draft.attached} attached photos. Review and click Send.`),
-      pathCopied ? t('Ruta de descarga copiada. Pégala con Ctrl+V al guardar.',
-        'Download folder copied. Paste it with Ctrl+V when saving.') : '',
+      T(`El borrador tiene el prompt y ${draft.attached} fotos adjuntas. Revisa y pulsa Enviar.`,
+        `The draft has the full prompt and ${draft.attached} attached photos. Review and click Send.`),
+      draft.extension ? '' : draft.medium ? T('Esfuerzo Medio confirmado.', 'Medium effort confirmed.') :
+        T('Si tu selector muestra Medio, puedes elegirlo en Chrome.', 'If Medium is available, you can select it in Chrome.'),
       save,
     ].filter(Boolean).join(' ');
   }
-  const opened = draft.opened || await api().open_chatgpt();
+  const opened = draft.opened || draft.step === 'busy';
+  if (draft.step !== 'busy' && draft.step !== 'files') {
+    if (!draft.prompt_ready) {
+      const response = await api().copy_chatgpt_prompt(apiMode, key).catch(() => null);
+      copied = response && !response.error;
+    }
+    await api().show_clipboard_panel(apiMode, key).catch(() => {});
+  }
+  if (draft.step === 'extension') {
+    return T('Comprueba el borrador en Chrome. Usa la ventana flotante para añadir lo que falte.',
+      'Check the draft in Chrome. Use the floating controls to add any missing items.');
+  }
+  if (draft.step === 'existing') {
+    const setup = await api().extension_setup().catch(() => ({}));
+    if ((setup.connected === false || setup.outdated) && !extensionAutoOpened) {
+      extensionAutoOpened = true;
+      openExtensionSetup();
+    }
+    return [
+      T('Usa la ventana de ChatGPT que ya está abierta.', 'Use the ChatGPT window already open.'),
+      copied ? T('Pega el prompt con Ctrl+V.', 'Paste the prompt with Ctrl+V.') : promptPath,
+      T('Pulsa Copiar fotos y pégalas con Ctrl+V. Guarda el resultado en la carpeta indicada.',
+        'Click Copy photos and paste them with Ctrl+V. Save the result to the folder shown.'),
+    ].join(' ');
+  }
+  if (draft.step === 'verify') {
+    return T('Chrome pide verificación. DBLA está en pausa. Si se repite, deja ChatGPT visible en tu Chrome habitual y pulsa Preparar de nuevo en Chrome.',
+      'Chrome requires verification. DBLA is paused. If this repeats, show ChatGPT in your usual Chrome window and click Prepare again in Chrome.');
+  }
+  if (draft.step === 'occupied') {
+    return T('Hay un borrador abierto. Revísalo antes de preparar otro trabajo.',
+      'There is an open draft. Review it before preparing another job.');
+  }
   const diagnosis = {
-    connection: t('DBLA no pudo conectar con el Chrome dedicado.', 'DBLA could not connect to its dedicated Chrome.'),
-    signin: t('Inicia sesión en el Chrome dedicado y vuelve a preparar el borrador.',
-      'Sign in in the dedicated Chrome and prepare the draft again.'),
-    composer: t('DBLA no encontró el cuadro de mensaje de ChatGPT.', 'DBLA could not find the ChatGPT composer.'),
-    effort: t('DBLA no pudo confirmar el esfuerzo Medio en ChatGPT.',
+    files: T('No se encontraron el prompt o las fotos del trabajo. Prepara la generación una vez más.',
+      'The job prompt or photos were missing. Prepare the generation again.'),
+    connection: T('DBLA no pudo conectar con el Chrome dedicado.', 'DBLA could not connect to its dedicated Chrome.'),
+    signin: T('Inicia sesión en el Chrome dedicado y vuelve a preparar el borrador.',
+      'Sign in in the DBLA Chrome window, then click Prepare again in Chrome.'),
+    busy: T('Ya se está preparando otro borrador. Espera a que termine y vuelve a intentarlo.',
+      'Another draft is being prepared. Wait for it to finish, then try again.'),
+    page: T('ChatGPT tardó demasiado en cargar. Cuando se abra, puedes preparar el borrador de nuevo.',
+      'ChatGPT took too long to load. Once it opens, you can prepare the draft again.'),
+    prompt: T('DBLA no pudo confirmar que el prompt quedara escrito.', 'DBLA could not confirm the prompt was entered.'),
+    composer: T('DBLA no encontró el cuadro de mensaje de ChatGPT.', 'DBLA could not find the ChatGPT composer.'),
+    effort: T('DBLA no pudo confirmar el esfuerzo Medio en ChatGPT.',
       'DBLA could not confirm Medium reasoning effort in ChatGPT.'),
-    attachments: t('El prompt quedó escrito. Revisa cuáles fotos llegaron antes de añadir otras.',
+    attachments: T('El prompt quedó escrito. Revisa cuáles fotos llegaron antes de añadir otras.',
       'The prompt is in the composer. Check which photos arrived before adding more.'),
-    playwright: t('Falta Playwright en el entorno de DBLA.', 'Playwright is missing from the DBLA environment.'),
+    playwright: T('Falta Playwright en el entorno de DBLA.', 'Playwright is missing from the DBLA environment.'),
   }[draft.step];
   const instructions = [
     diagnosis,
     draft.attached > 0
-      ? t(`DBLA confirmó ${draft.attached} adjuntos. Revisa el borrador y añade los que falten desde ${directory}${slash}references.`,
-        `DBLA confirmed ${draft.attached} attachments. Check the draft and add any missing photos from ${directory}${slash}references.`)
-      : t(`Adjunta las fotos de ${directory}${slash}references en orden numérico. Si ya hay un borrador, añade solo las que falten.`,
-        `Attach the photos from ${directory}${slash}references in numeric order. If a draft is already open, add only any missing photos.`),
-    draft.step === 'attachments' ? '' : copied ? t('El prompt ya está copiado. Pégalo en ChatGPT con Ctrl+V.',
+      ? T(`DBLA confirmó ${draft.attached} adjuntos. Revisa el borrador y añade los que falten desde %s.`,
+        `DBLA confirmed ${draft.attached} attachments. Check the draft and add any missing photos from %s.`, refs)
+      : T('Adjunta las fotos de %s en orden numérico. Si ya hay un borrador, añade solo las que falten.',
+        'Attach the photos from %s in numeric order. If a draft is already open, add only any missing photos.', refs),
+    draft.prompt_ready ? '' : copied ? T('El prompt ya está copiado. Pégalo en ChatGPT con Ctrl+V.',
       'The prompt is copied. Paste it into ChatGPT with Ctrl+V.')
-      : t(`Puedes reintentar con Copiar prompt o abrir ${promptPath}.`,
-        `You can retry with Copy prompt or open ${promptPath}.`),
+      : T('Puedes reintentar con Copiar prompt o abrir %s.',
+        'You can retry with Copy prompt or open %s.', promptPath),
     save,
   ].filter(Boolean).join(' ');
   return opened ? instructions : [
-    t('Abre chatgpt.com en tu navegador.', 'Open chatgpt.com in your browser.'), instructions,
+    T('Abre chatgpt.com en tu navegador.', 'Open chatgpt.com in your browser.'), instructions,
   ].join(' ');
 }
 
@@ -273,17 +360,17 @@ function updateActions() {
   $('btn-import').hidden = !stagesFiles(generator);
   $('btn-generate').textContent = selectedJob?.result
     ? t('Regenerar imagen principal', 'Regenerate main image')
-    : t(generator === 'chatgpt_web' ? 'Preparar y abrir ChatGPT'
-      : generator === 'manual' ? 'Preparar generación' : 'Generar imagen');
+    : BROWSER.has(generator) ? openLabel(generator) : t(
+      generator === 'manual' ? 'Preparar generación' : 'Generar imagen');
   $('btn-generate').classList.toggle('primary', !reviewing);
   $('review-hint').textContent = state === 'DELIVERED'
     ? t('La imagen aprobada está en la carpeta de salida.', 'The approved image is in the output folder.')
     : reviewing ? t('Compara encaje, silueta y cola antes de entregar.', 'Compare lace, silhouette, and train before delivering.')
       : selectedJob?.result ? '' : t('Los controles aparecerán al cargar un resultado.');
   $('review-hint').hidden = !$('review-hint').textContent;
-  $('generator-hint').textContent = generator === 'chatgpt_web'
-    ? t('Usa tu sesión de ChatGPT en el navegador. Adjunta las fotos y vuelve con la imagen descargada.',
-        'Use your ChatGPT browser session. Attach your photos and return with the downloaded image.')
+  $('generator-hint').textContent = BROWSER.has(generator)
+    ? t(`Usa tu sesión de ${site(generator)} en el navegador. Adjunta las fotos y vuelve con la imagen descargada.`,
+        `Use your ${site(generator)} browser session. Attach your photos and return with the downloaded image.`)
     : generator === 'manual'
     ? t('Prepara el prompt y las fotos. Después elige el archivo generado.', 'Prepare the prompt and photos, then choose the generated file.')
     : generator ? t('El motor recibe el prompt y las fotos del vestido.', 'The engine receives the prompt and dress photos.') : '';
@@ -299,11 +386,165 @@ function updateActions() {
   updateDressSummary();
 }
 
+function updatePreparationPanel() {
+  const job = selectedJob;
+  if (!job) {
+    $('preparation-panel').hidden = true;
+    return;
+  }
+  $('preparation-panel').hidden = false;
+  renderLocksheetEditor(job);
+  renderViewThumbnails(job);
+  updatePrepStatus();
+}
+
+function renderLocksheetEditor(job) {
+  const grid = $('locksheet-grid');
+  grid.replaceChildren();
+  
+  // Cargar locksheet existente
+  let locksheet = null;
+  // Intentar obtener del API
+  // Por ahora, renderizamos campos vacíos; el backend llenará con datos existentes
+  
+  const fields = [
+    { key: 'silhouette', label: t('Silueta', 'Silhouette'), type: 'text' },
+    { key: 'neckline', label: t('Escote', 'Neckline'), type: 'text' },
+    { key: 'straps', label: t('Tirantes', 'Straps'), type: 'text' },
+    { key: 'lace', label: t('Encaje', 'Lace'), type: 'text' },
+    { key: 'train', label: t('Cola', 'Train'), type: 'text' },
+    { key: 'finish', label: t('Remate', 'Finish'), type: 'text' },
+    { key: 'colour_hex', label: t('Color (hex)', 'Color (hex)'), type: 'text' },
+  ];
+  
+  for (const field of fields) {
+    const label = document.createElement('label');
+    const span = document.createElement('span');
+    span.textContent = field.label;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.name = field.key;
+    input.dataset.field = field.key;
+    input.placeholder = t('no descrito aún', 'not described yet');
+    input.addEventListener('input', () => updateLocksheetField(job.key, field.key, input.value));
+    label.append(span, input);
+    grid.append(label);
+  }
+  
+  // Botón guardar
+  $('btn-save-locksheet').onclick = () => operate(async () => {
+    const response = await api().save_locksheet(current, collectLocksheetData());
+    if (response.error) feedback(response.error);
+    else {
+      feedback(t('Hoja de bloqueo guardada', 'Locksheet saved'));
+      updatePrepStatus();
+    }
+  });
+}
+
+function collectLocksheetData() {
+  const data = {};
+  for (const input of $('locksheet-grid').querySelectorAll('input[data-field]')) {
+    data[input.dataset.field] = input.value;
+  }
+  return data;
+}
+
+async function updateLocksheetField(key, field, value) {
+  // Actualizar en tiempo real (debounced)
+  clearTimeout(window._locksheetDebounce);
+  window._locksheetDebounce = setTimeout(async () => {
+    await api().update_locksheet_field(key, field, value);
+  }, 500);
+}
+
+function renderViewThumbnails(job) {
+  const container = $('view-thumbnails');
+  container.replaceChildren();
+  container.setAttribute('role', 'radiogroup');
+  container.setAttribute('aria-label', t('Vista principal', 'Primary view'));
+  
+  const references = job.references || [];
+  if (references.length === 0) {
+    container.innerHTML = '<p class="hint">Sin referencias disponibles</p>';
+    return;
+  }
+  
+  references.forEach((ref, index) => {
+    const label = document.createElement('label');
+    label.className = 'view-thumb';
+    label.title = ref.split(/[\\/]/).at(-1);
+    
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'primary-view';
+    radio.value = index;
+    radio.dataset.index = index;
+    radio.checked = index === (job.primary_index ?? 0);
+    radio.addEventListener('change', () => operate(async () => {
+      const response = await api().choose_catalog_angle(current, index);
+      if (!response.error) {
+        await select(current);
+      } else {
+        feedback(response.error);
+      }
+    }));
+    
+    const img = document.createElement('img');
+    img.alt = '';
+    // Cargar thumbnail
+    const token = JSON.stringify([job.key, index, ref]);
+    if (!angleThumbnails.has(token)) {
+      angleThumbnails.set(token, api().preview_catalog_angle(job.key, index, true));
+    }
+    angleThumbnails.get(token).then((src) => {
+      if (src) img.src = src;
+      else angleThumbnails.delete(token);
+    }).catch(() => angleThumbnails.delete(token));
+    
+    label.append(radio, img);
+    container.append(label);
+  });
+  
+  // Actualizar hint
+  const hasSelection = container.querySelector('input[type="radio"]:checked');
+  $('view-select-hint').hidden = Boolean(hasSelection);
+}
+
+function updatePrepStatus() {
+  const job = selectedJob;
+  if (!job) return;
+  
+  const hasLocksheet = $('locksheet-grid').querySelector('input[data-field]');
+  const hasViewSelection = $('view-thumbnails').querySelector('input[type="radio"]:checked');
+  
+  const checks = [
+    { field: 'locksheet', complete: hasLocksheet && Array.from(hasLocksheet.querySelectorAll('input[data-field]')).some(i => i.value.trim()) },
+    { field: 'view', complete: hasViewSelection },
+  ];
+  
+  for (const check of checks) {
+    const el = $('prep-status').querySelector(`.prep-check[data-field="${check.field}"]`);
+    if (el) {
+      el.setAttribute('data-complete', String(check.complete));
+      el.querySelector('span').textContent = check.complete ? '✓' : '○';
+    }
+  }
+}
+
+function checkPreparationComplete() {
+  const job = selectedJob;
+  if (!job) return false;
+  const hasLocksheet = $('locksheet-grid').querySelector('input[data-field]');
+  const hasViewSelection = $('view-thumbnails').querySelector('input[type="radio"]:checked');
+  return hasLocksheet && Array.from(hasLocksheet.querySelectorAll('input[data-field]')).some(i => i.value.trim()) && hasViewSelection;
+}
+
 async function operate(action) {
   if (busy) return;
   busy = true;
-  updateActions();
   try {
+    updateActions();
     await action();
   } catch (error) {
     feedback(error.message || String(error));
@@ -450,6 +691,7 @@ async function select(key) {
     ? t('No se pudo mostrar una de las imágenes.', 'One of the images could not be displayed.') : '';
   feedback(previewError || checkError || job?.ask_for || job?.reasons.join(' · ') ||
     job?.warnings.join(' · ') || '');
+  updatePreparationPanel();
   updateActions();
 }
 
@@ -559,8 +801,8 @@ async function applyCatalogSeries(key, result) {
       return;
     }
     if (result.staged_in) {
-      feedback(catalogSeries.engine === 'chatgpt_web'
-        ? await chatgptInstructions(result.staged_in, 'catalog', key, 'series')
+      feedback(BROWSER.has(catalogSeries.engine)
+        ? await chatgptInstructions(result.staged_in, 'catalog', key, 'series', catalogSeries.engine)
         : t(`Ángulo preparado en ${result.staged_in}.`, `Angle prepared in ${result.staged_in}.`));
       return;
     }
@@ -821,7 +1063,7 @@ $('btn-generate').onclick = () => operate(async () => {
   const result = await api().generate(key, null, generator);
   if (result.error) { feedback(result.error); return; }
   if (result.image) await refresh(key);
-  else if (generator === 'chatgpt_web') feedback(await chatgptInstructions(result.staged_in, 'catalog', key));
+  else if (BROWSER.has(generator)) feedback(await chatgptInstructions(result.staged_in, 'catalog', key, 'catalog', generator));
   else feedback(t(`Archivos preparados en ${result.staged_in}. Cuando tengas la imagen, pulsa Elegir archivo de resultado.`,
     `Files prepared in ${result.staged_in}. When the image is ready, click Choose result file.`));
   if (!result.has_lock_sheet) {
@@ -864,7 +1106,8 @@ async function scanCatalog() {
       thumbnails.clear();
       await refresh();
     }
-  } catch {
+  } catch (error) {
+    console.error('Could not refresh the catalog', error);
     scanError = 'scan_failed';
   } finally {
     $('catalog-scan-progress').hidden = true;
@@ -1043,16 +1286,16 @@ function updateClientActions() {
   $('client-generator').disabled = clientBusy || !engine;
   $('client-consent-label').hidden = !needsPermission;
   $('client-consent').disabled = clientBusy;
-  $('client-generator-hint').textContent = engine === 'chatgpt_web'
-    ? t('Abre ChatGPT para adjuntar las fotos en tu sesión del navegador.',
-        'Open ChatGPT to attach the photos in your browser session.')
+  $('client-generator-hint').textContent = BROWSER.has(engine)
+    ? t(`Abre ${site(engine)} para adjuntar las fotos en tu sesión del navegador.`,
+        `Open ${site(engine)} to attach the photos in your browser session.`)
     : needsPermission
     ? t('Las dos fotos se enviarán al motor seleccionado al generar.', 'Both photos will be sent to the selected engine.')
     : t('Prepara los archivos localmente y elige el resultado cuando lo tengas.', 'Prepare the files locally and choose the result when it is ready.');
   $('client-generate').disabled = clientBusy || !engine || clientPhotos.size !== 2 ||
     (needsPermission && !$('client-consent').checked);
-  $('client-generate').textContent = t(engine === 'chatgpt_web' ? 'Preparar y abrir ChatGPT'
-    : stagesFiles(engine) ? 'Preparar muestra' : 'Generar muestra');
+  $('client-generate').textContent = BROWSER.has(engine) ? openLabel(engine) : t(
+    stagesFiles(engine) ? 'Preparar muestra' : 'Generar muestra');
   $('client-clear').disabled = clientBusy || !clientPhotos.size;
   $('client-import').disabled = clientBusy;
   $('client-supervise').disabled = clientBusy || !clientHasResult;
@@ -1151,7 +1394,7 @@ $('client-generate').onclick = () => operateClient(async () => {
   } else {
     clientManualRun = true;
     clientPreview('result', '');
-    clientFeedback(engine === 'chatgpt_web' ? await chatgptInstructions(result.staged_in, 'client') : t(
+    clientFeedback(BROWSER.has(engine) ? await chatgptInstructions(result.staged_in, 'client', null, 'client', engine) : t(
       `Archivos preparados en ${result.staged_in}. Usa primero la foto de la clienta y luego la del vestido. Cuando tengas la muestra, elige el archivo.`,
       `Files prepared in ${result.staged_in}. Use the client photo first, then the dress. Choose the result file when ready.`,
     ));
@@ -1187,8 +1430,8 @@ function updateReferenceActions() {
   $('reference-primary').disabled = referenceBusy || !referenceFolder?.angles.length;
   $('reference-generate').disabled = referenceBusy || !engine || !$('reference-primary').value ||
     Boolean(referenceFolder?.unreadable.length);
-  $('reference-generate').textContent = t(engine === 'chatgpt_web' ? 'Preparar y abrir ChatGPT'
-    : stagesFiles(engine) ? 'Preparar referencias' : 'Generar referencia');
+  $('reference-generate').textContent = BROWSER.has(engine) ? openLabel(engine) : t(
+    stagesFiles(engine) ? 'Preparar referencias' : 'Generar referencia');
   $('reference-import').hidden = !referenceManualRun || !stagesFiles(engine);
   $('reference-import').disabled = referenceBusy;
   $('reference-save').disabled = referenceBusy || !referenceCanSave;
@@ -1289,7 +1532,7 @@ $('reference-generate').onclick = () => operateReference(async () => {
       'Compare the reference and save it if it matches the dress.'));
   } else {
     referenceManualRun = true;
-    referenceFeedback(engine === 'chatgpt_web' ? await chatgptInstructions(result.staged_in, 'reference') : t(
+    referenceFeedback(BROWSER.has(engine) ? await chatgptInstructions(result.staged_in, 'reference', null, 'reference', engine) : t(
       `Archivos preparados en ${result.staged_in}. Usa el orden indicado en prompt.txt y luego elige el archivo generado.`,
       `Files prepared in ${result.staged_in}. Follow the order in prompt.txt, then choose the generated file.`,
     ));
@@ -1330,7 +1573,15 @@ setInterval(() => {
   const [run, show] = operations[mode];
   void run(async () => {
     const result = await api().import_chatgpt_download(download.apiMode, download.key);
-    if (result.pending) return;
+    if (result.pending) {
+      if (result.manual && download.automatic) {
+        download.automatic = false;
+        updateDownloadFolder(mode);
+        show(t('La descarga automática se detuvo. Guarda la imagen en la carpeta indicada.',
+          'Automatic download stopped. Save the image to the folder shown.'));
+      }
+      return;
+    }
     chatgptDownloads.delete(mode);
     if (result.error) { show(result.error); return; }
     if (download.apiMode === 'series') {
@@ -1352,7 +1603,7 @@ setInterval(() => {
 }, 2500);
 
 const engineLabels = {
-  manual: 'Manual', chatgpt_web: 'ChatGPT web', chrome: 'Gemini web',
+  manual: 'Manual', chatgpt_web: 'ChatGPT web', gemini_web: 'Gemini web', chrome: 'Gemini (Chrome automático)',
   gemini: 'Gemini API', openai: 'OpenAI · GPT Image (API)',
 };
 const providerLabels = { openai: 'OpenAI', claude: 'Anthropic · Claude', gemini: 'Google · Gemini', meshy: 'Meshy · 3D',
@@ -1373,6 +1624,8 @@ function applyPreferences(settings) {
   }
   $('workspace-save-folders').textContent = t('Guardar carpetas', 'Save folders');
   $('workspace-update-title').textContent = t('Actualizaciones', 'Updates');
+  $('connect-chrome').textContent = t('Abrir Chrome conectado', 'Open connected Chrome');
+  $('extension-folder').textContent = t('Instalar la extensión de Chrome', 'Install the Chrome extension');
   $('workspace-version').textContent = t(`Versión ${settings.version}`, `Version ${settings.version}`);
   $('workspace-update').textContent = t('Actualizar DBLA', 'Update DBLA');
   $('app-language').value = settings.language;
@@ -1420,6 +1673,71 @@ $('workspace-save-folders').onclick = () => changePreferences(async () => {
   }
   return result;
 });
+$('connect-chrome').onclick = async () => {
+  const button = $('connect-chrome');
+  const status = $('chrome-status');
+  button.disabled = true;
+  status.textContent = t('Conectando…', 'Connecting…');
+  try {
+    const result = await api().connect_chrome();
+    status.textContent = ({
+      ready: t('Chrome conectado.', 'Chrome connected.'),
+      verify: t('Verificación pendiente. Puedes usar la extensión en tu Chrome habitual.',
+        'Verification pending. You can use the extension in your usual Chrome window.'),
+      signin: t('Inicia sesión en Chrome.', 'Sign in to Chrome.'),
+      occupied: t('Revisa el borrador abierto.', 'Check your open draft.'),
+    })[result.step] || t('No se pudo conectar.', 'Could not connect.');
+  } catch {
+    status.textContent = t('No se pudo conectar.', 'Could not connect.');
+  } finally {
+    button.disabled = false;
+  }
+};
+let extensionTimer = null;
+let extensionAutoOpened = false;
+async function pollExtension() {
+  const result = await api().extension_setup().catch(() => ({}));
+  $('ext-status').textContent = result.outdated
+    ? t('Extensión desactualizada: en chrome://extensions pulsa ↻ (recargar) en DBLA Studio y vuelve a abrir la pestaña.', 'Extension out of date: in chrome://extensions press ↻ (reload) on DBLA Studio and reopen the tab.')
+    : result.connected ? t('Extensión conectada ✓', 'Extension connected ✓')
+    : t('Esperando… abre un chat nuevo y vacío', 'Waiting… open a new, empty chat');
+}
+function openExtensionSetup() {
+  const dialog = $('extension-setup');
+  if (dialog.open) return;
+  $('extension-setup-title').textContent = t('Instalar la extensión de Chrome', 'Install the Chrome extension');
+  $('ext-s1').textContent = t('Abre Chrome: pega con Ctrl+V en la barra de direcciones y pulsa Intro.', 'Open Chrome: paste with Ctrl+V into the address bar and press Enter.');
+  $('ext-open-chrome').textContent = t('Copiar y abrir Chrome', 'Copy and open Chrome');
+  $('ext-s2').textContent = t('Activa "Modo de desarrollador" (interruptor arriba a la derecha).',
+    'Turn on "Developer mode" (switch at the top right).');
+  $('ext-s3').textContent = t('Copia la ruta de la carpeta.', 'Copy the folder path.');
+  $('ext-copy-path').textContent = t('Copiar la ruta de la carpeta', 'Copy the folder path');
+  $('ext-s3b').textContent = t('Pulsa "Cargar descomprimida", pega con Ctrl+V en la barra de direcciones de la ventana que se abre, pulsa Enter y luego "Seleccionar carpeta". Si ya estaba instalada, pulsa su icono de recargar después de cada actualización de DBLA.',
+    'Click "Load unpacked", paste with Ctrl+V into the address bar of the window that opens, press Enter, then "Select folder". If it was already installed, click its reload icon after each DBLA update.');
+  $('ext-s4').textContent = t('Abre Gemini o ChatGPT.', 'Open Gemini or ChatGPT.');
+  $('ext-open-gemini').textContent = t('Abrir Gemini', 'Open Gemini');
+  $('ext-open-chatgpt').textContent = t('Abrir ChatGPT', 'Open ChatGPT');
+  $('ext-close').textContent = t('Cerrar', 'Close');
+  $('ext-feedback').textContent = '';
+  dialog.showModal();
+  pollExtension();
+  extensionTimer = setInterval(pollExtension, 2000);
+}
+const extensionAction = (id, call, okMsg) => {
+  $(id).onclick = async () => {
+    const result = await call().catch(() => ({ error: t('No se pudo completar la acción.', 'Could not complete the action.') }));
+    $('ext-feedback').textContent = result.error || okMsg;
+  };
+};
+extensionAction('ext-open-chrome', () => api().extension_open_chrome(),
+  t('Copiado. Pégalo en la barra de direcciones de Chrome.', 'Copied. Paste it into Chrome\'s address bar.'));
+extensionAction('ext-copy-path', () => api().extension_copy_path(),
+  t('Ruta copiada. Ahora pulsa «Cargar descomprimida» en Chrome.', 'Path copied. Now click "Load unpacked" in Chrome.'));
+extensionAction('ext-open-gemini', () => api().extension_open_site('gemini'), t('Abriendo…', 'Opening…'));
+extensionAction('ext-open-chatgpt', () => api().extension_open_site('chatgpt'), t('Abriendo…', 'Opening…'));
+$('ext-close').onclick = () => $('extension-setup').close();
+$('extension-setup').addEventListener('close', () => { clearInterval(extensionTimer); extensionTimer = null; });
+$('extension-folder').onclick = openExtensionSetup;
 $('workspace-update').onclick = async () => {
   const button = $('workspace-update');
   button.disabled = true;
@@ -1558,3 +1876,374 @@ $('run-supervisor').onclick = async () => {
     updateSupervisor();
   }
 };
+
+/* ========== Limpieza con OpenCV (F1b) ========== */
+let cleanupBusy = false;
+let cleanupCanvas = null;
+let cleanupCtx = null;
+let cleanupOverlay = null;
+let cleanupIsDrawing = false;
+let cleanupCurrentTool = 'add'; // 'add' o 'subtract'
+let cleanupBrushSize = 60;
+let cleanupCurrentKey = null;
+let cleanupScale = 1; // escala del canvas vs imagen real
+let cleanupOffset = { x: 0, y: 0 };
+
+async function updateCleanupActions() {
+  const job = selectedJob;
+  $('cleanup-panel').hidden = !job;
+  if (!job) return;
+
+  let hasCleanup, stats;
+  try {
+    hasCleanup = await api().cleanup_has(job.key);
+    if (hasCleanup) stats = await api().cleanup_stats(job.key);
+  } catch (error) {
+    if (selectedJob === job) $('cleanup-panel').hidden = true;
+    console.error('Could not load the dress cleanup tools', error);
+    return;
+  }
+  if (selectedJob !== job) return;
+
+  $('cleanup-start').disabled = cleanupBusy;
+  $('cleanup-reset').hidden = !hasCleanup;
+  $('cleanup-reset').disabled = cleanupBusy;
+  $('cleanup-accept').hidden = !hasCleanup;
+  $('cleanup-accept').disabled = cleanupBusy;
+  $('cleanup-tool-add').disabled = cleanupBusy || !hasCleanup;
+  $('cleanup-tool-subtract').disabled = cleanupBusy || !hasCleanup;
+  $('cleanup-brush-size').disabled = cleanupBusy || !hasCleanup;
+
+  $('cleanup-stats').hidden = !stats;
+  if (stats) {
+    $('cleanup-masked').textContent = stats.masked_pixels.toLocaleString();
+    $('cleanup-total').textContent = stats.total_pixels.toLocaleString();
+    $('cleanup-coverage').textContent = (stats.coverage * 100).toFixed(1) + '%';
+  }
+}
+
+async function cleanupRenderPreview(key) {
+  const result = await api().cleanup_start(key);
+  if (result.error) { feedback(result.error); return; }
+  const img = $('cleanup-canvas');
+  img.src = result.preview + '?t=' + Date.now();
+  cleanupCurrentKey = key;
+  cleanupBrushSize = parseInt($('cleanup-brush-size').value);
+  cleanupScale = img.naturalWidth / img.clientWidth || 1;
+  cleanupOffset = { x: img.getBoundingClientRect().left, y: img.getBoundingClientRect().top };
+  updateCleanupActions();
+}
+
+function cleanupSetTool(tool) {
+  cleanupCurrentTool = tool;
+  $('cleanup-tool-add').classList.toggle('cleanup-tool-active', tool === 'add');
+  $('cleanup-tool-subtract').classList.toggle('cleanup-tool-active', tool === 'subtract');
+}
+
+function cleanupDraw(x, y) {
+  if (!cleanupCurrentKey) return;
+  const mode = cleanupCurrentTool;
+  const brushSize = cleanupBrushSize;
+  // Convertir coordenadas de pantalla a coordenadas de imagen
+  const rect = cleanupCanvas.getBoundingClientRect();
+  const sx = (x - rect.left) * cleanupScale;
+  const sy = (y - rect.top) * cleanupScale;
+  void operate(async () => {
+    const result = await api().cleanup_apply_stroke(cleanupCurrentKey, [[sx, sy]], mode, brushSize);
+    if (result.error) { feedback(result.error); return; }
+    cleanupCanvas.src = result.preview + '?t=' + Date.now();
+    updateCleanupActions();
+  });
+}
+
+async function cleanupAccept() {
+  if (!cleanupCurrentKey) return;
+  const result = await api().cleanup_accept(cleanupCurrentKey);
+  if (result.error) { feedback(result.error); return; }
+  feedback(t('Imagen limpia guardada. Usa Generar para crear con ella.', 'Clean image saved. Use Generate to create with it.'));
+  await refresh(cleanupCurrentKey);
+  updateCleanupActions();
+}
+
+// Inicializar canvas de limpieza
+cleanupCanvas = $('cleanup-canvas');
+cleanupCtx = cleanupCanvas.getContext('2d');
+cleanupOverlay = $('cleanup-overlay');
+
+cleanupCanvas.addEventListener('pointerdown', (event) => {
+  if (!cleanupCurrentKey || cleanupBusy) return;
+  cleanupIsDrawing = true;
+  cleanupDraw(event.clientX, event.clientY);
+});
+cleanupCanvas.addEventListener('pointermove', (event) => {
+  if (!cleanupIsDrawing || !cleanupCurrentKey || cleanupBusy) return;
+  cleanupDraw(event.clientX, event.clientY);
+});
+addEventListener('pointerup', () => { cleanupIsDrawing = false; });
+addEventListener('pointercancel', () => { cleanupIsDrawing = false; });
+
+$('cleanup-tool-add').onclick = () => cleanupSetTool('add');
+$('cleanup-tool-subtract').onclick = () => cleanupSetTool('subtract');
+$('cleanup-brush-size').oninput = (event) => {
+  cleanupBrushSize = parseInt(event.target.value);
+  $('cleanup-brush-value').textContent = cleanupBrushSize + ' px';
+};
+$('cleanup-start').onclick = () => operate(async () => {
+  const key = current;
+  await cleanupRenderPreview(key);
+  $('cleanup-reset').hidden = false;
+  $('cleanup-accept').hidden = false;
+  updateCleanupActions();
+});
+$('cleanup-reset').onclick = () => operate(async () => {
+  const key = current;
+  const result = await api().cleanup_reset(key);
+  if (result.error) { feedback(result.error); return; }
+  cleanupCanvas.src = result.preview + '?t=' + Date.now();
+  updateCleanupActions();
+});
+$('cleanup-accept').onclick = () => operate(cleanupAccept);
+
+// Integrar con select(): mostrar panel de limpieza cuando se selecciona un trabajo
+const _originalSelect = select;
+select = async function(key) {
+  await _originalSelect.call(this, key);
+  updateCleanupActions();
+  updateQualityActions();
+};
+
+/* ========== Calidad automática (F2) ========== */
+let qualityBusy = false;
+
+function updateQualityActions() {
+  const job = selectedJob;
+  const hasResult = job && job.result;
+  const qualityPanel = $('quality-panel');
+  qualityPanel.hidden = !job || !hasResult;
+  if (!job || !hasResult) return;
+
+  $('quality-calc').disabled = qualityBusy || !hasResult;
+  $('quality-apply').disabled = qualityBusy || !hasResult;
+}
+
+async function qualityCalculate() {
+  if (!selectedJob) return;
+  const result = await api().quality_score(selectedJob.key);
+  if (result.error) { feedback(result.error); return; }
+
+  const s = result;
+  $('quality-score-value').textContent = s.confidence;
+  $('quality-score-label').textContent = s.mandatory_review
+    ? t('Revisión obligatoria', 'Mandatory review')
+    : s.confidence >= 85
+      ? t('Alta confianza', 'High confidence')
+      : s.confidence >= 60
+        ? t('Confianza media', 'Medium confidence')
+        : t('Baja confianza', 'Low confidence');
+
+  // Clase de color
+  const scoreEl = $('quality-score-value');
+  scoreEl.className = 'score-value';
+  if (s.mandatory_review) scoreEl.classList.add('score-confidence-low');
+  else if (s.confidence >= 85) scoreEl.classList.add('score-confidence-high');
+  else if (s.confidence >= 60) scoreEl.classList.add('score-confidence-medium');
+
+  // Métricas
+  $('quality-metrics').hidden = false;
+  $('metric-ssim').textContent = s.metrics.ssim?.toFixed(3) ?? '—';
+  $('metric-edge').textContent = (s.metrics.edge_anomaly_ratio ?? 0).toFixed(3);
+  $('metric-ghost').textContent = (s.metrics.watermark_ghost ?? 0).toFixed(2);
+  $('metric-skin').textContent = s.metrics.skin_texture?.toFixed(1) ?? '—';
+
+  // Defectos
+  const defectsList = $('quality-defects-list');
+  defectsList.replaceChildren();
+  if (s.defects.length) {
+    $('quality-defects').hidden = false;
+    s.defects.forEach(d => {
+      const li = document.createElement('li');
+      li.textContent = d;
+      defectsList.append(li);
+    });
+  } else {
+    $('quality-defects').hidden = true;
+  }
+
+  // Botón aplicar
+  $('quality-apply').hidden = false;
+  $('quality-apply').disabled = qualityBusy;
+
+  feedback(t('Calidad calculada: {{confidence}}/100', 'Quality score: {{confidence}}/100').replace('{{confidence}}', s.confidence));
+}
+
+async function qualityApply() {
+  if (!selectedJob) return;
+  const result = await api().quality_apply_verdict(selectedJob.key);
+  if (result.error) { feedback(result.error); return; }
+  feedback(t('Veredicto aplicado. Confianza: {{confidence}}/100', 'Verdict applied. Confidence: {{confidence}}/100').replace('{{confidence}}', result.confidence));
+  await refresh(selectedJob.key);
+  updateQualityActions();
+}
+
+// Event listeners de calidad
+$('quality-calc').onclick = () => operate(qualityCalculate);
+$('quality-apply').onclick = () => operate(qualityApply);
+
+/* ========== Cola de generación y plantillas (F3) ========== */
+let queueBusy = false;
+let selectedTemplateId = null;
+
+async function updateQueueActions() {
+  const job = selectedJob;
+  const hasJob = Boolean(job);
+  $('queue-panel').hidden = !job;
+  if (!job) return;
+
+  let status, items;
+  try {
+    [status, items] = await Promise.all([api().queue_status(), api().queue_list()]);
+  } catch (error) {
+    if (selectedJob === job) $('queue-panel').hidden = true;
+    console.error('Could not load the generation queue', error);
+    return;
+  }
+  if (selectedJob !== job) return;
+  $('queue-status').textContent = t(
+    '{{total}} trabajos · {{pending}} pendientes · {{done}} hechos · {{failed}} fallidos',
+    '{{total}} jobs · {{pending}} pending · {{done}} done · {{failed}} failed'
+  ).replace('{{total}}', status.total)
+   .replace('{{pending}}', status.pending)
+   .replace('{{done}}', status.done)
+   .replace('{{failed}}', status.failed);
+
+  const list = $('queue-list');
+  list.replaceChildren();
+  for (const item of items) {
+    const row = document.createElement('div');
+    row.className = 'queue-item';
+    const info = document.createElement('div');
+    info.textContent = `${item.key} · ${item.engine} · ${item.status}`;
+    const badge = document.createElement('span');
+    badge.className = `queue-item-status ${item.status}`;
+    badge.textContent = item.status;
+    row.append(info, badge);
+    list.append(row);
+  }
+
+  $('queue-add').disabled = queueBusy || !hasJob;
+  $('queue-process-all').disabled = queueBusy || status.pending === 0;
+  $('queue-clear').hidden = status.pending === 0;
+  $('queue-clear').disabled = queueBusy;
+}
+
+async function queueAdd() {
+  if (!selectedJob) return;
+  const engine = $('generator').value;
+  const scene = $('quality-score-value') ? 'default' : 'default'; // escena por defecto
+  const result = await api().queue_add(selectedJob.key, engine, scene);
+  if (result.error) { feedback(result.error); return; }
+  feedback(t('Añadido a la cola (posición {{pos}})', 'Added to queue (position {{pos}})')
+    .replace('{{pos}}', result.position));
+  await refresh(selectedJob.key);
+  updateQueueActions();
+}
+
+async function queueProcessAll() {
+  if (queueBusy) return;
+  queueBusy = true;
+  $('queue-process-all').disabled = true;
+  try {
+    const result = await api().queue_process_all(10);
+    feedback(t('Procesados {{n}} trabajos', 'Processed {{n}} jobs').replace('{{n}}', result.processed));
+    await refresh(selectedJob.key);
+    updateQueueActions();
+  } catch (e) {
+    feedback(e.message || String(e));
+  } finally {
+    queueBusy = false;
+    $('queue-process-all').disabled = false;
+  }
+}
+
+$('queue-add').onclick = () => operate(queueAdd);
+$('queue-process-all').onclick = () => operate(queueProcessAll);
+$('queue-clear').onclick = () => operate(async () => {
+  const result = await api().queue_clear();
+  if (result.error) { feedback(result.error); return; }
+  feedback(t('Cola limpiada', 'Queue cleared'));
+  updateQueueActions();
+});
+
+/* Plantillas */
+let templatesData = [];
+
+function updateTemplatesActions() {
+  const job = selectedJob;
+  const hasJob = Boolean(job);
+  $('templates-panel').hidden = !job;
+  if (!job) return;
+
+  const list = $('template-list');
+  list.replaceChildren();
+  templatesData.forEach(t => {
+    const card = document.createElement('div');
+    card.className = 'template-card';
+    card.dataset.id = t.id;
+    if (selectedTemplateId === t.id) card.classList.add('selected');
+    card.innerHTML = `
+      <h3>${t.name}</h3>
+      <p>${t.description}</p>
+      <div class="template-meta">
+        <span>${t.silhouette}</span>
+        <span>${t.neckline}</span>
+        <span>${t.straps}</span>
+        <span>${t.lace}</span>
+        <span>${t.train}</span>
+      </div>
+    `;
+    card.onclick = () => {
+      selectedTemplateId = t.id;
+      document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      $('template-apply').disabled = false;
+    };
+    list.append(card);
+  });
+
+  $('template-apply').disabled = !hasJob || !selectedTemplateId;
+}
+
+async function templateApply() {
+  if (!selectedJob || !selectedTemplateId) return;
+  const result = await api().templates_apply(selectedTemplateId, selectedJob.key);
+  if (result.error) { feedback(result.error); return; }
+  feedback(result.message);
+  updateTemplatesActions();
+}
+
+$('template-apply').onclick = () => operate(templateApply);
+
+// Cargar plantillas al iniciar
+async function loadTemplates() {
+  try {
+    templatesData = await api().templates_list();
+    updateTemplatesActions();
+  } catch (e) {
+    // silencioso: las plantillas son opcionales
+  }
+}
+
+// Integrar con select()
+const _originalSelect2 = select;
+select = async function(key) {
+  await _originalSelect2.call(this, key);
+  updateQueueActions();
+  updateTemplatesActions();
+};
+
+// Cargar plantillas al iniciar la app
+window.addEventListener('pywebviewready', () => {
+  loadTemplates();
+});
+
+

@@ -171,7 +171,7 @@
       const pending = Boolean(project.pending?.[angle]);
       $('views-open-run').hidden = !pending;
       $('views-copy-prompt').hidden = !pending;
-      $('views-copy-download').hidden = project.pending?.[angle]?.engine !== 'chatgpt_web';
+      $('views-copy-download').hidden = !BROWSER.has(project.pending?.[angle]?.engine);
       for (const id of ['views-open-run', 'views-copy-prompt', 'views-copy-download']) $(id).disabled = busy;
       $('views-save-map').disabled = busy;
       $('views-batch').hidden = !rendered && !['openai', 'gemini'].includes($('views-engine').value);
@@ -406,9 +406,13 @@
     }
     const result = await action('generate', { angle, engine: $('views-engine').value });
     if (result.download) {
-      const draft = result.browser?.prepared ? t('Borrador listo en ChatGPT.', 'Draft ready in ChatGPT.') :
+      const draft = result.browser?.prepared ? t(`Borrador listo en ${site($('views-engine').value)}.`, `Draft ready in ${site($('views-engine').value)}.`) :
         t('Abre la carpeta del trabajo para usar el prompt y las fotos.', 'Open the job folder for the prompt and photos.');
-      notice(draft + ' ' + t('Genera y guarda la imagen aquí:', 'Generate and save the image here:') + ' ' + result.download);
+      const save = result.browser?.automatic_download
+        ? t('Pulsa Enviar y deja la pestaña abierta. DBLA descargará la imagen en',
+          'Click Send and leave the tab open. DBLA will download the image to')
+        : t('Genera y guarda la imagen aquí:', 'Generate and save the image here:');
+      notice(draft + ' ' + save + ' ' + result.download);
     } else if (result.staged) {
       notice(t('Archivos preparados en ', 'Files prepared in ') + result.staged);
     }
@@ -549,7 +553,7 @@
       return;
     }
     const pendingAngle = angle;
-    if (project.pending?.[pendingAngle]?.engine !== 'chatgpt_web' || !canWork()) return;
+    if (!BROWSER.has(project.pending?.[pendingAngle]?.engine) || !canWork()) return;
     const id = project.id;
     busy = true;
     try {

@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.generators.chatgpt_web import BROWSER_ENGINES
 from app.prompt import FRAME_LOCK
 
 @dataclass
@@ -25,7 +26,7 @@ class AngleSeries:
             "angles": [path.name for path in self.angles],
             "waiting": self.pending is not None,
             "download_folder": str(self.pending / "descarga")
-            if self.pending and self.engine == "chatgpt_web" else "",
+            if self.pending and self.engine in BROWSER_ENGINES else "",
             "results_folder": str(self.folder / "resultados"),
             "needs_anchor_confirmation": len(self.results) == 1 and not self.confirmed,
         }

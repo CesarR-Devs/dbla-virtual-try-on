@@ -39,16 +39,14 @@ from app.hub_api import HubApi
 from app.dress_reference import build_prompt as build_reference_prompt, preferred_angle, scan_angles
 from app.cleanup import isolate_on_grey
 from app.deliver import deliver, delivery_matches_key
-from app.generators.chrome import ChromeGenerator
-from app.generators.chatgpt_web import DOWNLOAD_DIR, ChatGPTWebGenerator, fill_chatgpt_draft
-from app.generators.gemini import GeminiGenerator
-from app.generators.manual import ManualGenerator
-from app.generators.openai_images import OpenAIImageGenerator
+from app.generators import AdapterFactory
+from app.generators.chatgpt_web import DOWNLOAD_DIR, BROWSER_ENGINES, ChatGPTWebGenerator, fill_chatgpt_draft
 from app.locksheet import LockSheet, load as load_sheet
 from app.prompt import build as build_prompt_text
 from app.preferences import Preferences, VARIABLES
 from app.scanner import IMAGE_SUFFIXES, Job, scan
 from app.settings import GENERATORS, Settings
+from app.services import CleanupService, DeliveryService, GenerationService, IngestionService, PreviewService, QualityService
 from app.store import State, Store
 from app.supervision import review
 from app.updater import install_update, version
@@ -77,6 +75,28 @@ def view_of(primary: Path) -> str:
     return "front"
 
 
+def _placeholder_sheet(key: str, view: str, job: Job) -> LockSheet:
+    """Stands in until a lock sheet is written in a session with the operator.
+
+    Every descriptive field says so instead of guessing, so the prompt still carries
+    the fail conditions and the ban on inventing, and carries no invented description
+    of a gown nobody has described yet.
+    """
+    unknown = "not described yet - keep exactly as photographed"
+    return LockSheet(
+        sku=_sku_of(key), view=view, silhouette=unknown, neckline=unknown,
+        straps=unknown, lace=unknown, train=unknown, finish=unknown,
+        colour_hex="as photographed", key_features=[],
+        unknowns=["anything the references do not show"],
+        written_at="", written_from=[p.name for p in job.references])
+
+
+def _sku_of(key: str) -> str:
+    """The gown's name: the last path segment, without any file suffix."""
+    last = key.replace("\\", "/").rsplit("/", 1)[-1]
+    return last.rsplit(".", 1)[0] if "." in last else last
+
+
 class Api(DressViewsApi, HubApi):
     """Everything the page can ask for. Each method returns plain JSON-able dicts."""
 
@@ -84,6 +104,7 @@ class Api(DressViewsApi, HubApi):
         self._base_settings = settings
         self._config_path: Path | None = None
         self._close_after_update = None
+        self._clipboard_panel = None
         self._preferences = Preferences(settings.work, settings.default_language)
         folders = self._preferences.folders()
         self.settings = replace(settings, **{key: Path(value) for key, value in folders.items()},
@@ -97,6 +118,8 @@ class Api(DressViewsApi, HubApi):
         self._pick_hub_files = None
         self._views = DressViews(settings.work / "dress-views")
         self._views_lock = Lock()
+
+        # Estado legacy que aún no se ha migrado completamente
         self._chatgpt_catalog_runs: dict[str, Path] = {}
         self._catalog_backgrounds: dict[str, Path] = {}
         self._catalog_use_library: set[str] = set()
@@ -112,14 +135,316 @@ class Api(DressViewsApi, HubApi):
         self._saved_reference: Path | None = None
         self._reference_metadata: dict = {}
         self._jobs: dict[str, Job] = {}
+
+        # Servicios extraídos (después de _jobs)
+        self.ingestion = IngestionService(self.settings, self.store)
+        self.generation = GenerationService(self.settings, self.store, AdapterFactory(
+            self.settings.work / "staging", self.settings), self._jobs)
+        self.delivery = DeliveryService(self.settings, self.store)
+        self.preview_service = PreviewService(self.settings, self.store)
+        try:
+            self.cleanup_service = CleanupService(self.settings, self.store)
+        except Exception:
+            self.cleanup_service = None
+        try:
+            self.quality_service = QualityService(self.settings, self.store)
+        except Exception:
+            self.quality_service = None
+        try:
+            self.queue_service = QueueService(self.settings, self.store, AdapterFactory(
+                self.settings.work / "staging", self.settings))
+        except Exception:
+            self.queue_service = None
+        try:
+            self.templates_service = TemplatesService(self.settings, self.store)
+        except Exception:
+            self.templates_service = None
+
         if scan_on_start:
             self._scan_inbox()
+
+    def preview(self, key: str, kind: str) -> str:
+        """Previsualización de imagen (delegado a PreviewService)."""
+        result = self.preview_service.preview(key)
+        if kind == "result":
+            return result.get("result", "") or ""
+        if kind == "original":
+            return result.get("original", "") or ""
+        if kind == "thumbnail":
+            return result.get("result", "") or ""
+        return ""
+
+    # --- Limpieza con OpenCV (F1b) ---
+
+    def cleanup_start(self, key: str) -> dict:
+        """Inicializa la máscara de limpieza para un trabajo."""
+        if self.cleanup_service is None:
+            return {"error": "Servicio de limpieza no disponible."}
+        return self.cleanup_service.start_cleanup(key)
+
+    def cleanup_apply_stroke(self, key: str, points: list, mode: str,
+                             brush_size: int) -> dict:
+        """Aplica un trazo de pincel o borrador a la máscara."""
+        if self.cleanup_service is None:
+            return {"error": "Servicio de limpieza no disponible."}
+        return self.cleanup_service.apply_stroke(key, points, mode, brush_size)
+
+    def cleanup_reset(self, key: str) -> dict:
+        """Restablece la máscara a su estado inicial."""
+        if self.cleanup_service is None:
+            return {"error": "Servicio de limpieza no disponible."}
+        return self.cleanup_service.reset_cleanup(key)
+
+    def cleanup_accept(self, key: str) -> dict:
+        """Guarda la imagen limpia como imagen de trabajo."""
+        if self.cleanup_service is None:
+            return {"error": "Servicio de limpieza no disponible."}
+        return self.cleanup_service.accept_cleanup(key)
+
+    def cleanup_stats(self, key: str) -> dict:
+        """Devuelve estadísticas de la máscara actual."""
+        if self.cleanup_service is None:
+            return {"masked_pixels": 0, "total_pixels": 0, "coverage": 0.0}
+        return self.cleanup_service.get_mask_stats(key)
+
+    def cleanup_has(self, key: str) -> bool:
+        """Indica si el trabajo tiene una máscara inicializada."""
+        if self.cleanup_service is None:
+            return False
+        return self.cleanup_service.has_cleanup(key)
+
+    def cleanup_get_cleaned_path(self, key: str) -> str | None:
+        """Devuelve la ruta de la imagen limpia aceptada, si existe."""
+        if self.cleanup_service is None:
+            return None
+        return self.cleanup_service.get_cleaned_path(key)
+
+    # --- Cola de generación (F3) ---
+
+    def queue_add(self, key: str, engine: str, scene: str) -> dict:
+        """Añade un trabajo a la cola de generación."""
+        if self.queue_service is None:
+            return {"error": "Servicio de cola no disponible."}
+        return self.queue_service.add(key, engine, scene)
+
+    def queue_list(self) -> list[dict]:
+        """Devuelve la cola completa."""
+        if self.queue_service is None:
+            return []
+        return self.queue_service.list()
+
+    def queue_remove(self, key: str) -> dict:
+        """Elimina un trabajo pendiente de la cola."""
+        if self.queue_service is None:
+            return {"error": "Servicio de cola no disponible."}
+        return self.queue_service.remove(key)
+
+    def queue_clear(self) -> dict:
+        """Elimina todos los trabajos pendientes de la cola."""
+        if self.queue_service is None:
+            return {"error": "Servicio de cola no disponible."}
+        return self.queue_service.clear()
+
+    def queue_status(self) -> dict:
+        """Estado actual de la cola."""
+        if self.queue_service is None:
+            return {"total": 0, "pending": 0, "running": 0, "done": 0, "failed": 0, "current": None}
+        return self.queue_service.status()
+
+    async def queue_process_next(self) -> dict:
+        """Procesa el siguiente trabajo de la cola."""
+        if self.queue_service is None:
+            return {"error": "Servicio de cola no disponible."}
+        return await self.queue_service.process_next()
+
+    async def queue_process_all(self, max_items: int = 10) -> dict:
+        """Procesa hasta max_items trabajos pendientes."""
+        if self.queue_service is None:
+            return {"error": "Servicio de cola no disponible."}
+        return await self.queue_service.process_all(max_items)
+
+    # --- Plantillas de plantillas (F3) ---
+
+    def templates_list(self) -> list[dict]:
+        """Devuelve todas las plantillas de vestido disponibles."""
+        if self.templates_service is None:
+            return []
+        return self.templates_service.list_templates()
+
+    def templates_apply(self, template_id: str, key: str) -> dict:
+        """Aplica una plantilla a un trabajo (crea hoja de bloqueo)."""
+        if self.templates_service is None:
+            return {"error": "Servicio de plantillas no disponible."}
+
+        job = self._jobs.get(key)
+        if job is None:
+            return {"error": f"{key} no está en la bandeja."}
+
+        sheet = self.templates_service.apply_template(template_id, job.key, job.references)
+        if sheet is None:
+            return {"error": f"Plantilla '{template_id}' no encontrada."}
+
+        # Guardar la hoja de bloqueo
+        sheet_path = self.settings.work / "locksheets" / f"{job.key}.locksheet.json"
+        sheet_path.parent.mkdir(parents=True, exist_ok=True)
+        from dataclasses import asdict
+        sheet_path.write_text(json.dumps(asdict(sheet), ensure_ascii=False, indent=2), encoding="utf-8")
+
+        return {
+            "key": job.key,
+            "template_id": template_id,
+            "sheet_path": str(sheet_path),
+            "message": f"Plantilla '{template_id.name}' aplicada a {job.key}.",
+        }
+
+    # --- Calidad automática (F2) ---
+
+    def quality_score(self, key: str) -> dict:
+        """Calcula puntuación de confianza y defectos para el resultado de un trabajo."""
+        if self.quality_service is None:
+            return {"error": "Servicio de calidad no disponible."}
+
+        job = self._jobs.get(key)
+        if job is None:
+            return {"error": f"{key} no está en la bandeja."}
+
+        result_path = self._result_path(key)
+        if not result_path:
+            return {"error": f"{key} no tiene resultado para evaluar."}
+
+        original = job.primary
+        if not Path(original).is_file():
+            return {"error": f"Imagen original no encontrada: {original}"}
+
+        return self.quality_service.score(original, result_path)
+
+    def quality_apply_verdict(self, key: str) -> dict:
+        """Guarda el veredicto de calidad y actualiza el estado del trabajo."""
+        if self.quality_service is None:
+            return {"error": "Servicio de calidad no disponible."}
+
+        score_result = self.quality_score(key)
+        if "error" in score_result:
+            return score_result
+
+        return self.quality_service.apply_verdict(key, score_result)
+
+    def choose_reference_folder(self) -> dict:
+        """Escanea una carpeta de referencias de vestido y devuelve sus ángulos."""
+        folder = self._pick_folder(self.settings.inbox) if self._pick_folder else None
+        if folder is None:
+            return {"cancelled": True}
+        return self._scan_reference_folder(folder)
+
+    def refresh_reference_folder(self) -> dict:
+        if self._reference_folder is None:
+            return {"error": "Elige primero la carpeta del vestido."}
+        return self._scan_reference_folder(self._reference_folder)
+
+    def preview_reference_angle(self, name: str) -> str:
+        if self._reference_folder is None or Path(name).name != name:
+            return ""
+        return self._preview_path(self._reference_folder / name)
+
+    def generate_dress_reference(self, engine: str, primary: str) -> dict:
+        if self._reference_folder is None:
+            return {"error": "Elige la carpeta con los ángulos del vestido."}
+        if engine not in self.available_generators():
+            return {"error": "El generador seleccionado no está disponible."}
+        self._reference_run = None
+        self._reference_candidate = None
+        self._saved_reference = None
+        try:
+            angles, unreadable = scan_angles(self._reference_folder)
+            if unreadable:
+                return {"error": "Hay imágenes pendientes o dañadas: " + ", ".join(unreadable)}
+            first = next((path for path in angles if path.name == primary), None)
+            if first is None:
+                return {"error": "La vista principal ya no está disponible. Vuelve a escanear la carpeta."}
+            ordered = [first, *(path for path in angles if path != first)]
+            run = self.settings.work / "staging-referencias" / uuid4().hex
+            generator = self._generator(run, engine)
+            names = generator.attachment_names(ordered) if isinstance(generator, ChatGPTWebGenerator) else [
+                path.name for path in ordered
+            ]
+            result = generator.generate(build_reference_prompt(names), ordered, run / "referencia.png")
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return {"error": "No se pudieron preparar los ángulos del vestido."}
+        if result.error:
+            return {"error": result.error}
+        self._reference_metadata = {
+            "folder": str(self._reference_folder),
+            "set": self._reference_folder.parent.name,
+            "primary": primary,
+            "angles": [path.name for path in ordered],
+            "engine": engine,
+        }
+        if result.image is None:
+            self._reference_run = run
+            return {"staged_in": str(run)}
+        return self._set_reference_candidate(result.image)
+
+    def choose_dress_reference_result(self) -> dict:
+        if self._reference_run is None:
+            return {"error": "Primero prepara los ángulos. / Prepare the angles first."}
+        path = self._pick_image(self._reference_run) if self._pick_image else None
+        if path is None:
+            return {"cancelled": True}
+        try:
+            return self._set_reference_candidate(self._snapshot(path, self._reference_run))
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return {"error": "No se pudo leer la imagen seleccionada."}
+
+    def save_dress_reference(self) -> dict:
+        source = self._reference_candidate
+        if source is None or self._reference_folder is None:
+            return {"error": "Genera o importa una referencia antes de guardarla."}
+        directory = self._reference_library()
+        source_folder = self._reference_folder.resolve()
+        inbox = self.settings.inbox.resolve()
+        if self.settings.custom_output and source_folder.is_relative_to(inbox):
+            directory = directory / source_folder.relative_to(inbox)
+        name = self._reference_filename_stem(self._reference_folder)
+        try:
+            suffix = image_suffix(source)
+            directory.mkdir(parents=True, exist_ok=True)
+            target = directory / (name + suffix)
+            with source.open("rb") as original, target.open("xb") as destination:
+                try:
+                    shutil.copyfileobj(original, destination)
+                except OSError:
+                    destination.close()
+                    target.unlink(missing_ok=True)
+                    raise
+            metadata = target.with_suffix(".json")
+            try:
+                with metadata.open("x", encoding="utf-8") as stream:
+                    try:
+                        json.dump(self._reference_metadata, stream, ensure_ascii=False, indent=2)
+                    except OSError:
+                        stream.close()
+                        metadata.unlink(missing_ok=True)
+                        raise
+            except OSError:
+                target.unlink(missing_ok=True)
+                raise
+        except FileExistsError:
+            return {
+                "error": f"Ya existe una referencia para {name} en la biblioteca. / A reference for {name} already exists."
+            }
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return {"error": "No se pudo guardar la referencia en la biblioteca local."}
+        self._reference_candidate = None
+        self._saved_reference = target
+        return {"path": str(target)}
 
     def _catalog_store(self, inbox: Path) -> Store:
         if inbox.resolve() == self._base_settings.inbox.resolve():
             return Store(self._base_settings.db)
         identity = sha256(os.path.normcase(str(inbox.resolve())).encode("utf-8")).hexdigest()[:20]
         return Store(self._base_settings.work / "catalogos" / identity / "vto.db")
+
+    # --- Workspace folders ---
 
     def choose_workspace_folder(self, field: str) -> dict:
         if field not in {"inbox", "output"} or not self._pick_folder:
@@ -138,23 +463,28 @@ class Api(DressViewsApi, HubApi):
         settings = replace(self.settings, inbox=source, output=destination, custom_output=True)
         changed = self.settings.inbox.resolve() != source
         try:
-            jobs = {job.key: job for job in scan(settings)}
             store = self._catalog_store(source) if changed else self.store
-            store.upsert_many(jobs.values())
+            ingestion = IngestionService(settings, store)
+            jobs = ingestion.scan_inbox()
             self._preferences.set_folders(source, destination)
         except OSError:
             return {"error": "No se pudieron guardar o leer las carpetas elegidas."}
         self.settings, self._jobs, self.store = settings, jobs, store
+        self.ingestion = ingestion
+        self.delivery = DeliveryService(settings, store)
+        self.generation.update_jobs(self._jobs)
         if changed:
             for state in (self._chatgpt_catalog_runs, self._catalog_backgrounds, self._catalog_use_library,
                           self._pending_catalog_angles, self._angle_series):
                 state.clear()
         return self.preferences()
 
+    # --- Ingesta ---
+
     def _scan_inbox(self) -> None:
-        jobs = {job.key: job for job in scan(self.settings)}
-        self.store.upsert_many(jobs.values())
-        self._jobs = jobs
+        self.ingestion.scan_inbox()
+        self._jobs = self.ingestion._jobs
+        self.generation.update_jobs(self._jobs)
 
     def rescan(self) -> dict:
         if not self.settings.inbox.is_dir():
@@ -165,17 +495,10 @@ class Api(DressViewsApi, HubApi):
             return {"error": "scan_failed"}
         return {}
 
-    # -- reading ---------------------------------------------------------------
+    # --- Lectura ---
 
     def list_jobs(self) -> list[dict]:
-        rows = {r.sha256: r for r in self.store.all()}
-        return [{"key": key,
-                 "kind": job.kind,
-                 "state": rows[job.sha256].state.value,
-                 "warnings": job.warnings,
-                 "primary": str(job.primary),
-                 "result": self._result_path(key),
-                 } for key, job in sorted(self._jobs.items())]
+        return self.ingestion.list_jobs()
 
     def open_job(self, key: str) -> dict:
         job = self._jobs.get(key)
@@ -191,7 +514,7 @@ class Api(DressViewsApi, HubApi):
         for state, note, _ in reversed(self.store.history(key)):
             if state is State.GENERATED:
                 break
-            if state is State.CHECKED:
+            if state is State.CHECKED and note:
                 report = json.loads(note)
                 break
         return {"key": key,
@@ -210,9 +533,6 @@ class Api(DressViewsApi, HubApi):
                 "reasons": row.note.split("; ") if row and row.state is State.FAILED and row.note else [],
                 "report": report,
                 "ask_for": row.note if needs_photo else "",
-                # Nothing can detect a gown cut by the frame reliably — four methods
-                # were measured and none separated a cut gown from an uncut one — so
-                # the operator answers it once, by looking.
                 "crop_choice": list(CROP_CHOICES) if show_crop_choices else []}
 
     def _catalog_delivery(self, key: str) -> Path | None:
@@ -347,12 +667,7 @@ class Api(DressViewsApi, HubApi):
         return "data:image/png;base64," + b64encode(buffer.getvalue()).decode()
 
     def _result_path(self, key: str) -> str:
-        """The generated image, read back from the store so it survives a restart.
-
-        Keeping it only in memory meant a CHECKED job came back after a restart
-        reporting it had no result to approve, with the path already written in the
-        row it was reading.
-        """
+        """The generated image, read back from the store so it survives a restart."""
         if self.store.get(key) is None:
             return ""
         for state, note, _ in reversed(self.store.history(key)):
@@ -360,7 +675,7 @@ class Api(DressViewsApi, HubApi):
                 return note if note and Path(note).is_file() else ""
         return ""
 
-    # -- doing -----------------------------------------------------------------
+    # --- Preparación y limpieza ---
 
     def prepare(self, key: str) -> dict:
         """Cut the gown out of its clutter onto grey. Scissors, never generation."""
@@ -374,13 +689,6 @@ class Api(DressViewsApi, HubApi):
 
     def build_prompt(self, key: str, scene: str = DEFAULT_SCENE,
                      background_name: str | None = None) -> dict:
-        """The instruction, assembled here rather than typed by whoever is at the keyboard.
-
-        The fail-condition block is the measured difference between skin at 1.68 and
-        skin at 15.33, and the garment lock is what keeps the design intact. Taking
-        free text from the page meant neither reached the generator unless a person
-        pasted them in by hand, every time, without forgetting.
-        """
         job = self._jobs.get(key)
         if job is None:
             return {"error": f"{key} is not in the inbox"}
@@ -397,7 +705,7 @@ class Api(DressViewsApi, HubApi):
         stored = load_sheet(_sku_of(key), self.sheets)
         sheet = stored or _placeholder_sheet(key, view_of(job.primary), job)
         chosen = self._catalog_primary_angle(job)
-        angle_reference = None
+        angle_reference = primary_attachment_name
         if saved:
             job = replace(job, primary=saved, references=[saved, *job.references])
             sheet = replace(sheet, view="preserve the attached viewpoint")
@@ -415,56 +723,51 @@ class Api(DressViewsApi, HubApi):
                                             library_reference=(primary_attachment_name or saved.name) if saved else None,
                                             angle_reference=angle_reference)}
 
+    # --- Generación ---
+
     def generate(self, key: str, scene: str | None = None, engine: str | None = None) -> dict:
         """Build the instruction and stage it with the references for this session."""
         job = self._jobs.get(key)
         if job is None:
             return {"error": f"{key} is not in the inbox"}
         scene = DEFAULT_SCENE if scene is None else scene
-        staging = self._staging(key)
         engine = engine or self.generator_name()
         if engine not in self.available_generators():
             return {"error": "El generador seleccionado no está disponible."}
+
         self._chatgpt_catalog_runs.pop(key, None)
         saved = self._catalog_library_reference(job) if key in self._catalog_use_library else None
         if key in self._catalog_use_library and saved is None:
             return {"error": "La referencia guardada ya no está disponible. / The saved reference is unavailable."}
-        if engine == "chatgpt_web":
-            staging = staging / "chatgpt-web" / uuid4().hex
-        elif engine == "manual" and (saved or key in self._catalog_backgrounds):
+        if engine in BROWSER_ENGINES:
+            return self._stage_catalog_chatgpt(job, scene, saved, engine)
+
+        staging = self._staging(key)
+        background = self._catalog_backgrounds.get(key)
+        if engine == "manual" and (saved or background):
             staging = staging / ("con-referencia" if saved else "con-ambiente") / uuid4().hex
         generator = self._generator(staging, engine)
         chosen = self._catalog_primary_angle(job)
-        references = [chosen, *(p for p in job.references if p != chosen)]
+        references = [chosen, *(path for path in job.references if path != chosen)]
         if saved:
             references = [saved, *job.references]
+        elif cleaned_path := self.cleanup_get_cleaned_path(key):
+            references.insert(0, Path(cleaned_path))
         output = staging / f"{uuid4().hex}.png"
-        background = self._catalog_backgrounds.get(key)
-        primary_attachment_name = None
-        try:
-            if (saved or chosen != job.primary) and isinstance(generator, ChatGPTWebGenerator):
-                primary_attachment_name = generator.attachment_names(references)[0]
-        except (OSError, ValueError, Image.DecompressionBombError):
-            return {"error": "No se pudieron leer las referencias. / Could not read the references."}
         if background is None:
-            built = self._build_catalog_prompt(job, scene, None, saved, primary_attachment_name)
+            built = self._build_catalog_prompt(job, scene, None, saved)
             result = generator.generate(built["prompt"], references, output)
         else:
             with TemporaryDirectory() as directory:
                 try:
+                    prepared = Path(directory) / f"ambiente-{uuid4().hex[:8]}.png"
                     with Image.open(background) as image:
-                        prepared = Path(directory) / f"ambiente-{uuid4().hex[:8]}.png"
                         ImageOps.exif_transpose(image).convert("RGB").save(prepared)
-                    references.append(prepared)
-                    name = generator.attachment_names(references)[-1] if isinstance(
-                        generator, ChatGPTWebGenerator
-                    ) else prepared.name
                 except (OSError, ValueError, Image.DecompressionBombError):
                     return {"error": "Selecciona de nuevo la foto de ambiente. / Select the background photo again."}
-                built = self._build_catalog_prompt(job, scene, name, saved, primary_attachment_name)
-                result = generator.generate(built["prompt"], references, output)
-        if engine == "chatgpt_web" and not result.error:
-            self._chatgpt_catalog_runs[key] = staging
+                built = self._build_catalog_prompt(job, scene, prepared.name, saved)
+                result = generator.generate(built["prompt"], [*references, prepared], output)
+
         actual_angle = chosen
         if saved:
             try:
@@ -472,19 +775,55 @@ class Api(DressViewsApi, HubApi):
                 actual_angle = next((path for path in job.references if path.name == metadata["primary"]), None)
             except (OSError, ValueError, KeyError, TypeError):
                 actual_angle = None
+
         if not result.error:
             self._pending_catalog_angles.pop(key, None)
             if not result.image and actual_angle:
                 self._pending_catalog_angles[key] = actual_angle
         if result.image is not None:
             self.attach_result(key, result.image, actual_angle)
-        return {"key": key, "staged_in": str(staging), "generator": generator.name,
-                "has_lock_sheet": built["has_lock_sheet"],
-                "image": str(result.image) if result.image else "",
-                "error": result.error} if result.error else {
-                "key": key, "staged_in": str(staging), "generator": generator.name,
-                "has_lock_sheet": built["has_lock_sheet"],
-                "image": str(result.image) if result.image else ""}
+
+        response = {"key": key, "generator": generator.name, "has_lock_sheet": built["has_lock_sheet"],
+                    "image": str(result.image) if result.image else "", "staged_in": str(staging)}
+        if result.error:
+            response["error"] = result.error
+        return response
+
+    def _stage_catalog_chatgpt(self, job: Job, scene: str, saved: Path | None, engine: str = "chatgpt_web") -> dict:
+        key = job.key
+        stage = self._staging(key) / "chatgpt-web" / uuid4().hex
+        generator = self._generator(stage, engine)
+        chosen = self._catalog_primary_angle(job)
+        cleaned = self.cleanup_get_cleaned_path(key) if not saved else None
+        primary = saved or (Path(cleaned) if cleaned else chosen)
+        references = [primary, *(path for path in job.references if path != chosen or saved)]
+        background = self._catalog_backgrounds.get(key)
+        try:
+            with TemporaryDirectory() as temporary:
+                if background:
+                    prepared = Path(temporary) / f"ambiente-{uuid4().hex[:8]}.png"
+                    with Image.open(background) as image:
+                        ImageOps.exif_transpose(image).convert("RGB").save(prepared)
+                    references.append(prepared)
+                names = generator.attachment_names(references)
+                built = self._build_catalog_prompt(job, scene, names[-1] if background else None, saved, names[0])
+                result = generator.generate(built["prompt"], references, stage / "resultado.png")
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return {"error": "No se pudieron preparar las fotos. / Could not prepare the photos."}
+        if result.error:
+            return {"error": result.error}
+        if saved:
+            try:
+                metadata = json.loads(saved.with_suffix(".json").read_text(encoding="utf-8"))
+                chosen = next((path for path in job.references if path.name == metadata["primary"]), None)
+            except (OSError, ValueError, KeyError, TypeError):
+                chosen = None
+        self._pending_catalog_angles.pop(key, None)
+        if chosen:
+            self._pending_catalog_angles[key] = chosen
+        self._chatgpt_catalog_runs[key] = stage
+        return {"key": key, "generator": generator.name, "staged_in": str(stage),
+                "has_lock_sheet": built["has_lock_sheet"], "image": ""}
 
     def _staging(self, key: str) -> Path:
         return self.settings.work / "staging" / key.replace("/", "__")
@@ -516,10 +855,12 @@ class Api(DressViewsApi, HubApi):
                 angles.append(matching[0])
                 results.append(image)
             if results:
-                run = AngleSeries(results_folder.parent,
-                                  [*angles, *(path for path in job.references if path not in angles)],
-                                  self.generator_name(), None, results=results,
-                                  confirmed=len(results) > 1, anchor=results[0])
+                run = AngleSeries(
+                    results_folder.parent,
+                    [*angles, *(path for path in job.references if path not in angles)],
+                    self.generator_name(), None, results=results,
+                    confirmed=len(results) > 1, anchor=results[0]
+                )
                 self._persist_catalog_series(key, run)
                 return run
         return None
@@ -612,8 +953,8 @@ class Api(DressViewsApi, HubApi):
     def _generate_catalog_series_angle(self, key: str, run: AngleSeries, index: int) -> dict:
         angle = run.angles[index]
         stage = run.folder / "intentos" / f"{index + 1:03d}-{uuid4().hex[:8]}"
-        generator = self._generator(stage, run.engine)
         try:
+            generator = self._generator(stage, run.engine)
             with TemporaryDirectory() as temporary:
                 if run.results:
                     sources = [angle, run.anchor or run.results[0]]
@@ -712,11 +1053,94 @@ class Api(DressViewsApi, HubApi):
         except (OSError, webbrowser.Error):
             return False
 
+    def connect_chrome(self) -> dict:
+        from app.generators.chatgpt_web import open_connected_chrome
+        return open_connected_chrome(self.settings.chatgpt_chrome_profile)
+
+    def extension_folder(self) -> dict:
+        from app.chrome_bridge import EXTENSION, bridge
+        if not hasattr(bridge, "server"):
+            return {"error": "DBLA Chrome connection unavailable."}
+        os.startfile(EXTENSION)
+        return {"path": str(EXTENSION)}
+
+    def extension_setup(self) -> dict:
+        from time import monotonic
+        from app.chrome_bridge import EXTENSION, bridge
+        if not hasattr(bridge, "server"):
+            return {"error": "DBLA Chrome connection unavailable."}
+        now = monotonic()
+        connected = any(now - seen <= 10 for seen in bridge.last_seen.values())
+        return {"path": str(EXTENSION), "connected": connected,
+                "outdated": connected and bridge.seen_build is not None and bridge.seen_build != bridge.build}
+
+    def extension_copy_path(self) -> dict:
+        from app.chrome_bridge import EXTENSION
+        try:
+            self._copy_to_clipboard(str(EXTENSION).encode("utf-8"))
+        except (OSError, subprocess.SubprocessError):
+            return {"error": "El portapapeles está ocupado. Inténtalo de nuevo. / The clipboard is busy. Try again.", "path": str(EXTENSION)}
+        return {"copied": True}
+
+    @staticmethod
+    def _open_in_chrome(url: str) -> dict:
+        from app.chrome_connection import chrome_path
+        chrome = chrome_path()
+        if not chrome:
+            return {"error": "Chrome no encontrado / Chrome not found."}
+        try:
+            subprocess.Popen([str(chrome), url])
+        except OSError:
+            return {"error": "No se pudo abrir Chrome / Could not open Chrome."}
+        return {"opened": True}
+
+    def extension_open_chrome(self) -> dict:
+        # Chrome ignores chrome:// URLs on the command line, so the user pastes it instead.
+        try:
+            self._copy_to_clipboard(b"chrome://extensions")
+        except (OSError, subprocess.SubprocessError):
+            return {**self._open_in_chrome("about:blank"), "copied": False,
+                    "error": "El portapapeles está ocupado. Inténtalo de nuevo. / The clipboard is busy. Try again."}
+        return {**self._open_in_chrome("about:blank"), "copied": True}
+
+    def extension_open_site(self, site: str) -> dict:
+        return self._open_in_chrome("https://gemini.google.com/app" if site == "gemini" else "https://chatgpt.com/")
+
+    def _close_clipboard_panel(self):
+        panel, self._clipboard_panel = self._clipboard_panel, None
+        if panel:
+            panel.destroy()
+
+    def show_clipboard_panel(self, mode: str, key: str | None = None) -> dict:
+        import webview
+        from app.clipboard_panel import ClipboardPanel
+
+        directory = self._chatgpt_download_folder(mode, key)
+        if not directory:
+            return {"error": "No active job."}
+        self._close_clipboard_panel()
+        actions = ClipboardPanel(self, mode, key, directory)
+        site = directory.parent / "site.txt"
+        gemini = site.is_file() and site.read_text(encoding="utf-8").strip().lower() == "gemini"
+        panel = webview.create_window(
+            "DBLA · Gemini" if gemini else "DBLA · ChatGPT", str(Path(__file__).resolve().parent.parent / "web" / "clipboard.html"),
+            js_api=actions, width=362, height=230, min_size=(340, 220), on_top=True,
+            focus=False, background_color="#f7f5f1",
+        )
+        self._clipboard_panel = panel
+
+        def closed():
+            if self._clipboard_panel is panel:
+                self._clipboard_panel = None
+
+        panel.events.closed += closed
+        return {"opened": True}
+
     def prepare_chatgpt_tab(self, mode: str, key: str | None = None) -> dict:
         directory = self._chatgpt_download_folder(mode, key)
         if directory is None:
-            return {"opened": False, "attached": 0, "prepared": False}
-        return fill_chatgpt_draft(directory.parent)
+            return {"opened": False, "attached": 0, "prepared": False, "step": "files"}
+        return fill_chatgpt_draft(directory.parent, self.settings.chatgpt_chrome_profile)
 
     def _chatgpt_download_folder(self, mode: str, key: str | None) -> Path | None:
         if mode == "catalog" and key in self._jobs:
@@ -745,6 +1169,39 @@ class Api(DressViewsApi, HubApi):
         except (AttributeError, OSError):
             return {"error": "No se pudo abrir el Explorador. / Could not open File Explorer."}
         return {"path": str(directory)}
+
+    def open_chatgpt_reference_folder(self, mode: str, key: str | None = None) -> dict:
+        download = self._chatgpt_download_folder(mode, key)
+        directory = download.parent / "references" if download else None
+        if directory is None or not directory.is_dir():
+            return {"error": "No se encontraron las fotos. / The reference photos were not found."}
+        try:
+            os.startfile(directory)
+        except (AttributeError, OSError):
+            return {"error": "No se pudo abrir la carpeta. / Could not open the folder."}
+        return {"path": str(directory)}
+
+    def copy_chatgpt_photos(self, mode: str, key: str | None = None) -> dict:
+        directory = self._chatgpt_download_folder(mode, key)
+        if directory is None:
+            return {"error": "No hay trabajo activo. / No active job."}
+        try:
+            photos = sorted(str(path.resolve()) for path in (directory.parent / "references").iterdir()
+                            if path.is_file() and path.suffix.lower() in {".jpg", ".png"})
+            if not photos:
+                return {"error": "No hay fotos preparadas. / No prepared photos."}
+            subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-STA", "-Command",
+                 "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Windows.Forms; "
+                 "$files = New-Object System.Collections.Specialized.StringCollection; "
+                 "$files.AddRange([string[]](ConvertFrom-Json -InputObject ([Console]::In.ReadToEnd()))); "
+                 "[Windows.Forms.Clipboard]::SetFileDropList($files)"],
+                input=json.dumps(photos).encode("ascii"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=True, timeout=8,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return {"error": "No se pudieron copiar las fotos. / Could not copy photos."}
+        return {"count": len(photos)}
 
     def copy_chatgpt_prompt(self, mode: str, key: str | None = None) -> dict:
         directory = self._chatgpt_download_folder(mode, key)
@@ -779,7 +1236,7 @@ class Api(DressViewsApi, HubApi):
         )
 
     def import_chatgpt_download(self, mode: str, key: str | None = None) -> dict:
-        """Read a file the user saved to this job's dedicated directory."""
+        """Import a completed automatic or manual download from this job only."""
         directory = self._chatgpt_download_folder(mode, key)
         if directory is None:
             return {"pending": True}
@@ -796,7 +1253,7 @@ class Api(DressViewsApi, HubApi):
             if len(images) > 1:
                 return {"error": "Hay varias descargas. Elige el archivo exacto. / Multiple downloads. Choose the exact file."}
             if not images:
-                return {"pending": True}
+                return {"pending": True, "manual": True} if (directory / ".manual").exists() else {"pending": True}
             source = images[0]
             if mode == "series":
                 result = self._import_catalog_series_angle(self._angle_series[key], source)
@@ -915,6 +1372,7 @@ class Api(DressViewsApi, HubApi):
         if key not in self._jobs:
             return {"error": "El trabajo ya no está en la bandeja."}
         staging = self._staging(key)
+        from app.generators.manual import ManualGenerator
         result = ManualGenerator(staging).collect()
         if result.image is None:
             return {"error": f"Guarda el archivo como result o resultado en {staging}."}
@@ -1037,7 +1495,7 @@ class Api(DressViewsApi, HubApi):
             if report is not None:
                 (run / "fit-review.txt").write_text(fit_sheet(report), encoding="utf-8")
             generator = self._generator(run, engine)
-            if engine in {"manual", "chatgpt_web"}:
+            if engine == "manual" or engine in BROWSER_ENGINES:
                 with TemporaryDirectory() as directory:
                     named = []
                     for role, source in zip(("01-clienta", "02-vestido"), sources):
@@ -1058,6 +1516,119 @@ class Api(DressViewsApi, HubApi):
             return {"staged_in": str(run), "preview": "", "fit_sheet": report is not None}
         return {**self._client_result(result.image), "fit_sheet": report is not None}
 
+    # --- Hub API (delegado a HubApi) ---
+
+    # Los métodos de HubApi se heredan y funcionan igual
+    # (scan_hub, open_hub, create_hub, etc.)
+
+    # --- Helpers legacy que aún no se han migrado ---
+
+    def attach_result(self, key: str, image: Path | str, angle: Path | None = None) -> dict:
+        """Record the result and its source so the catalog can open it for review."""
+        self.store.set_state(key, State.GENERATED, str(Path(image)), source_angle=angle)
+        return {"key": key, "image": str(image), "result": str(image), "state": State.GENERATED.value}
+
+    def run_checks(self, key: str, region: list[float] | None = None) -> dict:
+        result = self._result_path(key)
+        row = self.store.get(key)
+        if not result or row is None:
+            return {"error": f"{key} has no result to check yet"}
+        if row.state not in CHECKABLE:
+            return {"error": "El estado actual no admite comprobaciones."}
+        skin = skin_check.measure(result, tuple(region) if region else None)
+        ghost = artifacts.watermark_ghost(result)
+        report = {
+            "skin": {"value": skin.value, "verdict": skin.verdict,
+                     "anchored_on": skin.anchored_on, "floor": skin_check.REAL_FLOOR},
+            "watermark": {"value": ghost,
+                          "verdict": ("not measurable" if ghost is None
+                                      else "clean" if ghost < artifacts.SKY_CLEAN else "ghost found"),
+                          "clean_below": artifacts.SKY_CLEAN},
+        }
+        self.store.set_state(key, State.CHECKED, json.dumps(report))
+        self.store.set_state(key, State.NEEDS_REVIEW)
+        return report
+
+    def choose_crop(self, key: str, choice: str) -> dict:
+        if choice not in CROP_CHOICES:
+            return {"error": f"{choice} is not a choice"}
+        job = self._jobs.get(key)
+        if job is None:
+            return {"error": f"{key} is not in the inbox"}
+        self.store.save_crop_choice(job.sha256, choice)
+        if choice == "needs_photo":
+            ask = MISSING_SHOT.get(view_of(self._catalog_primary_angle(job)), MISSING_SHOT["front"])
+            self.store.set_state(key, State.NEEDS_PHOTO, ask)
+            return {"key": key, "state": State.NEEDS_PHOTO.value, "ask_for": ask}
+        row = self.store.get(key)
+        if row and row.state is State.NEEDS_PHOTO:
+            self.store.set_state(key, State.NEW)
+            return {"key": key, "state": State.NEW.value}
+        return {"key": key, "state": row.state.value if row else State.NEW.value}
+
+    def approve(self, key: str) -> dict:
+        return self.delivery.approve(key)
+
+    def reject(self, key: str, reasons: list[str]) -> dict:
+        return self.delivery.reject(key, reasons)
+
+    def _generator(self, staging: Path, engine: str):
+        if engine == "manual":
+            from app.generators.manual import ManualGenerator
+            return ManualGenerator(staging)
+        elif engine == "chatgpt_web":
+            from app.generators.chatgpt_web import ChatGPTWebGenerator
+            return ChatGPTWebGenerator(staging)
+        elif engine == "gemini_web":
+            from app.generators.gemini_web import GeminiWebGenerator
+            return GeminiWebGenerator(staging)
+        elif engine == "chrome":
+            from app.generators.chrome import ChromeGenerator
+            return ChromeGenerator()
+        elif engine == "gemini":
+            from app.generators.gemini import GeminiGenerator
+            return GeminiGenerator()
+        elif engine == "openai":
+            from app.generators.openai_images import OpenAIImageGenerator
+            return OpenAIImageGenerator()
+        raise ValueError(f"Unknown generator: {engine}")
+
+    def _reference_library(self) -> Path:
+        return self.settings.work / "referencias-vestidos"
+
+    def _reference_filename_stem(self, folder: Path) -> str:
+        try:
+            parts = folder.resolve().relative_to(self.settings.inbox.resolve()).parts
+        except ValueError:
+            parts = folder.resolve().parts[-2:]
+        return "-".join(part.replace(" ", "").replace("_", "").lower() for part in parts)
+
+    def _scan_reference_folder(self, folder: Path) -> dict:
+        try:
+            angles, unreadable = scan_angles(folder)
+        except OSError:
+            return {"error": "No se pudo leer la carpeta seleccionada."}
+        self._reference_folder = folder
+        self._reference_run = None
+        self._reference_candidate = None
+        self._saved_reference = None
+        return {"name": folder.name, "filename_stem": self._reference_filename_stem(folder),
+                "angles": [path.name for path in angles], "unreadable": unreadable,
+                "primary": preferred_angle(angles)}
+
+    def _set_reference_candidate(self, path: Path) -> dict:
+        preview = self._preview_path(path)
+        if not preview:
+            return {"error": "No se pudo mostrar la referencia generada."}
+        try:
+            suffix = image_suffix(path)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return {"error": "No se pudo determinar el formato de la referencia."}
+        self._reference_candidate = path
+        self._reference_run = path.parent
+        stem = self._reference_filename_stem(self._reference_folder)
+        return {"preview": preview, "filename": stem + suffix, "candidate": str(path)}
+
     def choose_client_result(self) -> dict:
         if self._client_run is None:
             return {"error": "Primero prepara la muestra. / Prepare the preview first."}
@@ -1069,280 +1640,17 @@ class Api(DressViewsApi, HubApi):
         except (OSError, ValueError, Image.DecompressionBombError):
             return {"error": "No se pudo leer la imagen seleccionada."}
 
-    def _client_result(self, path: Path) -> dict:
-        preview = self._preview_path(path)
-        if not preview:
-            return {"error": "No se pudo mostrar la muestra generada."}
-        self._client_image_result = path
-        return {"preview": preview, "path": str(path)}
+    def _client_result(self, snapshot: Path) -> dict:
+        self._client_image_result = snapshot
+        self._client_run = snapshot.parent
+        return {"preview": self._preview_path(snapshot), "result": str(snapshot), "path": str(snapshot)}
 
-    def _reference_library(self) -> Path:
-        return (self.settings.output / "Referencias" if self.settings.custom_output
-                else self.settings.work / "referencias-vestidos")
-
-    @staticmethod
-    def _reference_filename_stem(folder: Path) -> str:
-        set_name = "".join(folder.parent.name.lower().split())
-        dress = "".join(folder.name.lower().split())
-        if set_name.isdecimal():
-            set_name = "set" + set_name
-        return f"{set_name}-{dress}" if set_name else dress
-
-    def choose_reference_folder(self) -> dict:
-        folder = self._pick_folder(self.settings.inbox) if self._pick_folder else None
-        if folder is None:
-            return {"cancelled": True}
-        return self._scan_reference_folder(folder)
-
-    def refresh_reference_folder(self) -> dict:
-        if self._reference_folder is None:
-            return {"error": "Elige primero la carpeta del vestido."}
-        return self._scan_reference_folder(self._reference_folder)
-
-    def preview_reference_angle(self, name: str) -> str:
-        if self._reference_folder is None or Path(name).name != name:
-            return ""
-        return self._preview_path(self._reference_folder / name)
-
-    def _scan_reference_folder(self, folder: Path) -> dict:
+    def _import_catalog_image(self, key: str, source: Path) -> dict:
         try:
-            angles, unreadable = scan_angles(folder)
-        except OSError:
-            return {"error": "No se pudo leer la carpeta seleccionada."}
-        self._reference_folder = folder
-        self._reference_run = None
-        self._reference_candidate = None
-        self._saved_reference = None
-        return {
-            "name": folder.name,
-            "filename_stem": self._reference_filename_stem(folder),
-            "angles": [path.name for path in angles],
-            "unreadable": unreadable,
-            "primary": preferred_angle(angles),
-        }
-
-    def generate_dress_reference(self, engine: str, primary: str) -> dict:
-        if self._reference_folder is None:
-            return {"error": "Elige la carpeta con los ángulos del vestido."}
-        if engine not in self.available_generators():
-            return {"error": "El generador seleccionado no está disponible."}
-        self._reference_run = None
-        self._reference_candidate = None
-        self._saved_reference = None
-        try:
-            angles, unreadable = scan_angles(self._reference_folder)
-            if unreadable:
-                return {"error": "Hay imágenes pendientes o dañadas: " + ", ".join(unreadable)}
-            first = next((path for path in angles if path.name == primary), None)
-            if first is None:
-                return {"error": "La vista principal ya no está disponible. Vuelve a escanear la carpeta."}
-            ordered = [first, *(path for path in angles if path != first)]
-            run = self.settings.work / "staging-referencias" / uuid4().hex
-            generator = self._generator(run, engine)
-            names = generator.attachment_names(ordered) if isinstance(generator, ChatGPTWebGenerator) else [
-                path.name for path in ordered
-            ]
-            result = generator.generate(build_reference_prompt(names), ordered, run / "referencia.png")
+            snapshot = self._snapshot(source, self._staging(key))
         except (OSError, ValueError, Image.DecompressionBombError):
-            return {"error": "No se pudieron preparar los ángulos del vestido."}
-        if result.error:
-            return {"error": result.error}
-        self._reference_metadata = {
-            "folder": str(self._reference_folder),
-            "set": self._reference_folder.parent.name,
-            "primary": primary,
-            "angles": [path.name for path in ordered],
-            "engine": engine,
-        }
-        if result.image is None:
-            self._reference_run = run
-            return {"staged_in": str(run)}
-        return self._set_reference_candidate(result.image)
-
-    def choose_dress_reference_result(self) -> dict:
-        if self._reference_run is None:
-            return {"error": "Primero prepara los ángulos. / Prepare the angles first."}
-        path = self._pick_image(self._reference_run) if self._pick_image else None
-        if path is None:
-            return {"cancelled": True}
-        try:
-            return self._set_reference_candidate(self._snapshot(path, self._reference_run))
-        except (OSError, ValueError, Image.DecompressionBombError):
-            return {"error": "No se pudo leer la imagen seleccionada."}
-
-    def _set_reference_candidate(self, path: Path) -> dict:
-        preview = self._preview_path(path)
-        if not preview:
-            return {"error": "No se pudo mostrar la referencia generada."}
-        try:
-            suffix = image_suffix(path)
-        except (OSError, ValueError, Image.DecompressionBombError):
-            return {"error": "No se pudo determinar el formato de la referencia."}
-        self._reference_candidate = path
-        stem = self._reference_filename_stem(self._reference_folder)
-        return {"preview": preview, "filename": stem + suffix}
-
-    def save_dress_reference(self) -> dict:
-        source = self._reference_candidate
-        if source is None or self._reference_folder is None:
-            return {"error": "Genera o importa una referencia antes de guardarla."}
-        directory = self._reference_library()
-        source_folder = self._reference_folder.resolve()
-        inbox = self.settings.inbox.resolve()
-        if self.settings.custom_output and source_folder.is_relative_to(inbox):
-            directory = directory / source_folder.relative_to(inbox)
-        name = self._reference_filename_stem(self._reference_folder)
-        try:
-            suffix = image_suffix(source)
-            directory.mkdir(parents=True, exist_ok=True)
-            target = directory / (name + suffix)
-            with source.open("rb") as original, target.open("xb") as destination:
-                try:
-                    shutil.copyfileobj(original, destination)
-                except OSError:
-                    destination.close()
-                    target.unlink(missing_ok=True)
-                    raise
-            metadata = target.with_suffix(".json")
-            try:
-                with metadata.open("x", encoding="utf-8") as stream:
-                    try:
-                        json.dump(self._reference_metadata, stream, ensure_ascii=False, indent=2)
-                    except OSError:
-                        stream.close()
-                        metadata.unlink(missing_ok=True)
-                        raise
-            except OSError:
-                target.unlink(missing_ok=True)
-                raise
-        except FileExistsError:
-            return {
-                "error": f"Ya existe una referencia para {name} en la biblioteca. / A reference for {name} already exists."
-            }
-        except (OSError, ValueError, Image.DecompressionBombError):
-            return {"error": "No se pudo guardar la referencia en la biblioteca local."}
-        self._reference_candidate = None
-        self._saved_reference = target
-        return {"path": str(target)}
-
-    def _generator(self, staging: Path, engine: str):
-        """Whichever engine settings name. The slot the design asked for."""
-        if engine == "chrome":
-            return ChromeGenerator(self.settings.chrome_profile)
-        if engine == "gemini":
-            return GeminiGenerator(key=self._preferences.key("gemini"))
-        if engine == "openai":
-            return OpenAIImageGenerator(key=self._preferences.key("openai"))
-        if engine == "chatgpt_web":
-            return ChatGPTWebGenerator(staging)
-        return ManualGenerator(staging)
-
-    def attach_result(self, key: str, image: Path | str, source_angle: Path | None = None) -> dict:
-        """Record the image a generation produced, however it was produced."""
-        self.store.set_state(key, State.GENERATED, str(Path(image)), source_angle=source_angle)
-        return {"key": key, "result": str(image), "state": State.GENERATED.value}
-
-    def run_checks(self, key: str, region: list[float] | None = None) -> dict:
-        """Measure the result. `region` is the operator pointing at a patch of skin.
-
-        Pointing is the only mode the floor was calibrated for, so without a way to
-        pass a region from the window the check could never say "too smooth" and
-        contributed nothing to any decision.
-        """
-        result = self._result_path(key)
-        row = self.store.get(key)
-        if not result:
-            return {"error": f"{key} has no result to check yet"}
-        if row.state not in CHECKABLE:
-            return {"error": "El estado actual no admite comprobaciones."}
-        s = skin_check.measure(result, tuple(region) if region else None)
-        ghost = artifacts.watermark_ghost(result)
-        report = {
-            "skin": {"value": s.value, "verdict": s.verdict,
-                     "anchored_on": s.anchored_on,
-                     "floor": skin_check.REAL_FLOOR},
-            "watermark": {"value": ghost,
-                          "verdict": ("not measurable" if ghost is None
-                                      else "clean" if ghost < artifacts.SKY_CLEAN
-                                      else "ghost found"),
-                          "clean_below": artifacts.SKY_CLEAN},
-        }
-        self.store.set_state(key, State.CHECKED, json.dumps(report))
-        # Checked and still here means it is a person's turn. Without this the job sat
-        # at CHECKED for ever, and APPROVED is reachable only from NEEDS_REVIEW, so
-        # nothing in the product could be delivered at all.
-        self.store.set_state(key, State.NEEDS_REVIEW, "")
-        return report
-
-    def choose_crop(self, key: str, choice: str) -> dict:
-        if choice not in CROP_CHOICES:
-            return {"error": f"{choice} is not a choice"}
-        job = self._jobs.get(key)
-        if job is None:
-            return {"error": f"{key} is not in the inbox"}
-        self.store.save_crop_choice(job.sha256, choice)
-        if choice == "needs_photo":
-            # From the photograph, not from the job key: an angles job is keyed by the
-            # gown folder, so reading the key asked for a front shot of a back-only
-            # folder.
-            ask = MISSING_SHOT.get(view_of(self._catalog_primary_angle(job)), MISSING_SHOT["front"])
-            self.store.set_state(key, State.NEEDS_PHOTO, ask)
-            return {"key": key, "state": State.NEEDS_PHOTO.value, "ask_for": ask}
-        row = self.store.get(key)
-        if row.state is State.NEEDS_PHOTO:
-            self.store.set_state(key, State.NEW)
-            return {"key": key, "state": State.NEW.value}
-        return {"key": key, "state": row.state.value}
-
-    # -- deciding --------------------------------------------------------------
-
-    def approve(self, key: str) -> dict:
-        with self._delivery_lock:
-            return self._approve_and_deliver(key)
-
-    def _approve_and_deliver(self, key: str) -> dict:
-        result = self._result_path(key)
-        if not result:
-            return {"error": f"{key} has no result to approve"}
-        try:
-            if self.store.get(key).state is not State.APPROVED:
-                self.store.set_state(key, State.APPROVED)
-            target = deliver(key, result, self.settings, self.store)
-        except (ValueError, KeyError, OSError) as error:
-            return {"error": str(error)}
-        return {"key": key, "state": State.DELIVERED.value, "delivered": str(target)}
-
-    def reject(self, key: str, reasons: list[str]) -> dict:
-        row = self.store.get(key)
-        if row is None or row.state is not State.NEEDS_REVIEW:
-            return {"error": "Solo se puede rechazar un resultado en revisión."}
-        self.store.set_state(key, State.FAILED, "; ".join(reasons))
-        return {"key": key, "state": State.FAILED.value, "reasons": reasons}
-
-
-def _sku_of(key: str) -> str:
-    """The gown's name: the last path segment, without any file suffix."""
-    last = key.replace("\\", "/").rsplit("/", 1)[-1]
-    return last.rsplit(".", 1)[0] if "." in last else last
-
-
-def _placeholder_sheet(key: str, view: str, job) -> LockSheet:
-    """Stands in until a lock sheet is written in a session with the operator.
-
-    Every descriptive field says so instead of guessing, so the prompt still carries
-    the fail conditions and the ban on inventing, and carries no invented description
-    of a gown nobody has described yet.
-    """
-    unknown = "not described yet - keep exactly as photographed"
-    return LockSheet(
-        sku=_sku_of(key), view=view, silhouette=unknown, neckline=unknown,
-        straps=unknown, lace=unknown, train=unknown, finish=unknown,
-        colour_hex="as photographed", key_features=[],
-        unknowns=["anything the references do not show"],
-        written_at="", written_from=[p.name for p in job.references])
-
-
-def main() -> int:  # pragma: no cover - keeps the old Python entry point callable
-    from app.launcher import main as launch
-
-    return launch()
+            return {"error": "No se pudo leer la imagen. Comprueba que haya terminado de copiarse."}
+        angle = self._pending_catalog_angles.get(key)
+        result = self.attach_result(key, snapshot, angle)
+        self._pending_catalog_angles.pop(key, None)
+        return {**result, "result": str(snapshot), "filename": source.name}

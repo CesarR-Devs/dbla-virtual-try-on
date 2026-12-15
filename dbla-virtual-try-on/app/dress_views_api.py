@@ -11,7 +11,7 @@ from PIL import Image
 
 from app import meshy
 from app.dress_views import PHOTO_TYPES
-from app.generators.chatgpt_web import DOWNLOAD_DIR, fill_chatgpt_draft
+from app.generators.chatgpt_web import BROWSER_ENGINES, DOWNLOAD_DIR, fill_chatgpt_draft
 
 
 class DressViewsApi:
@@ -92,7 +92,7 @@ class DressViewsApi:
             run = directory / "jobs" / f"{angle:03d}-{uuid4().hex[:8]}"
             prompt, refs = self._views.frame_request(directory, data, angle)
             generator = self._generator(run, engine)
-            if engine == "chatgpt_web":
+            if engine in BROWSER_ENGINES:
                 for reference, name in zip(refs, generator.attachment_names(refs)):
                     prompt = prompt.replace(f"({reference.name})", f"({name})", 1)
             result = generator.generate(prompt, refs, run / "result.png")
@@ -107,8 +107,9 @@ class DressViewsApi:
                 }
                 self._views.save(directory, data)
                 reply = {"project": data, "staged": str(run)}
-                if engine == "chatgpt_web":
-                    reply.update(browser=fill_chatgpt_draft(run), download=str(download))
+                if engine in BROWSER_ENGINES:
+                    reply.update(browser=fill_chatgpt_draft(run, self.settings.chatgpt_chrome_profile),
+                                 download=str(download))
                     try:
                         self._copy_to_clipboard(str(download).encode("utf-8"))
                     except (OSError, subprocess.SubprocessError):

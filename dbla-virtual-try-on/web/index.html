@@ -145,6 +145,95 @@
     </main>
 
     <aside class="inspector" id="catalog-inspector" aria-label="Generación y revisión">
+      <section class="panel" id="preparation-panel">
+        <h2>Preparación</h2>
+        <p class="hint" id="prep-hint">Completa los atributos del vestido y elige la vista principal antes de generar.</p>
+        <details class="locksheet-editor" id="locksheet-editor" open>
+          <summary>Hoja de bloqueo (atributos del vestido)</summary>
+          <div class="locksheet-grid" id="locksheet-grid"></div>
+          <div class="actions">
+            <button id="btn-save-locksheet" class="button primary" type="button" disabled>Guardar hoja de bloqueo</button>
+          </div>
+        </details>
+        <details class="view-selector" id="view-selector" open>
+          <summary>Vista principal</summary>
+          <p class="hint">Elige cuál de las fotos del vestido es la vista frontal principal.</summary>
+          <div class="view-thumbnails" id="view-thumbnails" role="radiogroup" aria-label="Vista principal"></div>
+          <p class="hint" id="view-select-hint" hidden>Selecciona una vista para habilitar la generación.</p>
+        </details>
+        <div class="prep-status" id="prep-status" role="status" aria-live="polite">
+          <span class="prep-check" data-field="locksheet"><span aria-hidden="true">○</span> Hoja de bloqueo</span>
+          <span class="prep-check" data-field="view"><span aria-hidden="true">○</span> Vista principal</span>
+        </div>
+      </section>
+
+      <section class="panel cleanup-panel" id="cleanup-panel" hidden>
+        <h2>Limpieza del vestido</h2>
+        <p class="hint" id="cleanup-hint">Aísla el vestido sobre fondo gris. Pinta lo que quieres conservar, borra lo sobrante.</p>
+        <div class="cleanup-canvas-wrapper">
+          <canvas id="cleanup-canvas" width="600" height="800"></canvas>
+          <div class="cleanup-overlay" id="cleanup-overlay"></div>
+        </div>
+        <div class="cleanup-toolbar">
+          <div class="cleanup-tool-group">
+            <label class="field-label">Herramienta</label>
+            <button id="cleanup-tool-add" class="button compact cleanup-tool-active" type="button">Pincel (conservar)</button>
+            <button id="cleanup-tool-subtract" class="button compact" type="button">Borrador (fondo)</button>
+          </div>
+          <div class="cleanup-tool-group">
+            <label class="field-label">Tamaño</label>
+            <input id="cleanup-brush-size" type="range" min="10" max="200" value="60">
+            <span id="cleanup-brush-value">60 px</span>
+          </div>
+        </div>
+        <div class="cleanup-stats" id="cleanup-stats" hidden>
+          <span id="cleanup-masked">0 px</span> /
+          <span id="cleanup-total">0 px</span> (
+          <span id="cleanup-coverage">0%</span>
+          )
+        </div>
+        <div class="actions cleanup-actions">
+          <button id="cleanup-start" class="button compact" type="button">Iniciar limpieza</button>
+          <button id="cleanup-reset" class="button compact" type="button" hidden>Restablecer</button>
+          <button id="cleanup-accept" class="button primary" type="button" hidden>Aceptar y usar</button>
+        </div>
+      </section>
+
+      <section class="panel quality" id="quality-panel" hidden>
+        <h2>Calidad automática</h2>
+        <p class="hint" id="quality-hint">Puntuación de confianza y defectos detectados en el resultado.</p>
+        <div class="quality-score" id="quality-score">
+          <span class="score-value" id="quality-score-value">--</span>
+          <span class="score-label" id="quality-score-label">--</span>
+        </div>
+        <div class="quality-metrics" id="quality-metrics" hidden>
+          <div class="metric">
+            <span class="metric-label">SSIM</span>
+            <span class="metric-value" id="metric-ssim">--</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Bordes anormales</span>
+            <span class="metric-value" id="metric-edge">--</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Marca de agua fantasma</span>
+            <span class="metric-value" id="metric-ghost">--</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Textura de piel</span>
+            <span class="metric-value" id="metric-skin">--</span>
+          </div>
+        </div>
+        <div class="quality-defects" id="quality-defects" hidden>
+          <strong>Defectos detectados:</strong>
+          <ul id="quality-defects-list"></ul>
+        </div>
+        <div class="actions quality-actions">
+          <button id="quality-calc" class="button" type="button">Calcular calidad</button>
+          <button id="quality-apply" class="button primary" type="button" hidden>Aplicar veredicto</button>
+        </div>
+      </section>
+
       <section class="panel">
         <h2>Generación</h2>
         <details class="dress-options">
@@ -212,8 +301,32 @@
           <button id="btn-reject" class="button danger" disabled>Rechazar</button>
         </div>
       </section>
+
+      <section class="panel" id="queue-panel" hidden>
+        <h2>Cola de generación</h2>
+        <p class="hint">Apila trabajos y se procesan uno tras otro sin supervisión.</p>
+        <div class="queue-actions">
+          <button id="queue-add" class="button compact" type="button" disabled>Añadir a la cola</button>
+          <button id="queue-process-all" class="button primary" type="button" disabled>Procesar todo</button>
+          <button id="queue-clear" class="button compact" type="button" hidden>Limpiar pendientes</button>
+        </div>
+        <div class="queue-status" id="queue-status" style="font-size: 12px; color: var(--muted); margin-bottom: 6px;">—</div>
+        <div class="queue-list" id="queue-list">
+          <!-- filas de la cola se insertan aquí -->
+        </div>
+      </section>
+
+      <section class="panel" id="templates-panel" hidden>
+        <h2>Plantillas de vestido</h2>
+        <p class="hint">Prellena la hoja de bloqueo con valores iniciales por tipo de vestido.</p>
+        <div class="template-list" id="template-list">
+          <!-- tarjetas de plantilla se insertan aquí -->
+        </div>
+        <div class="template-actions" id="template-actions" hidden>
+          <button id="template-apply" class="button primary" type="button" disabled>Aplicar plantilla seleccionada</button>
+        </div>
+      </section>
     </aside>
-  </div>
 
   <main id="client-view" class="client-view" aria-labelledby="client-title" hidden>
     <div class="workspace-head">
@@ -433,6 +546,12 @@
     <label for="workspace-output" id="workspace-output-label" class="field-label"></label>
     <div class="download-actions"><input id="workspace-output" readonly><button id="workspace-pick-output" type="button" class="button"></button></div>
     <button id="workspace-save-folders" type="button" class="button primary"></button>
+    <h3>ChatGPT / Gemini · Chrome</h3>
+    <div class="download-actions">
+      <button class="button" type="button" id="connect-chrome"></button>
+      <button class="button" type="button" id="extension-folder"></button>
+    </div>
+    <p class="hint" id="chrome-status" role="status"></p>
     <h3 id="workspace-update-title"></h3>
     <p class="hint" id="workspace-version"></p>
     <button id="workspace-update" type="button" class="button"></button>
@@ -441,6 +560,24 @@
     <div id="credential-fields"></div>
     <p id="settings-feedback" class="hint" role="status"></p>
     <form method="dialog"><menu><button class="button">Cerrar</button></menu></form>
+  </dialog>
+
+  <dialog id="extension-setup" class="settings-dialog" aria-labelledby="extension-setup-title">
+    <h2 id="extension-setup-title"></h2>
+    <ol class="extension-steps">
+      <li><span id="ext-s1"></span> <button class="button" type="button" id="ext-open-chrome"></button></li>
+      <li id="ext-s2"></li>
+      <li><span id="ext-s3"></span> <button class="button" type="button" id="ext-copy-path"></button>
+        <p class="hint" id="ext-s3b"></p></li>
+      <li><span id="ext-s4"></span>
+        <div class="download-actions">
+          <button class="button" type="button" id="ext-open-gemini"></button>
+          <button class="button" type="button" id="ext-open-chatgpt"></button>
+        </div>
+        <p class="hint" id="ext-status" role="status"></p></li>
+    </ol>
+    <p class="hint" id="ext-feedback" role="status"></p>
+    <menu><button class="button" type="button" id="ext-close"></button></menu>
   </dialog>
 
   <dialog id="supervisor-dialog" class="settings-dialog" aria-labelledby="supervisor-title">

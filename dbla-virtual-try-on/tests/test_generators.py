@@ -1,8 +1,10 @@
 import base64
 import json
 import shutil
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import Mock
 from urllib.error import HTTPError
 
 from PIL import Image
@@ -15,6 +17,30 @@ from app.generators.openai_images import OpenAIImageGenerator
 from app.window import Api
 
 EVIDENCE = Path(__file__).resolve().parent.parent / "docs" / "evidencia" / "referencias"
+
+
+def test_existing_verification_tab_is_preserved(monkeypatch):
+    from app.generators import chatgpt_web
+
+    page = Mock(url="https://chatgpt.com/")
+    page.title.return_value = "Un momento…"
+    context = Mock(pages=[page])
+    monkeypatch.setattr(chatgpt_web, "_available_composer", lambda *_: None)
+    assert chatgpt_web._existing_tab(context, "prompt") == (page, "verify")
+    context.new_page.assert_not_called()
+    page.reload.assert_not_called()
+    page.goto.assert_not_called()
+
+
+def test_existing_chrome_window_prevents_second_launch(monkeypatch, tmp_path):
+    from app import chrome_connection
+
+    launch = Mock()
+    monkeypatch.setattr(chrome_connection, "chrome_path", lambda: Path("chrome.exe"))
+    monkeypatch.setattr(chrome_connection, "chatgpt_window", lambda: 42)
+    monkeypatch.setattr(chrome_connection.subprocess, "Popen", launch)
+    assert chrome_connection.start_chatgpt_chrome(tmp_path) is None
+    launch.assert_not_called()
 
 
 def test_chatgpt_web_prepares_ordered_references_without_a_key(tmp_path, monkeypatch):
@@ -32,14 +58,62 @@ def test_chatgpt_web_prepares_ordered_references_without_a_key(tmp_path, monkeyp
     assert (stage / "references" / "002-photo.jpg").read_bytes() == second.read_bytes()
 
 
+def test_gemini_web_stages_like_chatgpt_and_marks_site(tmp_path):
+    from app.generators.gemini_web import GeminiWebGenerator
+
+    png = tmp_path / "photo.png"
+    Image.new("RGB", (10, 15), "white").save(png)
+    stage = tmp_path / "gemini"
+    result = GeminiWebGenerator(stage).generate("p", [png], stage / "out.png")
+    assert result.image is None and not result.error
+    assert [p.name for p in (stage / "references").iterdir()] == ["001-photo.png"]
+    assert (stage / "prompt.txt").exists() and (stage / "descarga").is_dir()
+    assert (stage / "site.txt").read_text(encoding="utf-8") == "gemini"
+
+
+def test_gemini_staging_opens_gemini_then_prepares_again_after_claim(tmp_path, monkeypatch):
+    from app.generators import chatgpt_web
+
+    (tmp_path / "site.txt").write_text("gemini", encoding="utf-8")
+    calls, launched = [], []
+
+    class FakeBridge:
+        last_seen = {}
+
+        def prepare(self, staging):
+            calls.append(staging)
+            return {"step": "ready"} if len(calls) == 2 else None
+
+    fake = FakeBridge()
+    monkeypatch.setattr(chatgpt_web, "bridge", fake)
+    monkeypatch.setattr(chatgpt_web, "chrome_path", lambda: Path("chrome.exe"))
+    monkeypatch.setattr(chatgpt_web.subprocess, "Popen", lambda cmd: launched.append(cmd))
+
+    def sleep(_):
+        fake.last_seen = {"gemini": chatgpt_web.time.monotonic()}  # the claim appears
+
+    monkeypatch.setattr(chatgpt_web.time, "sleep", sleep)
+    assert chatgpt_web.fill_chatgpt_draft(tmp_path) == {"step": "ready"}
+    assert launched == [["chrome.exe", chatgpt_web.GEMINI_URL]] and len(calls) == 2
+
+
 def test_chatgpt_web_in_catalog_stages_a_fresh_job_and_opens_public_page(tree, monkeypatch):
-    api = Api(tree.settings)
+    profile = tree.settings.work / "dedicated-chrome"
+    api = Api(replace(tree.settings, chatgpt_chrome_profile=profile))
     assert "chatgpt_web" in api.available_generators()
     result = api.generate("set/E2343", engine="chatgpt_web")
     assert result["generator"] == "chatgpt_web"
     assert not result["image"]
     assert (Path(result["staged_in"]) / "prompt.txt").is_file()
     assert api.open_job("set/E2343")["state"] == "NEW"
+    prepared = []
+    def prepare_draft(folder, browser_profile):
+        prepared.append((folder, browser_profile))
+        return {"prepared": True}
+
+    monkeypatch.setattr("app.window.fill_chatgpt_draft", prepare_draft)
+    assert api.prepare_chatgpt_tab("catalog", "set/E2343") == {"prepared": True}
+    assert prepared == [(Path(result["staged_in"]), profile)]
     assert api.import_chatgpt_download("catalog", "set/E2343") == {"pending": True}
     download = Path(result["staged_in"]) / "descarga" / "finished.png"
     explored = []
@@ -151,3 +225,27 @@ def test_openai_handles_missing_key_and_http_errors(monkeypatch, tmp_path):
     result = generator.generate("prompt", [EVIDENCE / "taller-original.jpg"], out)
     assert not result.ok and "429" in result.error
     assert not out.exists()
+
+
+def test_gemini_popen_oserror_falls_back_to_the_default_browser(tmp_path, monkeypatch):
+    from app.generators import chatgpt_web
+
+    (tmp_path / "site.txt").write_text("gemini", encoding="utf-8")
+    opened = []
+
+    class FakeBridge:
+        last_seen = {}
+
+        def prepare(self, staging):
+            return None
+
+    def boom(cmd):
+        raise OSError("no chrome")
+
+    monkeypatch.setattr(chatgpt_web, "bridge", FakeBridge())
+    monkeypatch.setattr(chatgpt_web, "chrome_path", lambda: Path("chrome.exe"))
+    monkeypatch.setattr(chatgpt_web, "GEMINI_WAIT", 0)
+    monkeypatch.setattr(chatgpt_web.subprocess, "Popen", boom)
+    monkeypatch.setattr(chatgpt_web.webbrowser, "open_new_tab", lambda url: opened.append(url))
+    result = chatgpt_web.fill_chatgpt_draft(tmp_path)
+    assert opened == [chatgpt_web.GEMINI_URL] and result["step"] == "existing"

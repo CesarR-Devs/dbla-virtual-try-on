@@ -73,9 +73,16 @@ def _load_studio(window, config):
 
         from app.settings import load_settings
         from app.window import Api
+        from app.chrome_bridge import bridge
 
         api = Api(load_settings(config), scan_on_start=False)
+        try:
+            bridge.start()
+        except (OSError, ValueError):
+            # A second studio window can still use the dedicated Chrome or clipboard.
+            pass
         api._config_path = config
+        window.events.closed += api._close_clipboard_panel
         if window.events.closed.is_set():
             return
         _bind_api(window, api)

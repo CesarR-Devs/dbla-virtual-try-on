@@ -531,3 +531,53 @@ def test_catalog_can_use_only_a_library_reference_from_the_same_dress_folder(api
     assert "front-facing" not in prompt
     api.choose_catalog_library(key, False)
     assert "PRIMARY DRESS REFERENCE" not in api.build_prompt(key)["prompt"]
+
+
+def test_extension_setup_connected(api, monkeypatch):
+    from time import monotonic
+    from app.chrome_bridge import bridge
+    monkeypatch.setattr(bridge, "server", object(), raising=False)
+    monkeypatch.setattr(bridge, "last_seen", {"chatgpt": monotonic()})
+    assert api.extension_setup()["connected"] is True
+    monkeypatch.setattr(bridge, "last_seen", {"chatgpt": monotonic() - 60})
+    assert api.extension_setup()["connected"] is False
+
+
+def test_extension_setup_outdated(api, monkeypatch):
+    from time import monotonic
+    from app.chrome_bridge import bridge
+    monkeypatch.setattr(bridge, "server", object(), raising=False)
+    monkeypatch.setattr(bridge, "last_seen", {"chatgpt": monotonic()})
+    monkeypatch.setattr(bridge, "build", "abc", raising=False)
+    monkeypatch.setattr(bridge, "seen_build", "abc", raising=False)
+    assert api.extension_setup()["outdated"] is False
+    monkeypatch.setattr(bridge, "seen_build", "", raising=False)
+    assert api.extension_setup()["outdated"] is True
+    monkeypatch.setattr(bridge, "last_seen", {"chatgpt": monotonic() - 60})
+    assert api.extension_setup()["outdated"] is False
+
+
+def test_extension_open_site_urls(api, monkeypatch):
+    import subprocess
+    calls = []
+    monkeypatch.setattr("app.chrome_connection.chrome_path", lambda: Path("chrome.exe"))
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd: calls.append(cmd))
+    clipboard = []
+    monkeypatch.setattr(api, "_copy_to_clipboard", lambda data: clipboard.append(data))
+    assert api.extension_open_site("gemini") == {"opened": True}
+    api.extension_open_site("chatgpt")
+    assert api.extension_open_chrome() == {"opened": True, "copied": True}
+    assert [c[1] for c in calls] == ["https://gemini.google.com/app", "https://chatgpt.com/", "about:blank"]
+    assert clipboard == [b"chrome://extensions"]
+    monkeypatch.setattr("app.chrome_connection.chrome_path", lambda: None)
+    assert "error" in api.extension_open_site("gemini")
+
+
+def test_busy_clipboard_reports_an_error_for_the_extension_path(api, monkeypatch):
+    import subprocess
+
+    def busy(data):
+        raise subprocess.CalledProcessError(1, "x")
+
+    monkeypatch.setattr(api, "_copy_to_clipboard", busy)
+    assert "error" in api.extension_copy_path()

@@ -9,7 +9,7 @@ from urllib.parse import quote, urlencode
 from uuid import uuid4
 
 from app import hub, hub_files, hub_mail, hub_shopify
-from app.generators.chatgpt_web import DOWNLOAD_DIR, fill_chatgpt_draft
+from app.generators.chatgpt_web import BROWSER_ENGINES, DOWNLOAD_DIR, fill_chatgpt_draft
 
 logger = logging.getLogger(__name__)
 EDITS = {
@@ -203,9 +203,10 @@ class HubApi:
             if action == "copy_prompt":
                 self._copy_to_clipboard((directory / "prompt.txt").read_bytes())
                 return {"copied": True}
-            if current["engine"] != "chatgpt_web":
+            if current["engine"] not in BROWSER_ENGINES:
                 raise ValueError("Prepare a ChatGPT web job first.")
-            return {"browser": fill_chatgpt_draft(directory), "download": str(directory / DOWNLOAD_DIR)}
+            browser = fill_chatgpt_draft(directory, self.settings.chatgpt_chrome_profile)
+            return {"browser": browser, "download": str(directory / DOWNLOAD_DIR)}
         if record["shipment"]:
             raise ValueError("This commission has already shipped.")
         engine = options.get("engine")
@@ -222,7 +223,7 @@ class HubApi:
         job = uuid4().hex
         directory = self._hub_files / identifier / "jobs" / job
         generator = self._generator(directory, engine)
-        names = generator.attachment_names(references) if engine == "chatgpt_web" else [path.name for path in references]
+        names = generator.attachment_names(references) if engine in BROWSER_ENGINES else [path.name for path in references]
         roles = "\n".join(f"{index}. {name}: {entry['name']} — {entry.get('label', 'general inspiration')}"
                           for index, (name, entry) in enumerate(zip(names, refs), 1))
         prompt = (

@@ -10,7 +10,7 @@ inbox: "G:/My Drive/Dresses By Linda and Agnes/DBLA-Studio"
 # Database, thumbnails and staging. Defaults to %LOCALAPPDATA%/DBLA-VTO.
 # work: "D:/DBLA-VTO"
 
-# Default engine: manual | chatgpt_web | chrome | gemini | openai
+# Default engine: manual | chatgpt_web | gemini_web | chrome | gemini | openai
 # You can switch engines for the current session in the review window.
 #
 #   manual  the app writes the prompt and references into a staging folder, you run
@@ -28,10 +28,22 @@ inbox: "G:/My Drive/Dresses By Linda and Agnes/DBLA-Studio"
 #           and billing enabled on that project. Not yet verified to match the web.
 #   chatgpt_web  Open ChatGPT in your regular browser with a staged prompt and ordered
 #                references. Use your web session, then import the downloaded image.
+#   gemini_web  Same flow as chatgpt_web, but the draft is prepared in gemini.google.com.
 #   openai  OpenAI Images API. Use Settings or OPENAI_API_KEY in the process environment.
 #           Sends the same prompt and references and returns one high-quality PNG.
 #           Uses API billing. Compare the garment fidelity before publishing.
-generator: manual
+generator: chatgpt_web
+
+# Fallback order when the primary generator fails health_check or generation.
+# The AdapterFactory will try each in order until one works.
+# Override only if you want a different priority.
+generator_fallback_order:
+  chatgpt_web: [chrome, manual]
+  gemini_web: [chatgpt_web, manual]
+  chrome: [chatgpt_web, manual]
+  gemini: [chatgpt_web, chrome, manual]
+  openai: [chatgpt_web, manual]
+  manual: []
 
 # For generator: chrome. Kept for the record; the adapter attaches over the debugging
 # port instead, because a profile of its own cannot be signed in to Google at all.

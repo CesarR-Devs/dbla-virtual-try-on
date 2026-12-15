@@ -7,7 +7,7 @@
     design: 'Design studio', evidence: 'Disputes', catalog: 'Catalog' };
   const roleNames = { reference: 'Reference', design: 'Design concept', document: 'Agreement document',
     proof: 'Approval evidence', final: 'Final photo', progress: 'Progress photo', email: 'Email' };
-  const engineNames = { manual: 'Manual', chatgpt_web: 'ChatGPT web', chrome: 'Gemini web',
+  const engineNames = { manual: 'Manual', chatgpt_web: 'ChatGPT web', gemini_web: 'Gemini web', chrome: 'Gemini (automatic Chrome)',
     gemini: 'Gemini API', openai: 'OpenAI API' };
   const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (item) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[item]);
@@ -246,7 +246,7 @@
       filesOf('reference', 'design').map((file) => checkbox('refs', file.id, file.label || file.name)).join('') +
       checkbox('consent', 'yes', 'I have permission to send these selected images to the chosen service.'), 'Prepare concept') +
       (client.generation && !candidate ? actions(button('Open job files', 'open_job'), button('Copy prompt', 'copy_prompt'),
-        ...(client.generation.engine === 'chatgpt_web' ? [button('Open ChatGPT draft', 'browser_draft')] : []),
+        ...(BROWSER.has(client.generation.engine) ? [button(`Open ${site(client.generation.engine)} draft`, 'browser_draft')] : []),
         button('Import result', 'import_files', 'design')) : '')) +
       card('Photo references', gallery(filesOf('reference')) + actions(button('Add references', 'import_files', 'reference')) +
       (filesOf('reference').length ? details('Label a reference', form('label_reference',
@@ -491,7 +491,9 @@
     if (result.warning) notice(result.warning);
     else if (command === 'try_on') window.openHubTryOn?.(result);
     else if (result.path) notice('Saved locally at ' + result.path);
-    else if (result.download) notice((result.browser?.prepared ? 'ChatGPT draft ready. ' : 'Open the prepared job files. ') +
+    else if (result.download && result.browser?.automatic_download) {
+      notice('Review the draft, click Send and leave the tab open. DBLA will download the image to ' + result.download);
+    } else if (result.download) notice((result.browser?.prepared ? 'Browser draft ready. ' : 'Open the prepared job files. ') +
       'Download the result to ' + result.download + ' or import it manually.');
     else if (result.staged) notice('Design job prepared. Use Open job files or Copy prompt.');
     else if (result.copied) notice('Prompt copied.');
