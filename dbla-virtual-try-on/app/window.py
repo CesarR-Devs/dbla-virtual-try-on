@@ -1674,24 +1674,26 @@ class Api(DressViewsApi, HubApi):
             return GeminiWebGenerator(staging)
         elif engine == "chrome":
             from app.generators.chrome import ChromeGenerator
-            return ChromeGenerator()
+            return ChromeGenerator(self.settings.chrome_profile)
         elif engine == "gemini":
             from app.generators.gemini import GeminiGenerator
-            return GeminiGenerator()
+            return GeminiGenerator(key=self._preferences.key("gemini"))
         elif engine == "openai":
             from app.generators.openai_images import OpenAIImageGenerator
-            return OpenAIImageGenerator()
+            return OpenAIImageGenerator(key=self._preferences.key("openai"))
         raise ValueError(f"Unknown generator: {engine}")
 
     def _reference_library(self) -> Path:
-        return self.settings.work / "referencias-vestidos"
+        return (self.settings.output / "Referencias" if self.settings.custom_output
+                else self.settings.work / "referencias-vestidos")
 
-    def _reference_filename_stem(self, folder: Path) -> str:
-        try:
-            parts = folder.resolve().relative_to(self.settings.inbox.resolve()).parts
-        except ValueError:
-            parts = folder.resolve().parts[-2:]
-        return "-".join(part.replace(" ", "").replace("_", "").lower() for part in parts)
+    @staticmethod
+    def _reference_filename_stem(folder: Path) -> str:
+        set_name = "".join(folder.parent.name.lower().split())
+        dress = "".join(folder.name.lower().split())
+        if set_name.isdecimal():
+            set_name = "set" + set_name
+        return f"{set_name}-{dress}" if set_name else dress
 
     def _scan_reference_folder(self, folder: Path) -> dict:
         try:
@@ -1731,9 +1733,12 @@ class Api(DressViewsApi, HubApi):
             return {"error": "No se pudo leer la imagen seleccionada."}
 
     def _client_result(self, snapshot: Path) -> dict:
+        preview = self._preview_path(snapshot)
+        if not preview:
+            return {"error": "No se pudo mostrar la muestra generada."}
         self._client_image_result = snapshot
         self._client_run = snapshot.parent
-        return {"preview": self._preview_path(snapshot), "result": str(snapshot), "path": str(snapshot)}
+        return {"preview": preview, "result": str(snapshot), "path": str(snapshot)}
 
     def _import_catalog_image(self, key: str, source: Path) -> dict:
         try:

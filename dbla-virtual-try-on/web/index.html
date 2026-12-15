@@ -145,7 +145,7 @@
     </main>
 
     <aside class="inspector" id="catalog-inspector" aria-label="Generación y revisión">
-      <section class="panel" id="preparation-panel">
+      <section class="panel" id="preparation-panel" hidden>
         <h2>Preparación</h2>
         <p class="hint" id="prep-hint">Completa los atributos del vestido y elige la vista principal antes de generar.</p>
         <details class="locksheet-editor" id="locksheet-editor" open>
@@ -157,7 +157,7 @@
         </details>
         <details class="view-selector" id="view-selector" open>
           <summary>Vista principal</summary>
-          <p class="hint">Elige cuál de las fotos del vestido es la vista frontal principal.</summary>
+          <p class="hint">Elige cuál de las fotos del vestido es la vista frontal principal.</p>
           <div class="view-thumbnails" id="view-thumbnails" role="radiogroup" aria-label="Vista principal"></div>
           <p class="hint" id="view-select-hint" hidden>Selecciona una vista para habilitar la generación.</p>
         </details>
@@ -345,6 +345,7 @@
         </div>
       </section>
     </aside>
+  </div>
 
   <main id="client-view" class="client-view" aria-labelledby="client-title" hidden>
     <div class="workspace-head">

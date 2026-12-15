@@ -397,60 +397,9 @@ function updateActions() {
   updateDressSummary();
 }
 
+// Hidden this release: the lock-sheet editor has no backend (no save API).
 function updatePreparationPanel() {
-  const job = selectedJob;
-  if (!job) {
-    $('preparation-panel').hidden = true;
-    return;
-  }
-  $('preparation-panel').hidden = false;
-  renderLocksheetEditor(job);
-  renderViewThumbnails(job);
-  updatePrepStatus();
-}
-
-function renderLocksheetEditor(job) {
-  const grid = $('locksheet-grid');
-  grid.replaceChildren();
-  
-  // Cargar locksheet existente
-  let locksheet = null;
-  // Intentar obtener del API
-  // Por ahora, renderizamos campos vacíos; el backend llenará con datos existentes
-  
-  const fields = [
-    { key: 'silhouette', label: t('Silueta', 'Silhouette'), type: 'text' },
-    { key: 'neckline', label: t('Escote', 'Neckline'), type: 'text' },
-    { key: 'straps', label: t('Tirantes', 'Straps'), type: 'text' },
-    { key: 'lace', label: t('Encaje', 'Lace'), type: 'text' },
-    { key: 'train', label: t('Cola', 'Train'), type: 'text' },
-    { key: 'finish', label: t('Remate', 'Finish'), type: 'text' },
-    { key: 'colour_hex', label: t('Color (hex)', 'Color (hex)'), type: 'text' },
-  ];
-  
-  for (const field of fields) {
-    const label = document.createElement('label');
-    const span = document.createElement('span');
-    span.textContent = field.label;
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.name = field.key;
-    input.dataset.field = field.key;
-    input.placeholder = t('no descrito aún', 'not described yet');
-    input.addEventListener('input', () => updateLocksheetField(job.key, field.key, input.value));
-    label.append(span, input);
-    grid.append(label);
-  }
-  
-  // Botón guardar
-  $('btn-save-locksheet').onclick = () => operate(async () => {
-    const response = await api().save_locksheet(current, collectLocksheetData());
-    if (response.error) feedback(response.error);
-    else {
-      feedback(t('Hoja de bloqueo guardada', 'Locksheet saved'));
-      updatePrepStatus();
-    }
-  });
+  $('preparation-panel').hidden = true;
 }
 
 function collectLocksheetData() {
@@ -459,14 +408,6 @@ function collectLocksheetData() {
     data[input.dataset.field] = input.value;
   }
   return data;
-}
-
-async function updateLocksheetField(key, field, value) {
-  // Actualizar en tiempo real (debounced)
-  clearTimeout(window._locksheetDebounce);
-  window._locksheetDebounce = setTimeout(async () => {
-    await api().update_locksheet_field(key, field, value);
-  }, 500);
 }
 
 function renderViewThumbnails(job) {
@@ -1943,10 +1884,11 @@ let cleanupCurrentKey = null;
 let cleanupScale = 1; // escala del canvas vs imagen real
 let cleanupOffset = { x: 0, y: 0 };
 
+// Hidden this release: brush cleanup is unfinished.
 async function updateCleanupActions() {
+  $('cleanup-panel').hidden = true;
+  return;
   const job = selectedJob;
-  $('cleanup-panel').hidden = !job;
-  if (!job) return;
 
   let hasCleanup, stats;
   try {
@@ -2069,7 +2011,10 @@ select = async function(key) {
 /* ========== Calidad automática (F2) ========== */
 let qualityBusy = false;
 
+// Hidden this release: the quality verdict panel is unfinished.
 function updateQualityActions() {
+  $('quality-panel').hidden = true;
+  return;
   const job = selectedJob;
   const hasResult = job && job.result;
   const qualityPanel = $('quality-panel');
@@ -2147,11 +2092,12 @@ $('quality-apply').onclick = () => operate(qualityApply);
 let queueBusy = false;
 let selectedTemplateId = null;
 
+// Hidden this release: the queue is unfinished.
 async function updateQueueActions() {
+  $('queue-panel').hidden = true;
+  return;
   const job = selectedJob;
   const hasJob = Boolean(job);
-  $('queue-panel').hidden = !job;
-  if (!job) return;
 
   let status, items;
   try {
@@ -2231,11 +2177,12 @@ $('queue-clear').onclick = () => operate(async () => {
 /* Plantillas */
 let templatesData = [];
 
+// Hidden this release: templates are unfinished.
 function updateTemplatesActions() {
+  $('templates-panel').hidden = true;
+  return;
   const job = selectedJob;
   const hasJob = Boolean(job);
-  $('templates-panel').hidden = !job;
-  if (!job) return;
 
   const list = $('template-list');
   list.replaceChildren();

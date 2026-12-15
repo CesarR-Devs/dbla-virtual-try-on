@@ -18,13 +18,20 @@ class DeliveryService:
         self.store = store
         self._delivery_lock = Lock()
 
+    def _latest_result(self, key: str) -> str | None:
+        """The image the operator reviewed: the latest result, never an older one."""
+        for state, note, _ in reversed(self.store.history(key)):
+            if state in {State.GENERATED, State.DELIVERED}:
+                return note if note and Path(note).is_file() else None
+        return None
+
     def approve(self, key: str) -> Dict:
         """Aprueba un resultado y lo entrega a la carpeta Aprobadas."""
         with self._delivery_lock:
             return self._approve_and_deliver(key)
 
     def _approve_and_deliver(self, key: str) -> Dict:
-        result = self.store.result_path(key)
+        result = self._latest_result(key)
         if not result:
             return {"error": f"{key} has no result to approve"}
 
@@ -66,7 +73,7 @@ class DeliveryService:
         if row is None:
             return {"error": f"{key} no existe"}
 
-        result = self.store.result_path(key)
+        result = self._latest_result(key)
 
         return {
             "key": key,
