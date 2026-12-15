@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.4.6] — 2026-12-14
+
+### Añadido
+- Motor Gemini web a través de la extensión de Chrome de DBLA, igual que ChatGPT web.
+- Asistente guiado de instalación de la extensión en Ajustes, paso a paso.
+- Aviso cuando la extensión en Chrome está desactualizada y hay que recargarla.
+
 ## [Unreleased] — DBLA Studio 0.4.1 → próxima
 
 ### Añadido
