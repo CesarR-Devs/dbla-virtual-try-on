@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.4.8] — 2026-12-26
+
+- La extensión detecta la imagen al cargarse y avisa al comparador en cuanto el archivo está completo. DBLA comprueba también la carpeta periódicamente por si se pierde el aviso.
+- Recarga la extensión DBLA Studio en Chrome y abre un chat nuevo para usar la detección inmediata.
+
+## [0.4.7] — 2026-12-26
+
+- El catálogo procesa la serie completa y muestra cada toma junto a la foto original. La primera imagen sirve de referencia para las siguientes.
+- ChatGPT web y Gemini web usan Google Chrome con la sesión habitual. La extensión admite el envío automático de series y reintenta descargas interrumpidas.
+- Cada vestido conserva su propia descarga. Se puede cancelar el ángulo pendiente, continuar la serie y seleccionar una toma para revisión sin aprobarla automáticamente.
+- Al actualizar hay que recargar DBLA Studio en Chrome y abrir una pestaña nueva del motor elegido.
+
 ## [0.4.6] — 2026-12-14
 
 ### Añadido

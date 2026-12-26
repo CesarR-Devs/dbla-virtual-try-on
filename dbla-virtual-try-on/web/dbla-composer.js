@@ -48,44 +48,18 @@
       const current = composer();
       const form = current?.closest('form');
       const previews = form ? [...form.querySelectorAll('img')].filter(visible) : [];
-      if (previews.length >= job.names.length && normalize(current.innerText) === normalize(job.prompt)) {
-        await send('ready', { id: job.id, count: job.names.length });
+      if (previews.length === job.names.length && normalize(current.innerText) === normalize(job.prompt)) {
+        await dblaReady(job, send, () => {
+          const fresh = composer();
+          const scope = fresh?.closest('form');
+          if (location.pathname !== '/' || !scope || normalize(fresh.innerText) !== normalize(job.prompt) ||
+              [...scope.querySelectorAll('img')].filter(visible).length !== job.names.length) return null;
+          return scope.querySelector('button[data-testid="send-button"], button[aria-label="Send prompt"], button[aria-label="Enviar mensaje"]');
+        });
         return;
       }
     }
     throw new Error('Check attachments');
-  }
-
-  async function saveResult(job) {
-    let conversation;
-    const deadline = Date.now() + 1800000;
-    while (Date.now() < deadline) {
-      await pause(2000);
-      if (!location.pathname.startsWith('/c/')) continue;
-      conversation ??= location.pathname;
-      if (location.pathname !== conversation) break;
-      const previews = document.querySelectorAll('[data-testid="generated-image-preview"] img');
-      if (previews.length > 1) break;
-      const image = previews[0];
-      if (!image?.complete || !image.naturalWidth) continue;
-      const compact = text => text.replace(/[^a-z0-9]/gi, '').toLowerCase();
-      if (!compact(document.body.innerText).includes(compact(job.prompt))) continue;
-      const source = new URL(image.currentSrc);
-      if (source.origin !== location.origin && !source.hostname.endsWith('.oaiusercontent.com')) break;
-      const response = await fetch(source, { credentials: 'same-origin' });
-      if (!response.ok) break;
-      const blob = await response.blob();
-      if (!blob.type.startsWith('image/') || blob.size > 40 * 1024 * 1024) break;
-      const encoded = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result.split(',')[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-      await send('result', { id: job.id, image: encoded });
-      return;
-    }
-    throw new Error('Choose result manually');
   }
 
   async function poll() {
@@ -95,7 +69,7 @@
       job = await send('claim');
       if (!job.id) return;
       await prepare(job);
-      await saveResult(job);
+      await dblaWatchResult(job, 'chatgpt', send);
     } catch {
       if (job?.id) await send('manual', { id: job.id }).catch(() => {});
     } finally {

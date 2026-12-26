@@ -287,6 +287,9 @@
       <section class="panel quality" id="catalog-series" hidden>
         <h2 id="catalog-series-title"></h2>
         <p class="hint" id="catalog-series-status" role="status"></p>
+        <label class="hint" id="catalog-auto-label"><input id="catalog-auto-send" type="checkbox" checked>
+          <span id="catalog-auto-text"></span>
+        </label>
         <div class="actions">
           <button id="catalog-series-start" class="button" type="button"></button>
           <button id="catalog-series-restart" class="button compact" type="button" hidden></button>
@@ -297,6 +300,11 @@
           <button id="catalog-series-open-folder" class="button compact" type="button" hidden></button>
         </div>
         <div class="actions" id="catalog-series-results"></div>
+        <div class="actions" id="series-review-actions" hidden>
+          <button id="catalog-series-main" class="button compact" type="button"></button>
+          <button id="catalog-series-regenerate-angle" class="button compact" type="button"></button>
+          <button id="catalog-series-return" class="button compact" type="button"></button>
+        </div>
         <p class="hint feedback" id="catalog-series-folder" hidden></p>
       </section>
 
@@ -609,17 +617,6 @@
     </label>
     <button id="run-supervisor" class="button primary" type="button">Revisar imagen</button>
     <p id="supervisor-result" class="feedback" role="status" hidden></p>
-    <form method="dialog"><menu><button class="button">Cerrar</button></menu></form>
-  </dialog>
-  <dialog id="catalog-series-preview" class="series-preview" aria-labelledby="series-preview-title">
-    <h2 id="series-preview-title"></h2>
-    <div class="series-preview-images">
-      <figure><figcaption>Original</figcaption><img id="series-source-image" alt=""></figure>
-      <figure><figcaption>Resultado</figcaption><img id="series-result-image" alt=""></figure>
-    </div>
-    <p id="series-framing-warning" class="hint framing-warning" hidden
-      data-es="Las proporciones cambiaron. Compara el tamaño del vestido y dónde lo corta cada borde.">The aspect ratio changed. Compare how large the dress appears and where each edge cuts it off.</p>
-    <button id="catalog-series-regenerate-angle" class="button primary" type="button"></button>
     <form method="dialog"><menu><button class="button">Cerrar</button></menu></form>
   </dialog>
   <dialog id="catalog-details-dialog" class="settings-dialog" aria-labelledby="catalog-details-title">

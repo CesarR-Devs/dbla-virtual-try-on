@@ -946,7 +946,8 @@ class Api(DressViewsApi, HubApi):
         self.store.save_catalog_series(key, run.record())
         self._angle_series[key] = run
 
-    def start_catalog_series(self, key: str, engine: str, use_current_result: bool = True) -> dict:
+    def start_catalog_series(self, key: str, engine: str, use_current_result: bool = True,
+                             continuous: bool = False) -> dict:
         job = self._jobs.get(key)
         if job is None or len(job.references) < 2 or engine not in self.available_generators():
             return {"error": "Selecciona un vestido con al menos dos ángulos y un motor disponible."}
@@ -968,7 +969,7 @@ class Api(DressViewsApi, HubApi):
             folder = self.settings.work / "series-catalogo" / key.replace("/", "__") / uuid4().hex
         run = AngleSeries(
             folder, [first, *(path for path in job.references if path != first)],
-            engine, self._catalog_backgrounds.get(key),
+            engine, self._catalog_backgrounds.get(key), confirmed=continuous,
         )
         if existing:
             result = self._import_catalog_series_angle(run, Path(existing))
@@ -1011,6 +1012,9 @@ class Api(DressViewsApi, HubApi):
         run = self._get_catalog_series(key)
         if not run:
             return {"error": "Esta serie ya no está disponible."}
+        if run.pending:
+            from app.chrome_bridge import bridge
+            bridge.cancel(run.pending)
         run.pending = None
         run.pending_index = None
         self._persist_catalog_series(key, run)
@@ -1087,6 +1091,15 @@ class Api(DressViewsApi, HubApi):
             return ""
         return self._preview_path(run.results[index])
 
+    def use_series_as_main(self, key: str, index: int) -> dict:
+        run = self._get_catalog_series(key)
+        job = self._jobs.get(key)
+        if (not run or not job or run.pending or type(index) is not int or not 0 <= index < len(run.results)
+                or run.angles[index] not in job.references or not run.results[index].is_file()):
+            return {"error": "Ángulo no disponible. / Angle unavailable."}
+        self.store.select_catalog_photo(key, run.angles[index])
+        return self.attach_result(key, run.results[index], run.angles[index])
+
     def catalog_series_framing_changed(self, key: str, index: int) -> bool:
         run = self._get_catalog_series(key)
         return bool(run and type(index) is int and 0 <= index < len(run.results)
@@ -1129,7 +1142,7 @@ class Api(DressViewsApi, HubApi):
             run.anchor = target
         run.pending = None
         run.pending_index = None
-        return {"series": run.describe(), "replaced": replacing}
+        return {"series": run.describe(), "replaced": replacing, "saved_index": index}
 
     def generator_name(self) -> str:
         name = self.settings.generator
@@ -1143,8 +1156,7 @@ class Api(DressViewsApi, HubApi):
             return False
 
     def connect_chrome(self) -> dict:
-        from app.generators.chatgpt_web import open_connected_chrome
-        return open_connected_chrome(self.settings.chatgpt_chrome_profile)
+        return self.extension_open_site("gemini" if self.generator_name() == "gemini_web" else "chatgpt")
 
     def extension_folder(self) -> dict:
         from app.chrome_bridge import EXTENSION, bridge
@@ -1225,10 +1237,14 @@ class Api(DressViewsApi, HubApi):
         panel.events.closed += closed
         return {"opened": True}
 
-    def prepare_chatgpt_tab(self, mode: str, key: str | None = None) -> dict:
+    def prepare_chatgpt_tab(self, mode: str, key: str | None = None, auto_send: bool = False) -> dict:
         directory = self._chatgpt_download_folder(mode, key)
         if directory is None:
             return {"opened": False, "attached": 0, "prepared": False, "step": "files"}
+        if mode == "series" and auto_send:
+            run = self._get_catalog_series(key)
+            if run and run.confirmed and run.pending_index == len(run.results):
+                return fill_chatgpt_draft(directory.parent, self.settings.chatgpt_chrome_profile, auto_send=True)
         return fill_chatgpt_draft(directory.parent, self.settings.chatgpt_chrome_profile)
 
     def _chatgpt_download_folder(self, mode: str, key: str | None) -> Path | None:
@@ -1357,7 +1373,9 @@ class Api(DressViewsApi, HubApi):
                 result = self._client_result(snapshot) if mode == "client" else self._set_reference_candidate(snapshot)
         except (OSError, ValueError, Image.DecompressionBombError):
             return {"pending": True}
-        return {"pending": True} if result.get("error") else result
+        if result.get("error"):
+            return {"pending": True, "warning": result["error"]} if mode == "series" else {"pending": True}
+        return result
 
     def available_generators(self) -> list[str]:
         return [
@@ -1477,16 +1495,6 @@ class Api(DressViewsApi, HubApi):
         if not result.get("error"):
             self._chatgpt_catalog_runs.pop(key, None)
         return result
-
-    def _import_catalog_image(self, key: str, source: Path) -> dict:
-        try:
-            snapshot = self._snapshot(source, self._staging(key))
-        except (OSError, ValueError, Image.DecompressionBombError):
-            return {"error": "No se pudo leer la imagen. Comprueba que haya terminado de copiarse."}
-        angle = self._pending_catalog_angles.get(key)
-        result = self.attach_result(key, snapshot, angle)
-        self._pending_catalog_angles.pop(key, None)
-        return {**result, "filename": source.name}
 
     @staticmethod
     def _snapshot(source: Path, directory: Path) -> Path:

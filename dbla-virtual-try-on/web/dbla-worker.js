@@ -17,7 +17,18 @@ async function request(message, sender) {
   if (action === 'result') {
     headers['X-Job'] = data.id;
     headers['X-Site'] = site;
-    body = Uint8Array.from(atob(data.image), c => c.charCodeAt(0));
+    if (data.source) {
+      const url = new URL(data.source);
+      const cdn = site === 'gemini' ? '.googleusercontent.com' : '.oaiusercontent.com';
+      if (url.protocol !== 'https:' || !url.hostname.endsWith(cdn) || url.port) throw new Error('Unexpected source');
+      const image = await fetch(url, { credentials: 'include', redirect: 'error', signal: AbortSignal.timeout(15000) });
+      if (!image.ok || !image.headers.get('Content-Type')?.startsWith('image/') ||
+          Number(image.headers.get('Content-Length')) > 40 * 1024 * 1024) throw new Error('Invalid image');
+      body = await image.blob();
+      if (!body.size || body.size > 40 * 1024 * 1024) throw new Error('Invalid image size');
+    } else {
+      body = Uint8Array.from(atob(data.image), c => c.charCodeAt(0));
+    }
   } else {
     body = JSON.stringify(data);
   }

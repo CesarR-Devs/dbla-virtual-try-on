@@ -18,9 +18,13 @@ Setup installs a fresh copy of the program and then retires older copies created
 
 ## Using your existing Chrome session
 
-For ChatGPT web, open **Extension folder** in DBLA settings. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select that folder. Reload ChatGPT and open an empty chat.
+Choose **ChatGPT web** or **Gemini web** to use the Google Chrome profile where you are signed in. In DBLA settings, click **Install the Chrome extension**. Follow the instructions to load the DBLA Studio folder in Chrome. After updating DBLA, open `chrome://extensions`, reload **DBLA Studio**, accept the image host permissions if prompted and reopen the AI tab. Complete any sign-in or verification yourself in Chrome.
 
-Start a draft in DBLA. Review the prompt and attached photos in Chrome and click **Send**. Keep DBLA and the chat open while the image is generated so DBLA can save it to the job folder.
+**Single photo** — Check the draft and attached photos in Chrome, then click **Send**. Keep DBLA and the tab open. DBLA imports the generated image for comparison.
+
+**Whole series** — Put all angles for one dress in the same folder under a set. In Catalog, open that dress and choose **Generate all angles** or **Use current result and continue**. With **Automatically send each angle** checked, each new angle is submitted once when the browser confirms the draft and attachments. Uncheck it before starting to review and send each draft yourself. Each angle uses one generation. DBLA keeps the first result as a reference for later shots and shows the original and generated photo together. Use **Cancel pending angle** to stop the queue. Already submitted requests may still finish at the provider.
+
+If the AI asks you to sign in, leave a new chat open after signing in and click **Prepare again in Chrome**. Check and send this retry yourself. If the file cannot be collected or the AI returns several different images, use **Choose angle result**. Use **Continue series** to resume a stopped series. **Use as main image** selects a shot for quality checks and approval. Approval remains manual.
 
 ## For the person distributing DBLA
 

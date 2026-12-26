@@ -25,6 +25,7 @@ class AngleSeries:
             "results": [path.name for path in self.results],
             "angles": [path.name for path in self.angles],
             "waiting": self.pending is not None,
+            "pending_index": self.pending_index,
             "download_folder": str(self.pending / "descarga")
             if self.pending and self.engine in BROWSER_ENGINES else "",
             "results_folder": str(self.folder / "resultados"),

@@ -75,4 +75,7 @@ def load_settings(path: Path | None = None) -> Settings:
                     chrome_profile=Path(profile) if profile else None, custom_output=bool(raw.get("output")),
                     default_language=raw.get("language", "es"),
                     generator_fallback_order=fallback_order,
-                    chatgpt_chrome_profile=Path(raw["chatgpt_chrome_profile"]) if raw.get("chatgpt_chrome_profile") else None)
+                    # Older installations stored a separate profile automatically.
+                    # A stored path alone must not switch away from the signed-in Chrome session.
+                    chatgpt_chrome_profile=Path(raw["chatgpt_chrome_profile"])
+                    if raw.get("use_dedicated_chrome") is True and raw.get("chatgpt_chrome_profile") else None)

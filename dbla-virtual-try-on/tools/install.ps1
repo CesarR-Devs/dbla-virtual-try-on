@@ -59,7 +59,7 @@ if (!(Test-Path -LiteralPath $config)) {
     if ($ConfigFrom -and (Test-Path -LiteralPath $ConfigFrom -PathType Leaf)) {
         Copy-Item -LiteralPath $ConfigFrom -Destination $config
     } else {
-        @{inbox = $entry; output = $exitFolder; work = $workspace; generator = 'manual'; language = 'en'} |
+        @{inbox = $entry; output = $exitFolder; work = $workspace; generator = 'chatgpt_web'; language = 'en'} |
             ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
     }
 }

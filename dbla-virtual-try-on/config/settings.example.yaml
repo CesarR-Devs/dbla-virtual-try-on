@@ -12,6 +12,8 @@ inbox: "G:/My Drive/Dresses By Linda and Agnes/DBLA-Studio"
 
 # Default engine: manual | chatgpt_web | gemini_web | chrome | gemini | openai
 # You can switch engines for the current session in the review window.
+# ChatGPT web and Gemini web use the DBLA extension in regular Google Chrome.
+# A legacy chatgpt_chrome_profile path is inactive unless use_dedicated_chrome is true.
 #
 #   manual  the app writes the prompt and references into a staging folder, you run
 #           the generation yourself and drop the result back. Costs nothing, always

@@ -22,10 +22,11 @@ const openLabel = (engine) => t(`Preparar y abrir ${site(engine)}`, `Prepare and
 const swapSite = (text, engine) => engine === 'gemini_web'
   ? text.replaceAll('chatgpt.com', 'gemini.google.com/app').replaceAll('ChatGPT', 'Gemini') : text;
 const chatgptDownloads = new Map();
+const downloadSlot = (mode, key = current) => mode === 'catalog' ? 'catalog/' + key : mode;
 
 function updateDownloadFolder(mode) {
   const panel = $(`${mode}-download-folder`);
-  const pending = chatgptDownloads.get(mode);
+  const pending = chatgptDownloads.get(downloadSlot(mode));
   panel.hidden = !pending || (mode === 'catalog' && pending.key !== current);
   if (panel.hidden) return;
   const [label, address, buttons] = panel.children;
@@ -49,7 +50,7 @@ for (const mode of ['catalog', 'client', 'reference']) {
   const copy = document.createElement('button');
   copy.className = 'button compact';
   copy.onclick = async () => {
-    const pending = chatgptDownloads.get(mode);
+    const pending = chatgptDownloads.get(downloadSlot(mode));
     if (!pending) return;
     try {
       const response = await api().copy_chatgpt_prompt(pending.apiMode, pending.key);
@@ -64,7 +65,7 @@ for (const mode of ['catalog', 'client', 'reference']) {
   const copyPath = document.createElement('button');
   copyPath.className = 'button compact';
   copyPath.onclick = async () => {
-    const pending = chatgptDownloads.get(mode);
+    const pending = chatgptDownloads.get(downloadSlot(mode));
     if (!pending) return;
     try {
       const response = await api().copy_chatgpt_download_path(pending.apiMode, pending.key);
@@ -75,7 +76,7 @@ for (const mode of ['catalog', 'client', 'reference']) {
   };
   open.className = 'button compact';
   open.onclick = async () => {
-    const pending = chatgptDownloads.get(mode);
+    const pending = chatgptDownloads.get(downloadSlot(mode));
     if (!pending) return;
     try {
       const response = await api().open_chatgpt_download_folder(pending.apiMode, pending.key);
@@ -89,15 +90,15 @@ for (const mode of ['catalog', 'client', 'reference']) {
   const retry = document.createElement('button');
   retry.className = 'button compact';
   retry.onclick = async () => {
-    const pending = chatgptDownloads.get(mode);
-    if (!pending || pending.preparing) return;
+    const pending = chatgptDownloads.get(downloadSlot(mode));
+    if (!pending || pending.preparing || (mode === 'catalog' && busy)) return;
     const directory = pending.directory || pending.path.replace(/[\\/][^\\/]+$/, '');
     show(await chatgptInstructions(directory, mode, pending.key, pending.apiMode, pending.engine));
   };
   const photos = document.createElement('button');
   photos.className = 'button compact';
   photos.onclick = async () => {
-    const pending = chatgptDownloads.get(mode);
+    const pending = chatgptDownloads.get(downloadSlot(mode));
     if (!pending) return;
     try {
       const result = await api().open_chatgpt_reference_folder(pending.apiMode, pending.key);
@@ -109,7 +110,7 @@ for (const mode of ['catalog', 'client', 'reference']) {
   const copyPhotos = document.createElement('button');
   copyPhotos.className = 'button compact';
   copyPhotos.onclick = async () => {
-    const pending = chatgptDownloads.get(mode);
+    const pending = chatgptDownloads.get(downloadSlot(mode));
     if (!pending) return;
     const result = await api().copy_chatgpt_photos(pending.apiMode, pending.key);
     show(result.error || swapSite(t(`${result.count} fotos copiadas. Pégalas en ChatGPT con Ctrl+V.`,
@@ -118,29 +119,30 @@ for (const mode of ['catalog', 'client', 'reference']) {
   const floating = document.createElement('button');
   floating.className = 'button compact';
   floating.onclick = async () => {
-    const pending = chatgptDownloads.get(mode);
+    const pending = chatgptDownloads.get(downloadSlot(mode));
     if (pending) await api().show_clipboard_panel(pending.apiMode, pending.key);
   };
   buttons.append(copy, copyPath, open, retry, photos, copyPhotos, floating);
   panel.append(document.createElement('strong'), document.createElement('code'), buttons);
 }
 
-async function chatgptInstructions(directory, mode, key = null, apiMode = mode, engine = 'chatgpt_web') {
+async function chatgptInstructions(directory, mode, key = null, apiMode = mode, engine = 'chatgpt_web', autoSend = false) {
   // %s marks a file path: swap the fixed text only, then insert the path untouched.
   const T = (es, en, path = '') => swapSite(t(es, en), engine).replaceAll('%s', () => path);
   const slash = directory.includes('\\') ? '\\' : '/';
   const download = directory + slash + 'descarga';
-  const pending = { key, path: download, apiMode, directory, engine, preparing: true };
-  chatgptDownloads.set(mode, pending);
+  const pending = { key, path: download, apiMode, directory, engine, preparing: true, autoSend };
+  chatgptDownloads.set(downloadSlot(mode, key), pending);
+  const background = mode === 'catalog' && current !== key;
   updateDownloadFolder(mode);
   const promptPath = directory + slash + 'prompt.txt';
   const refs = directory + slash + 'references';
   let copied = false;
   let draft = { opened: false, attached: 0, prepared: false };
-  ({ catalog: feedback, client: clientFeedback, reference: referenceFeedback })[mode](
+  if (!background) ({ catalog: feedback, client: clientFeedback, reference: referenceFeedback })[mode](
     T('Abriendo ChatGPT y preparando las fotos…', 'Opening ChatGPT and preparing the photos…'));
   try {
-    draft = await api().prepare_chatgpt_tab(apiMode, key);
+    draft = await api().prepare_chatgpt_tab(apiMode, key, autoSend);
     pending.automatic = draft.automatic_download;
   } catch {
     // The ordinary browser handoff is available if the connected session fails.
@@ -148,11 +150,16 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode, 
     pending.preparing = false;
     updateDownloadFolder(mode);
   }
+  if (background) return '';
   const save = pending.automatic
     ? T('Después de enviar, deja esta pestaña y DBLA abiertas. DBLA descargará la imagen y la importará para revisión.',
       'After sending, keep this tab and DBLA open. DBLA will download the image and import it for review.')
     : T('Guarda la imagen en la carpeta indicada para que DBLA la importe automáticamente.',
     'Save the image to the indicated folder and DBLA will import it automatically.');
+  if (draft.submitted) {
+    return T('Enviado a ChatGPT. Deja la pestaña y DBLA abiertas. El resultado aparecerá en el comparador.',
+      'Sent to ChatGPT. Keep this tab and DBLA open. The result will appear in the comparison view.');
+  }
   if (draft.prepared) {
     return [
       T(`El borrador tiene el prompt y ${draft.attached} fotos adjuntas. Revisa y pulsa Enviar.`,
@@ -163,7 +170,12 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode, 
     ].filter(Boolean).join(' ');
   }
   const opened = draft.opened || draft.step === 'busy';
-  if (draft.step !== 'busy' && draft.step !== 'files') {
+  if (draft.step === 'outdated') {
+    openExtensionSetup();
+    return T('Recarga DBLA Studio en chrome://extensions y vuelve a abrir ChatGPT. Pulsa Preparar de nuevo en Chrome.',
+      'Reload DBLA Studio at chrome://extensions and reopen ChatGPT. Click Prepare again in Chrome.');
+  }
+  if (draft.step !== 'busy' && draft.step !== 'files' && draft.step !== 'existing') {
     if (!draft.prompt_ready) {
       const response = await api().copy_chatgpt_prompt(apiMode, key).catch(() => null);
       copied = response && !response.error;
@@ -181,10 +193,10 @@ async function chatgptInstructions(directory, mode, key = null, apiMode = mode, 
       openExtensionSetup();
     }
     return [
-      T('Usa la ventana de ChatGPT que ya está abierta.', 'Use the ChatGPT window already open.'),
-      copied ? T('Pega el prompt con Ctrl+V.', 'Paste the prompt with Ctrl+V.') : promptPath,
-      T('Pulsa Copiar fotos y pégalas con Ctrl+V. Guarda el resultado en la carpeta indicada.',
-        'Click Copy photos and paste them with Ctrl+V. Save the result to the folder shown.'),
+      T('En tu Google Chrome habitual, inicia sesión en ChatGPT, completa cualquier verificación y deja un chat nuevo vacío.',
+        'In your usual Google Chrome window, sign in to ChatGPT, complete any verification and leave a new chat empty.'),
+      T('Con la extensión activa, pulsa Preparar de nuevo en Chrome. La serie queda en pausa.',
+        'With the extension active, click Prepare again in Chrome. Generation is paused.'),
     ].join(' ');
   }
   if (draft.step === 'verify') {
@@ -239,6 +251,8 @@ let selectedJob = null;
 let reviewingDress = false;
 let catalogSeries = {};
 let previewedSeriesAngle = null;
+let seriesFramingChanged = false;
+const automaticSeries = new Set();
 let catalogAngle = 0;
 let generator = '';
 let picking = false;
@@ -288,7 +302,7 @@ function showDressReview(show, focus = false) {
 
 function updateDressSummary() {
   const state = selectedJob?.state;
-  const waiting = chatgptDownloads.get('catalog')?.key === current || Boolean(catalogSeries.download_folder);
+  const waiting = chatgptDownloads.get(downloadSlot('catalog'))?.key === current || Boolean(catalogSeries.download_folder);
   const hasResult = Boolean(selectedJob?.result);
   const ready = state === 'NEEDS_REVIEW' || state === 'APPROVED';
   const [title, action, hint] = ready
@@ -306,10 +320,14 @@ function updateDressSummary() {
   for (const id of ['dress-continue', 'dress-finished', 'dress-reference-link', 'dress-client-link', 'dress-views-link']) {
     $(id).disabled = busy || !selectedJob;
   }
-  $('dress-review-list').hidden = !hasResult;
+  $('dress-review-list').hidden = !hasResult || previewedSeriesAngle !== null;
 }
 
 $('dress-continue').onclick = () => operate(async () => {
+  if (previewedSeriesAngle !== null || (!selectedJob?.result && catalogSeries.results?.length)) {
+    await showSeriesPair(current, previewedSeriesAngle ?? catalogSeries.results.length - 1);
+    return;
+  }
   const angle = selectedJob?.result_angle;
   if (selectedJob?.state === 'NEEDS_REVIEW' && Number.isInteger(angle) && catalogAngle !== angle) {
     const preview = await api().preview_catalog_angle(current, angle, false);
@@ -352,8 +370,9 @@ function updateActions() {
   updateDownloadFolder('catalog');
   const state = selectedJob?.state;
   const canGenerate = Boolean(state) && state !== 'NEEDS_PHOTO';
-  const reviewing = state === 'NEEDS_REVIEW' && Boolean(selectedJob?.result);
-  $('btn-generate').disabled = busy || !canGenerate;
+  const inSeries = previewedSeriesAngle !== null;
+  const reviewing = !inSeries && state === 'NEEDS_REVIEW' && Boolean(selectedJob?.result);
+  $('btn-generate').disabled = busy || !canGenerate || catalogSeries.waiting;
   updateCatalogSeriesActions(canGenerate);
   $('choose-catalog-background').disabled = busy || !canGenerate;
   $('clear-catalog-background').disabled = busy || !canGenerate;
@@ -362,34 +381,37 @@ function updateActions() {
   $('catalog-use-original').hidden = !selectedJob?.cleanup_active;
   $('catalog-clean-status').hidden = !selectedJob?.cleanup_active;
   $('catalog-clean-status').textContent = t('Se usará la copia limpia de esta foto.', 'The cleaned copy will be used for this photo.');
-  $('catalog-framing-warning').hidden = !selectedJob?.framing_changed;
+  $('catalog-framing-warning').hidden = !(inSeries ? seriesFramingChanged : selectedJob?.framing_changed);
+  $('measures').hidden = inSeries;
   $('catalog-shot').disabled = busy || !selectedJob;
   $('catalog-shot').value = selectedJob?.shot || '';
   for (const id of ['catalog-edit-details', 'catalog-clean-photo', 'catalog-use-original',
     'catalog-save-details', 'catalog-apply-cleanup']) $(id).disabled = busy || !selectedJob;
-  $('btn-import').disabled = busy || !canGenerate;
+  $('btn-import').disabled = busy || !canGenerate || catalogSeries.waiting;
   $('btn-import').hidden = !stagesFiles(generator);
   $('btn-generate').textContent = selectedJob?.result
     ? t('Regenerar imagen principal', 'Regenerate main image')
     : BROWSER.has(generator) ? openLabel(generator) : t(
       generator === 'manual' ? 'Preparar generación' : 'Generar imagen');
   $('btn-generate').classList.toggle('primary', !reviewing);
-  $('review-hint').textContent = state === 'DELIVERED'
+  $('review-hint').textContent = inSeries
+    ? t('Para revisar y entregar esta toma, úsala como imagen principal.', 'Use this angle as the main image to review and deliver it.')
+    : state === 'DELIVERED'
     ? t('La imagen aprobada está en la carpeta de salida.', 'The approved image is in the output folder.')
     : reviewing ? t('Compara encaje, silueta y cola antes de entregar.', 'Compare lace, silhouette, and train before delivering.')
       : selectedJob?.result ? '' : t('Los controles aparecerán al cargar un resultado.');
   $('review-hint').hidden = !$('review-hint').textContent;
   $('generator-hint').textContent = BROWSER.has(generator)
-    ? t(`Usa tu sesión de ${site(generator)} en el navegador. Adjunta las fotos y vuelve con la imagen descargada.`,
-        `Use your ${site(generator)} browser session. Attach your photos and return with the downloaded image.`)
+    ? t(`Deja DBLA y la pestaña de ${site(generator)} abiertas durante la generación.`,
+        `Keep DBLA and the ${site(generator)} tab open during generation.`)
     : generator === 'manual'
     ? t('Prepara el prompt y las fotos. Después elige el archivo generado.', 'Prepare the prompt and photos, then choose the generated file.')
     : generator ? t('El motor recibe el prompt y las fotos del vestido.', 'The engine receives the prompt and dress photos.') : '';
   $('generator').disabled = busy || !generator;
-  $('btn-approve').disabled = busy || !(reviewing || (state === 'APPROVED' && selectedJob.result));
+  $('btn-approve').disabled = busy || inSeries || !(reviewing || (state === 'APPROVED' && selectedJob.result));
   $('btn-approve').textContent = t(state === 'APPROVED' ? 'Reintentar entrega' : 'Aprobar y entregar');
   $('btn-reject').disabled = busy || !reviewing;
-  $('catalog-supervise').disabled = busy || !selectedJob?.result;
+  $('catalog-supervise').disabled = busy || inSeries || !selectedJob?.result;
   $('pick-skin').disabled = busy || !reviewing;
   $('btn-rescan').disabled = busy;
   $('job-filter').disabled = busy;
@@ -606,10 +628,12 @@ async function select(key) {
     for (const input of $('dress-review-list').querySelectorAll('input')) input.checked = false;
   }
   catalogSeries = series;
+  previewedSeriesAngle = null;
+  if (!sameDress) $('catalog-auto-send').checked = true;
   showDressReview(sameDress && reviewingDress);
-  const watchedDownload = chatgptDownloads.get('catalog');
-  if (series.download_folder && watchedDownload?.key !== key) {
-    chatgptDownloads.set('catalog', { key, path: series.download_folder, apiMode: 'series' });
+  const watchedDownload = chatgptDownloads.get(downloadSlot('catalog'));
+  if (series.download_folder && watchedDownload?.path !== series.download_folder) {
+    chatgptDownloads.set(downloadSlot('catalog', key), { key, path: series.download_folder, apiMode: 'series', engine: series.engine });
   }
   renderCatalogSeries();
   $('stage').hidden = !job;
@@ -666,8 +690,18 @@ function updateCatalogAngleSelection(job) {
 
 function updateCatalogSeriesActions(canGenerate) {
   $('catalog-series').hidden = !(selectedJob?.references.length > 1);
-  $('catalog-series-start').disabled = busy || !(canGenerate || selectedJob?.result);
-  $('catalog-series-restart').disabled = busy || !canGenerate;
+  const pending = catalogSeries.waiting || chatgptDownloads.get(downloadSlot('catalog'))?.key === current;
+  $('catalog-series-start').disabled = busy || pending || !(canGenerate || selectedJob?.result);
+  $('catalog-series-restart').disabled = busy || pending || !canGenerate;
+  $('catalog-auto-label').hidden = !BROWSER.has(catalogSeries.waiting ? catalogSeries.engine : generator);
+  $('catalog-auto-text').textContent = t('Enviar automáticamente cada ángulo de la serie a la IA',
+    'Automatically send each angle in the series to the AI');
+  $('catalog-auto-send').disabled = busy || Boolean(catalogSeries.waiting);
+  if (catalogSeries.waiting) $('catalog-auto-send').checked = automaticSeries.has(catalogSeries.folder);
+  $('series-review-actions').hidden = previewedSeriesAngle === null;
+  $('catalog-series-regenerate-angle').disabled = busy || pending;
+  $('catalog-series-main').disabled = busy || pending;
+  $('catalog-series-return').disabled = busy;
   for (const action of ['confirm', 'next', 'import', 'cancel', 'open-folder']) {
     $(`catalog-series-${action}`).disabled = busy;
   }
@@ -685,7 +719,10 @@ function renderCatalogSeries() {
     : t('Generar otra toma base', 'Generate a new anchor');
   $('catalog-series-restart').hidden = !hasResult && !series.total;
   $('catalog-series-confirm').textContent = t('Usar primera imagen y continuar', 'Use first image and continue');
-  $('catalog-series-next').textContent = t('Preparar siguiente ángulo', 'Prepare next angle');
+  $('catalog-series-next').textContent = t('Continuar serie', 'Continue series');
+  $('catalog-series-main').textContent = t('Usar como principal', 'Use as main image');
+  $('catalog-series-return').textContent = t('Volver a la principal', 'Back to main image');
+  $('catalog-series-regenerate-angle').textContent = t('Regenerar este ángulo', 'Regenerate this angle');
   $('catalog-series-import').textContent = t('Elegir resultado del ángulo', 'Choose angle result');
   $('catalog-series-confirm').hidden = !series.needs_anchor_confirmation;
   $('catalog-series-import').hidden = !series.waiting;
@@ -705,7 +742,10 @@ function renderCatalogSeries() {
   if (series.needs_anchor_confirmation) {
     $('catalog-series-status').textContent += t(' · Revisa la primera toma.', ' · Review the first shot.');
   }
-  if (series.waiting) $('catalog-series-status').textContent += t(' · Esperando imagen.', ' · Waiting for image.');
+  if (series.waiting) {
+    const angle = series.angles[series.pending_index ?? completed];
+    $('catalog-series-status').textContent += t(` · Esperando ${angle}`, ` · Waiting for ${angle}`);
+  }
   $('catalog-series-folder').textContent = completed ? series.results_folder : '';
   $('catalog-series-folder').hidden = !completed;
   $('catalog-series-open-folder').hidden = !completed;
@@ -717,46 +757,63 @@ function renderCatalogSeries() {
     button.type = 'button';
     button.className = 'button compact';
     button.textContent = index === 0 ? t(`Base · ${filename}`, `Anchor · ${filename}`) : filename;
-    button.onclick = () => operate(async () => {
-      const originalIndex = selectedJob.references.findIndex((path) => path.split(/[\\/]/).at(-1) === filename);
-      const [original, result, framingChanged] = await Promise.all([
-        api().preview_catalog_angle(current, originalIndex, false),
-        api().preview_catalog_series_angle(current, index),
-        api().catalog_series_framing_changed(current, index),
-      ]);
-      for (const [id, src] of [['series-source-image', original], ['series-result-image', result]]) {
-        if (src) $(id).src = src;
-        else $(id).removeAttribute('src');
-      }
-      $('series-preview-title').textContent = button.textContent;
-      $('series-framing-warning').hidden = !framingChanged;
-      previewedSeriesAngle = index;
-      const regenerate = $('catalog-series-regenerate-angle');
-      regenerate.textContent = t('Regenerar este ángulo', 'Regenerate this angle');
-      regenerate.disabled = Boolean(catalogSeries.waiting);
-      $('catalog-series-preview').showModal();
-    });
+    button.setAttribute('aria-pressed', String(index === previewedSeriesAngle));
+    button.onclick = () => operate(() => showSeriesPair(current, index));
     list.append(button);
   }
 }
 
+async function showSeriesPair(key, index) {
+  const filename = catalogSeries.angles[index];
+  const originalIndex = selectedJob.references.findIndex(path => path.split(/[\\/]/).at(-1) === filename);
+  const [original, result, changed] = await Promise.all([
+    api().preview_catalog_angle(key, originalIndex, false),
+    api().preview_catalog_series_angle(key, index),
+    api().catalog_series_framing_changed(key, index),
+  ]);
+  if (current !== key) return;
+  if (!original || !result) throw new Error(t('No se pudo mostrar el par de imágenes.', 'Unable to display the image pair.'));
+  previewedSeriesAngle = index;
+  seriesFramingChanged = changed;
+  setPicking(false);
+  $('img-original').src = original;
+  $('img-result').src = result;
+  $('result-empty').hidden = true;
+  for (const [id, label] of [['catalog-original-caption', t('Original')], ['catalog-result-caption', t('Serie', 'Series')]]) {
+    $(id).textContent = $(id).title = `${label} · ${index + 1}/${catalogSeries.total} · ${filename}`;
+  }
+  showDressReview(true);
+  renderCatalogSeries();
+  updateActions();
+}
+
+$('catalog-series-return').onclick = () => operate(() => select(current));
+$('catalog-series-main').onclick = () => operate(async () => {
+  const response = await api().use_series_as_main(current, previewedSeriesAngle);
+  if (response.error) return feedback(response.error);
+  await refresh(current);
+});
+
 async function applyCatalogSeries(key, result) {
-  while (!result.cancelled) {
+  while (current === key && !result.cancelled) {
     if (result.series) {
       catalogSeries = result.series;
       renderCatalogSeries();
     }
     if (result.error) { feedback(result.error); return; }
+    if (Number.isInteger(result.saved_index)) await showSeriesPair(key, result.saved_index);
     if (result.replaced) {
       feedback(t('Se guardó una nueva versión de este ángulo.', 'A new version of this angle was saved.'));
       return;
     }
     if (result.staged_in) {
       feedback(BROWSER.has(catalogSeries.engine)
-        ? await chatgptInstructions(result.staged_in, 'catalog', key, 'series', catalogSeries.engine)
+        ? await chatgptInstructions(result.staged_in, 'catalog', key, 'series', catalogSeries.engine,
+            automaticSeries.has(catalogSeries.folder) && catalogSeries.pending_index === catalogSeries.results.length)
         : t(`Ángulo preparado en ${result.staged_in}.`, `Angle prepared in ${result.staged_in}.`));
       return;
     }
+    if (catalogSeries.results.length === catalogSeries.total) automaticSeries.delete(catalogSeries.folder);
     if (catalogSeries.needs_anchor_confirmation || catalogSeries.waiting ||
         catalogSeries.results.length === catalogSeries.total) {
       feedback(catalogSeries.needs_anchor_confirmation
@@ -772,8 +829,9 @@ async function applyCatalogSeries(key, result) {
 $('catalog-series-cancel').onclick = () => operate(async () => {
   const result = await api().cancel_catalog_series_pending(current);
   if (result.error) { feedback(result.error); return; }
-  if (chatgptDownloads.get('catalog')?.apiMode === 'series') chatgptDownloads.delete('catalog');
+  if (chatgptDownloads.get(downloadSlot('catalog'))?.apiMode === 'series') chatgptDownloads.delete(downloadSlot('catalog'));
   catalogSeries = result.series;
+  automaticSeries.delete(catalogSeries.folder);
   renderCatalogSeries();
   feedback(t('Ángulo pendiente cancelado. Se conservaron los resultados guardados.',
     'Pending angle canceled. Saved results were kept.'));
@@ -783,7 +841,6 @@ $('catalog-series-open-folder').onclick = () => operate(async () => {
   if (result.error) feedback(result.error);
 });
 $('catalog-series-regenerate-angle').onclick = () => operate(async () => {
-  $('catalog-series-preview').close();
   feedback(t('Regenerando el ángulo…', 'Regenerating the angle…'));
   await applyCatalogSeries(current, await api().regenerate_catalog_series_angle(current, previewedSeriesAngle, generator));
 });
@@ -795,13 +852,15 @@ for (const [action, method] of [['start', 'start_catalog_series'], ['restart', '
     const key = current;
     feedback(t('Preparando la serie…', 'Preparing the series…'));
     const starting = action === 'start' || action === 'restart';
-    const response = starting ? await api()[method](key, generator, action === 'start') : await api()[method](key);
-    if (!response.cancelled) chatgptDownloads.delete('catalog');
-    if (response.reused_current) {
-      catalogSeries = response.series;
-      renderCatalogSeries();
-      await applyCatalogSeries(key, await api().confirm_catalog_series_anchor(key));
-      return;
+    const autoSend = $('catalog-auto-send').checked;
+    const response = starting ? await api()[method](key, generator, action === 'start', true) : await api()[method](key);
+    if (response.cancelled) return;
+    if (!response.error) chatgptDownloads.delete(downloadSlot('catalog'));
+    if (response.series && action !== 'import') {
+      const folder = response.series.folder;
+      if (starting && previewedSeriesAngle !== null) await select(key);
+      if (autoSend && BROWSER.has(response.series.engine)) automaticSeries.add(folder);
+      else automaticSeries.delete(folder);
     }
     await applyCatalogSeries(key, response);
   });
@@ -1055,7 +1114,7 @@ addEventListener('pointermove', (event) => {
    the garment lock are not retyped here, and cannot be forgotten. */
 $('btn-generate').onclick = () => operate(async () => {
   const key = current;
-  chatgptDownloads.delete('catalog');
+  chatgptDownloads.delete(downloadSlot('catalog'));
   feedback(t(stagesFiles(generator) ? 'Preparando archivos…' : 'Generando imagen…'));
   const result = await api().generate(key, null, generator);
   if (result.error) { feedback(result.error); return; }
@@ -1070,7 +1129,7 @@ $('btn-import').onclick = () => operate(async () => {
   const result = await api().choose_result(key);
   if (result.error) feedback(result.error);
   else if (!result.cancelled) {
-    chatgptDownloads.delete('catalog');
+    chatgptDownloads.delete(downloadSlot('catalog'));
     await refresh(key);
     feedback(t(`Archivo importado: ${result.filename}`, `Imported file: ${result.filename}`));
   }
@@ -1553,21 +1612,23 @@ $('reference-save').onclick = () => operateReference(async () => {
 });
 updateReferenceActions();
 
-setInterval(() => {
-  const mode = ['catalog', 'client', 'reference'].find((name) => !$(`${name}-view`).hidden);
-  const download = chatgptDownloads.get(mode);
-  if (!download || (mode === 'catalog' && download.key !== current) ||
-      $('settings-dialog').open || $('supervisor-dialog').open || $('reject-dialog').open) return;
+async function pollDownload(mode, download) {
+  const slot = downloadSlot(mode, download.key);
+  if (download.preparing || chatgptDownloads.get(slot) !== download) return;
+  const background = mode === 'catalog' && download.key !== current;
   const operations = {
     catalog: [operate, feedback],
     client: [operateClient, clientFeedback],
     reference: [operateReference, referenceFeedback],
   };
-  const [run, show] = operations[mode];
-  void run(async () => {
+  const [run, notify] = operations[mode];
+  const show = message => { if (!background) notify(message); };
+  await run(async () => {
     const result = await api().import_chatgpt_download(download.apiMode, download.key);
+    if (chatgptDownloads.get(slot) !== download) return;
     if (result.pending) {
-      if (result.manual && download.automatic) {
+      if (result.warning) show(result.warning);
+      if (result.manual && download.automatic !== false) {
         download.automatic = false;
         updateDownloadFolder(mode);
         show(t('La descarga automática se detuvo. Guarda la imagen en la carpeta indicada.',
@@ -1575,12 +1636,23 @@ setInterval(() => {
       }
       return;
     }
-    chatgptDownloads.delete(mode);
+    chatgptDownloads.delete(slot);
     if (result.error) { show(result.error); return; }
+    if (background) {
+      const series = result.series;
+      if (!result.replaced && automaticSeries.has(series.folder) && series.results.length < series.total) {
+        const next = await api().next_catalog_series_angle(download.key);
+        if (next.staged_in) {
+          await chatgptInstructions(next.staged_in, 'catalog', download.key, 'series', series.engine, true);
+        }
+      } else automaticSeries.delete(series.folder);
+      return;
+    }
     if (download.apiMode === 'series') {
       await applyCatalogSeries(download.key, result);
     } else if (mode === 'catalog') {
       await refresh(download.key);
+      if (current === download.key) showDressReview(true);
       show(t(`Archivo importado: ${result.filename}`, `Imported file: ${result.filename}`));
     } else if (mode === 'client') {
       clientPreview('result', result.preview);
@@ -1593,7 +1665,24 @@ setInterval(() => {
         'Compare the reference and save it if it matches the dress.'));
     }
   });
-}, 2500);
+}
+
+async function checkDownloads() {
+  const mode = ['catalog', 'client', 'reference'].find(name => !$(name + '-view').hidden);
+  const visible = chatgptDownloads.get(downloadSlot(mode));
+  if (visible) await pollDownload(mode, visible);
+  // Keep a batch moving when the operator reviews a different dress.
+  for (const download of [...chatgptDownloads.values()]) {
+    if (download !== visible && download.apiMode === 'series' && download.autoSend) {
+      await pollDownload('catalog', download);
+    }
+  }
+}
+
+// The bridge signals a fully written photo. Keep polling for manual files,
+// busy windows and downloads that finished while the studio was restarting.
+window.addEventListener('dbla-download', () => void checkDownloads());
+setInterval(checkDownloads, 2500);
 
 const engineLabels = {
   manual: 'Manual', chatgpt_web: 'ChatGPT web', gemini_web: 'Gemini web', chrome: 'Gemini (Chrome automático)',
@@ -1616,10 +1705,8 @@ function applyPreferences(settings) {
     $(`workspace-pick-${field}`).textContent = t('Elegir carpeta', 'Choose folder');
   }
   $('workspace-save-folders').textContent = t('Guardar carpetas', 'Save folders');
-  $('connect-chrome').textContent = t('Abrir Chrome conectado', 'Open connected Chrome');
-  $('extension-folder').textContent = t('Carpeta de la extensión', 'Extension folder');
   $('workspace-update-title').textContent = t('Actualizaciones', 'Updates');
-  $('connect-chrome').textContent = t('Abrir Chrome conectado', 'Open connected Chrome');
+  $('connect-chrome').textContent = t('Abrir mi Google Chrome', 'Open my Google Chrome');
   $('extension-folder').textContent = t('Instalar la extensión de Chrome', 'Install the Chrome extension');
   $('workspace-version').textContent = t(`Versión ${settings.version}`, `Version ${settings.version}`);
   $('workspace-update').textContent = t('Actualizar DBLA', 'Update DBLA');
@@ -1659,9 +1746,12 @@ $('workspace-save-folders').onclick = () => changePreferences(async () => {
   const result = await api().save_workspace_folders($('workspace-inbox').value, $('workspace-output').value);
   if (!result.error) {
     current = null;
+    automaticSeries.clear();
+    for (const slot of chatgptDownloads.keys()) {
+      if (slot.startsWith('catalog/')) chatgptDownloads.delete(slot);
+    }
     thumbnails.clear();
     angleThumbnails.clear();
-    chatgptDownloads.delete('catalog');
     await refresh();
     $('retry-catalog-scan').hidden = true;
     studioStatus('ready', t('Listo'));
@@ -1674,14 +1764,9 @@ $('connect-chrome').onclick = async () => {
   button.disabled = true;
   status.textContent = t('Conectando…', 'Connecting…');
   try {
-    const result = await api().connect_chrome();
-    status.textContent = ({
-      ready: t('Chrome conectado.', 'Chrome connected.'),
-      verify: t('Verificación pendiente. Puedes usar la extensión en tu Chrome habitual.',
-        'Verification pending. You can use the extension in your usual Chrome window.'),
-      signin: t('Inicia sesión en Chrome.', 'Sign in to Chrome.'),
-      occupied: t('Revisa el borrador abierto.', 'Check your open draft.'),
-    })[result.step] || t('No se pudo conectar.', 'Could not connect.');
+    const result = await api().extension_open_site(generator === 'gemini_web' ? 'gemini' : 'chatgpt');
+    status.textContent = result.error || t('Inicia sesión y deja un chat nuevo abierto en Google Chrome.',
+      'Sign in and leave a new chat open in Google Chrome.');
   } catch {
     status.textContent = t('No se pudo conectar.', 'Could not connect.');
   } finally {

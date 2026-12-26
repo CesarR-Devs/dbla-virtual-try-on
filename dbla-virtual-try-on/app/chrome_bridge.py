@@ -22,18 +22,19 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 
 
 MANIFEST = {
-    "manifest_version": 3, "name": "DBLA Studio", "version": "1.0.0",
+    "manifest_version": 3, "name": "DBLA Studio", "version": "1.1.1",
     "description": "Prepare a DBLA draft in ChatGPT or Gemini and save the generated image for review.",
     "background": {"service_worker": "worker.js"},
-    "host_permissions": ["http://127.0.0.1/*"],
-    "content_scripts": [{"matches": ["https://chatgpt.com/*"], "js": ["composer.js"]},
-                        {"matches": ["https://gemini.google.com/*"], "js": ["gemini.js"]}],
+    "host_permissions": ["http://127.0.0.1/*", "https://*.oaiusercontent.com/*",
+                         "https://*.googleusercontent.com/*"],
+    "content_scripts": [{"matches": ["https://chatgpt.com/*"], "js": ["result.js", "composer.js"]},
+                        {"matches": ["https://gemini.google.com/*"], "js": ["result.js", "gemini.js"]}],
 }
 
 
 def build_stamp() -> str:
     digest = hashlib.sha256()
-    for name in ("dbla-worker.js", "dbla-composer.js", "dbla-gemini-composer.js"):
+    for name in ("dbla-worker.js", "dbla-result.js", "dbla-composer.js", "dbla-gemini-composer.js"):
         digest.update((WEB / name).read_bytes())
     digest.update(json.dumps(MANIFEST, indent=2).encode("utf-8"))
     return digest.hexdigest()[:12]
@@ -51,6 +52,7 @@ def install_files(folder: Path) -> str:
     worker = (WEB / "dbla-worker.js").read_text(encoding="utf-8")
     worker = worker.replace("__DBLA_KEY__", token).replace("__DBLA_BUILD__", build_stamp())
     (folder / "worker.js").write_text(worker, encoding="utf-8")
+    (folder / "result.js").write_bytes((WEB / "dbla-result.js").read_bytes())
     (folder / "composer.js").write_bytes((WEB / "dbla-composer.js").read_bytes())
     (folder / "gemini.js").write_bytes((WEB / "dbla-gemini-composer.js").read_bytes())
     return token
@@ -65,12 +67,15 @@ class Draft:
     count: int = 0
     claimed: bool = False
     site: str = "chatgpt"
+    auto_send: bool = False
+    submitted: bool = False
 
 
 class ChromeBridge:
     def __init__(self):
         self.lock = threading.Lock()
         self.jobs = {}
+        self.on_download = None
         self.last_seen = {}  # site -> time.monotonic()
         self.build = build_stamp()
         self.seen_build = None  # build sent by the extension worker; "" for old workers
@@ -81,17 +86,26 @@ class ChromeBridge:
         self.server.bridge = self
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
-    def prepare(self, folder):
+    def cancel(self, folder):
+        with self.lock:
+            for key, job in list(self.jobs.items()):
+                if job.folder == folder:
+                    del self.jobs[key]
+                    job.ready.set()
+
+    def prepare(self, folder, *, auto_send=False):
         site = (folder / "site.txt").read_text(encoding="utf-8").strip().lower() \
             if (folder / "site.txt").exists() else "chatgpt"
         if site != "gemini":
             site = "chatgpt"
         if time.monotonic() - self.last_seen.get(site, float("-inf")) > 5:
             return None
+        if self.seen_build is not None and self.seen_build != self.build:
+            return {"opened": True, "step": "outdated", "prepared": False}
         files = sorted(p for p in (folder / "references").iterdir() if p.suffix.lower() in {".jpg", ".png"})
         if not files:
             return None
-        draft = Draft(folder, files, site=site)
+        draft = Draft(folder, files, site=site, auto_send=auto_send)
         job_id = secrets.token_hex(16)
         with self.lock:
             if any(job.folder == folder and not job.ready.is_set() for job in self.jobs.values()):
@@ -106,13 +120,13 @@ class ChromeBridge:
                 if not draft.claimed:
                     self.jobs.pop(job_id, None)
                     return None
-            draft.ready.wait(45)
+            draft.ready.wait(75)
         success = draft.count == len(files)
         if not success:
             with self.lock:
                 self.jobs.pop(job_id, None)
         return dict(opened=True, extension=True, prepared=success, prompt_ready=success, attached=draft.count,
-                    automatic_download=success, step="ready" if success else "extension")
+                    automatic_download=success, submitted=draft.submitted, step="ready" if success else "extension")
 
     def handle(self, route, data):
         now = time.monotonic()
@@ -125,7 +139,7 @@ class ChromeBridge:
                     if not job.claimed and job.site == site:
                         job.claimed = True
                         return {"id": key, "prompt": (job.folder / "prompt.txt").read_text(encoding="utf-8"),
-                                "names": [p.name for p in job.files]}
+                                "names": [p.name for p in job.files], "autoSend": job.auto_send}
                 return {}
             job = self.jobs.get(data.get("id"))
             if not job or not job.claimed:
@@ -139,6 +153,8 @@ class ChromeBridge:
                 return {"bytes": b64encode(job.files[index].read_bytes()).decode("ascii")}
             if route == "/ready":
                 job.count = data["count"]
+                job.submitted = job.auto_send and data.get("submitted") is True
+                job.expires = now + 1860
                 job.ready.set()
                 return {}
             directory = job.folder / "descarga"
@@ -155,7 +171,11 @@ class ChromeBridge:
             else:
                 return {"error": "request"}
             del self.jobs[data["id"]]
-            return {"saved": route == "/result"}
+        # The validated file is now visible. Do not hold the bridge lock while
+        # the window imports it or asks Chrome for the next angle.
+        if self.on_download:
+            threading.Thread(target=self.on_download, daemon=True, name="DBLA download notification").start()
+        return {"saved": route == "/result"}
 
 
 class Handler(BaseHTTPRequestHandler):

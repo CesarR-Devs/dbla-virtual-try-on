@@ -19,3 +19,12 @@ def test_output_is_the_aprobadas_subfolder_of_the_inbox(tmp_path):
 def test_missing_settings_file_is_an_error_naming_the_example(tmp_path):
     with pytest.raises(FileNotFoundError, match="settings.example.yaml"):
         load_settings(tmp_path / "nope.yaml")
+
+
+def test_existing_profile_path_does_not_open_a_separate_browser(tmp_path):
+    cfg = tmp_path / "settings.yaml"
+    legacy = f'inbox: inbox\nchatgpt_chrome_profile: "{tmp_path.as_posix()}"\n'
+    cfg.write_text(legacy, encoding="utf-8")
+    assert load_settings(cfg).chatgpt_chrome_profile is None
+    cfg.write_text(legacy + "use_dedicated_chrome: true\n", encoding="utf-8")
+    assert load_settings(cfg).chatgpt_chrome_profile == tmp_path

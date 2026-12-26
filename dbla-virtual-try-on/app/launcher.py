@@ -78,6 +78,7 @@ def _load_studio(window, config, startup_ready):
         api = Api(load_settings(config), scan_on_start=False)
         try:
             bridge.start()
+            bridge.on_download = lambda: window.run_js("window.dispatchEvent(new Event('dbla-download'))")
         except (OSError, ValueError):
             # A second studio window can still use the dedicated Chrome or clipboard.
             pass

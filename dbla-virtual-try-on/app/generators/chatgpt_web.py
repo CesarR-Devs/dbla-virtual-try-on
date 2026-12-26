@@ -1,4 +1,4 @@
-"""Prepare a ChatGPT draft in the operator's dedicated Chrome profile."""
+"""Use the operator's regular Google Chrome session for ChatGPT and Gemini."""
 import hashlib
 import json
 import re
@@ -118,47 +118,48 @@ def open_connected_chrome(profile: Path | None) -> dict:
         return {"step": "connection"}
 
 
-def _fill_gemini_draft(staging: Path, result: dict) -> dict:
-    """Extension only: if it is not polling, open Gemini and wait for its claim. Never Playwright."""
+def _extension_draft(staging: Path, result: dict, site: str, auto_send: bool,
+                     dedicated: bool = False) -> dict | None:
+    """After a completed turn the extension can claim only in a fresh chat."""
+    url = GEMINI_URL if site == "gemini" else CHATGPT_URL
+    options = {"auto_send": True} if auto_send else {}
     try:
-        if extension := bridge.prepare(staging):
+        if extension := bridge.prepare(staging, **options):
             return extension
+        if dedicated and site == "chatgpt" and site not in bridge.last_seen:
+            return None  # Only an explicitly configured separate Google Chrome profile.
         chrome = chrome_path()
         try:
             if not chrome:
                 raise OSError("no Chrome")
-            subprocess.Popen([str(chrome), GEMINI_URL])
+            subprocess.Popen([str(chrome), url])
         except OSError:
             try:
-                webbrowser.open_new_tab(GEMINI_URL)
+                webbrowser.open_new_tab(url)
             except (OSError, webbrowser.Error):
                 return {**result, "step": "existing"}
         deadline = time.monotonic() + GEMINI_WAIT
         while time.monotonic() < deadline:
             seen = getattr(bridge, "last_seen", {})
-            seen = seen.get("gemini", float("-inf")) if isinstance(seen, dict) else float("-inf")
+            seen = seen.get(site, float("-inf")) if isinstance(seen, dict) else float("-inf")
             if time.monotonic() - seen <= 5:
-                if extension := bridge.prepare(staging):
+                if extension := bridge.prepare(staging, **options):
                     return extension
-                break
             time.sleep(0.25)
     except OSError:
         return {**result, "step": "existing"}
     return {**result, "opened": True, "step": "existing"}
 
 
-def fill_chatgpt_draft(staging: Path, profile: Path | None = None) -> dict:
-    """Prepare, but never submit, a draft. Report the step and confirmed photos."""
+def fill_chatgpt_draft(staging: Path, profile: Path | None = None, *, auto_send=False) -> dict:
+    """Prepare a draft. Only newly staged angles of an explicit batch may auto-send."""
     result = dict(opened=False, attached=0, prepared=False, prompt_ready=False, medium=False, step="files")
+    site = "chatgpt"
     with suppress(OSError):
         if (staging / "site.txt").read_text(encoding="utf-8").strip().lower() == "gemini":
-            return _fill_gemini_draft(staging, result)
-    try:
-        extension = bridge.prepare(staging)
-        if extension:
-            return extension
-    except OSError:
-        return result
+            site = "gemini"
+    if extension := _extension_draft(staging, result, site, auto_send, dedicated=profile is not None):
+        return extension
     try:
         from playwright.sync_api import Error, sync_playwright
     except ImportError:
@@ -193,7 +194,7 @@ def fill_chatgpt_draft(staging: Path, profile: Path | None = None) -> dict:
                     page.bring_to_front()
                     return {**result, "step": state}
             if page is None:
-                if focus_chatgpt_window():
+                if not auto_send and focus_chatgpt_window():
                     return {**result, "step": "existing"}
                 page = next((item for item in context.pages if item.url == "about:blank"), None) or context.new_page()
                 page.goto(CHATGPT_URL, wait_until="domcontentloaded", timeout=20000)
@@ -232,6 +233,11 @@ def fill_chatgpt_draft(staging: Path, profile: Path | None = None) -> dict:
                 Thread(target=watch_result, args=(port, target, token, prompt, directory),
                        name="DBLA ChatGPT download", daemon=True).start()
                 result["automatic_download"] = True
+                if auto_send and not existing and result["prepared"] and _existing_draft_is_ready(page, prompt, files):
+                    button = page.locator(SEND).and_(page.locator(ENABLED_BUTTON)).filter(visible=True)
+                    if button.count() == 1 and urlparse(page.url).path == "/":
+                        button.click(timeout=3000)
+                        result["submitted"] = True
     except (Error, IndexError, OSError, ValueError):
         if not result["prompt_ready"] and focus_chatgpt_window():
             return {**result, "opened": True, "step": "existing"}
@@ -282,7 +288,8 @@ def _existing_draft_is_ready(page, prompt, files):
     if not composer.count():
         return False
     current = composer.evaluate("node => node.value ?? node.innerText", timeout=2000)
-    if current.strip().replace("\r\n", "\n") != prompt.strip().replace("\r\n", "\n"):
+    # Contenteditable paragraph breaks and Windows line endings render differently.
+    if current.split() != prompt.split():
         return False
     form = page.locator("form").filter(has=page.locator(COMPOSER)).last
     send = page.locator(SEND).and_(page.locator(ENABLED_BUTTON)).filter(visible=True)
