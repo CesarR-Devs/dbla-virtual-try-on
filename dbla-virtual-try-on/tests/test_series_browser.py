@@ -29,6 +29,10 @@ FAKE_SITE = r"""
 const gemini = location.hostname === 'gemini.google.com';
 const box = document.querySelector('[role=textbox]');
 const button = document.querySelector('button');
+if (!gemini) {
+  button.removeAttribute('data-testid');
+  button.setAttribute('aria-label', ANGLE === 2 ? 'Enviar' : 'Send');
+}
 document.querySelector("input").onchange = event => {
   const img = new Image();
   img.src = URL.createObjectURL(event.target.files[0]);
@@ -53,6 +57,13 @@ button.onclick = () => {
   response.dataset.messageAuthorRole = 'assistant';
   document.body.replaceChildren(user, response);
   history.pushState({}, '', gemini ? '/app/job' : '/c/job');
+  if (!gemini) {
+    const form = document.createElement('form');
+    form.innerHTML = '<button aria-label="Stop">Stop</button>';
+    document.body.append(form);
+    setTimeout(() => history.replaceState({}, '', '/c/final'), 550);
+    setTimeout(() => form.remove(), 1050);
+  }
   const canvas = document.createElement('canvas');
   canvas.width = 300 + ANGLE;
   canvas.height = 480;
@@ -300,3 +311,63 @@ def test_series_recovers_after_incomplete_download_and_cancel(tree, monkeypatch)
     assert job["primary_index"] == job["result_angle"] == 1
     with Image.open(job["result"]) as image:
         assert image.getpixel((0, 0)) == (0, 128, 0)
+
+
+def test_pickup_from_a_completed_chat_without_resubmitting(tree, monkeypatch):
+    pw = pytest.importorskip("playwright.sync_api")
+    if not chrome_path():
+        pytest.skip("Google Chrome not installed")
+    api = Api(tree.settings)
+    monkeypatch.setattr(Api, "available_generators", lambda _: ["chatgpt_web"])
+    bridge = chrome_bridge.ChromeBridge()
+    monkeypatch.setattr(chrome_bridge, "bridge", bridge)
+    folder = Path(api.start_catalog_series(KEY, "chatgpt_web", False, True)["staged_in"])
+    prompt = (folder / "prompt.txt").read_text(encoding="utf-8")
+    launches = []
+    monkeypatch.setattr(api, "_open_in_chrome", lambda url: launches.append(url) or {"opened": True})
+    url = "https://chatgpt.com/c/test-123"
+    assert api.recover_catalog_chat(KEY, url + "?other")["error"] and not launches
+    assert api.recover_catalog_chat(KEY, url)["opened"]
+    assert launches == [url + "#dbla-recover"]
+    with pw.sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=str(chrome_path()), headless=True)
+        page = browser.new_page()
+        page.route("**/*", lambda route: route.fulfill(content_type="text/html", body="""
+            <main><div role="region" aria-label="Conversation"><h4>You said:You</h4><p></p>
+            <button data-testid="generated-image-preview"><img alt="Generated image 1"></button>
+            <form><button aria-label="Stop">Stop</button></form></div></main>"""))
+        page.goto(launches[0])
+        page.add_script_tag(path=WEB / "dbla-result.js")
+        page.evaluate("""async prompt => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 320;
+            const img = document.querySelector('img');
+            img.src = URL.createObjectURL(await new Promise(resolve => canvas.toBlob(resolve)));
+            await img.decode();
+            document.querySelector('p').textContent = prompt;
+        }""", prompt)
+        detect = "prompt => dblaResultSource({site:'chatgpt', prompt, recover:true})"
+        assert not page.evaluate(detect, prompt)
+        page.locator("form").evaluate("form => form.remove()")
+        assert not page.evaluate(detect, prompt + "other angle")
+        assert page.evaluate(detect, prompt).startswith("blob:")
+        calls = []
+
+        def transport(message):
+            action = message.pop("action")
+            calls.append(action)
+            message.update(site="chatgpt", path="/c/test-123")
+            if action == "result":
+                message["image"] = base64.b64decode(message["image"])
+            return bridge.handle("/" + action, message)
+
+        page.expose_function("transport", transport)
+        page.evaluate("window.chrome.runtime = {id:'test',sendMessage:window.transport}")
+        page.add_script_tag(path=WEB / "dbla-composer.js")
+        for _ in range(50):
+            if (folder / "descarga" / "ChatGPT.png").exists():
+                break
+            page.wait_for_timeout(100)
+        assert calls == ["recover", "result"]
+        assert api.import_chatgpt_download("series", KEY)["saved_index"] == 0
+        browser.close()

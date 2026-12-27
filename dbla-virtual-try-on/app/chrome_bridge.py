@@ -22,7 +22,7 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 
 
 MANIFEST = {
-    "manifest_version": 3, "name": "DBLA Studio", "version": "1.1.1",
+    "manifest_version": 3, "name": "DBLA Studio", "version": "1.1.2",
     "description": "Prepare a DBLA draft in ChatGPT or Gemini and save the generated image for review.",
     "background": {"service_worker": "worker.js"},
     "host_permissions": ["http://127.0.0.1/*", "https://*.oaiusercontent.com/*",
@@ -69,6 +69,13 @@ class Draft:
     site: str = "chatgpt"
     auto_send: bool = False
     submitted: bool = False
+    recovery_path: str = ""
+
+
+class _BridgeServer(ThreadingHTTPServer):
+    # Windows can bind two HTTPServer instances to one port with SO_REUSEADDR.
+    # During an upgrade the original process must finish before the new one listens.
+    allow_reuse_address = os.name != "nt"
 
 
 class ChromeBridge:
@@ -82,7 +89,10 @@ class ChromeBridge:
 
     def start(self):
         self.token = install_files(EXTENSION)
-        self.server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        self.listen()
+
+    def listen(self):
+        self.server = _BridgeServer(("127.0.0.1", PORT), Handler)
         self.server.bridge = self
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
@@ -128,15 +138,40 @@ class ChromeBridge:
         return dict(opened=True, extension=True, prepared=success, prompt_ready=success, attached=draft.count,
                     automatic_download=success, submitted=draft.submitted, step="ready" if success else "extension")
 
+    def recover(self, folder: Path, path: str):
+        """Arm a single read-only pickup. Never hand it to the composer."""
+        with self.lock:
+            if _has_image(folder / "descarga"):
+                return False
+            for key, old in list(self.jobs.items()):
+                if old.folder == folder:
+                    if not old.ready.is_set() and not old.recovery_path:
+                        return False
+                    self.jobs.pop(key)
+            (folder / "descarga" / ".manual").unlink(missing_ok=True)
+            self.jobs[secrets.token_hex(16)] = Draft(
+                folder, [], recovery_path=path, expires=time.monotonic() + 90)
+            return True
+
     def handle(self, route, data):
         now = time.monotonic()
         with self.lock:
             self.jobs = {key: job for key, job in self.jobs.items() if job.expires > now}
+            if route == "/recover":
+                for key, job in self.jobs.items():
+                    if (job.recovery_path and not job.claimed and data.get("site") == "chatgpt"
+                            and data.get("path") == job.recovery_path):
+                        prompt = (job.folder / "prompt.txt").read_text(encoding="utf-8")
+                        job.claimed = True
+                        job.expires = now + 150
+                        job.ready.set()
+                        return {"id": key, "prompt": prompt, "recover": True}
+                return {}
             if route == "/claim":
                 site = data.get("site", "chatgpt")
                 self.last_seen[site] = now
                 for key, job in self.jobs.items():
-                    if not job.claimed and job.site == site:
+                    if not job.recovery_path and not job.claimed and job.site == site:
                         job.claimed = True
                         return {"id": key, "prompt": (job.folder / "prompt.txt").read_text(encoding="utf-8"),
                                 "names": [p.name for p in job.files], "autoSend": job.auto_send}

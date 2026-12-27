@@ -54,7 +54,11 @@
           const scope = fresh?.closest('form');
           if (location.pathname !== '/' || !scope || normalize(fresh.innerText) !== normalize(job.prompt) ||
               [...scope.querySelectorAll('img')].filter(visible).length !== job.names.length) return null;
-          return scope.querySelector('button[data-testid="send-button"], button[aria-label="Send prompt"], button[aria-label="Enviar mensaje"]');
+          const buttons = [...scope.querySelectorAll(
+            'button[data-testid="send-button"], button[aria-label="Send prompt" i], button[aria-label="Enviar mensaje" i], ' +
+            'button[aria-label="Send" i], button[aria-label="Enviar" i]'
+          )].filter(visible);
+          return buttons.length === 1 ? buttons[0] : null;
         });
         return;
       }
@@ -65,6 +69,11 @@
   async function poll() {
     let job;
     try {
+      if (location.hash === '#dbla-recover' && location.pathname.startsWith('/c/')) {
+        job = await send('recover');
+        if (job.id) await dblaWatchResult(job, 'chatgpt', send);
+        return;
+      }
       if (!emptyEditor()) return;
       job = await send('claim');
       if (!job.id) return;
@@ -73,7 +82,7 @@
     } catch {
       if (job?.id) await send('manual', { id: job.id }).catch(() => {});
     } finally {
-      if (chrome.runtime?.id) setTimeout(poll, 1200);
+      if (chrome.runtime?.id && location.hash !== '#dbla-recover') setTimeout(poll, 1200);
     }
   }
   poll();

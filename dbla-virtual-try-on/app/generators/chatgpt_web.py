@@ -43,7 +43,11 @@ MEDIUM = re.compile(r"\b(?:medium|medio)\b", re.I)
 PREPARE_LOCK = Lock()
 
 
-SEND = "button[data-testid='send-button'], button#composer-submit-button, button[aria-label='Send prompt'], button[aria-label='Enviar mensaje']"
+SEND = (
+    "button[data-testid='send-button'], button#composer-submit-button, "
+    "button[aria-label='Send prompt' i], button[aria-label='Enviar mensaje' i], "
+    "button[aria-label='Send' i], button[aria-label='Enviar' i]"
+)
 ENABLED_BUTTON = "button:enabled:not([aria-disabled='true'])"
 PREVIEWS = "img[src^='blob:'], img[src^='data:image/']"
 

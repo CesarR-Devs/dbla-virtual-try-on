@@ -15,6 +15,7 @@ if __name__ == "__main__":  # Keep existing shortcuts on the lightweight path.
 import json
 from hashlib import sha256
 import os
+import re
 import shutil
 import subprocess
 import webbrowser
@@ -1236,6 +1237,19 @@ class Api(DressViewsApi, HubApi):
 
         panel.events.closed += closed
         return {"opened": True}
+
+    def recover_catalog_chat(self, key: str, url: str) -> dict:
+        from app.chrome_bridge import bridge
+        match = re.fullmatch(r"https://chatgpt\.com(/c/[a-zA-Z0-9_-]{6,128})/?", url.strip())
+        if not match:
+            return {"error": "Usa el enlace privado del chat. / Use the original chat URL (https://chatgpt.com/c/…)."}
+        run = self._get_catalog_series(key)
+        if not run or run.engine != "chatgpt_web" or not run.pending or not bridge.recover(run.pending, match[1]):
+            return {"error": "Revisa el ángulo pendiente. / Check the pending angle."}
+        result = self._open_in_chrome(url.strip().rstrip("/") + "#dbla-recover")
+        if result.get("error"):
+            bridge.cancel(run.pending)
+        return result
 
     def prepare_chatgpt_tab(self, mode: str, key: str | None = None, auto_send: bool = False) -> dict:
         directory = self._chatgpt_download_folder(mode, key)

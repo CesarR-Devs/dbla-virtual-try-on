@@ -1,10 +1,12 @@
 """Open the Windows studio before loading the catalog and image tools."""
 
 import argparse
+import errno
 import json
 import os
 import tempfile
 import time
+import threading
 import traceback
 from pathlib import Path
 
@@ -60,6 +62,30 @@ def _bind_api(window, api):
                     if not name.startswith("_") and callable(getattr(api, name))))
 
 
+def _connect_chrome(window, bridge, updating):
+    """An update opens the new window before the previous process releases its port."""
+    bridge.on_download = lambda: window.run_js("window.dispatchEvent(new Event('dbla-download'))")
+    try:
+        bridge.start()
+    except OSError as error:
+        if not updating or error.errno != errno.EADDRINUSE:
+            return
+
+        def reconnect():
+            deadline = time.monotonic() + 120
+            while time.monotonic() < deadline and not window.events.closed.wait(timeout=1):
+                try:
+                    bridge.listen()
+                    return
+                except OSError as exc:
+                    if exc.errno != errno.EADDRINUSE:
+                        return
+
+        threading.Thread(target=reconnect, name="DBLA Chrome reconnect", daemon=True).start()
+    except ValueError:
+        return
+
+
 def _load_studio(window, config, startup_ready):
     try:
         deadline = time.monotonic() + 20
@@ -76,12 +102,7 @@ def _load_studio(window, config, startup_ready):
         from app.chrome_bridge import bridge
 
         api = Api(load_settings(config), scan_on_start=False)
-        try:
-            bridge.start()
-            bridge.on_download = lambda: window.run_js("window.dispatchEvent(new Event('dbla-download'))")
-        except (OSError, ValueError):
-            # A second studio window can still use the dedicated Chrome or clipboard.
-            pass
+        _connect_chrome(window, bridge, startup_ready is not None)
         api._config_path = config
         window.events.closed += api._close_clipboard_panel
         if window.events.closed.is_set():

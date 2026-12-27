@@ -702,7 +702,7 @@ function updateCatalogSeriesActions(canGenerate) {
   $('catalog-series-regenerate-angle').disabled = busy || pending;
   $('catalog-series-main').disabled = busy || pending;
   $('catalog-series-return').disabled = busy;
-  for (const action of ['confirm', 'next', 'import', 'cancel', 'open-folder']) {
+  for (const action of ['confirm', 'next', 'import', 'cancel', 'open-folder', 'recover']) {
     $(`catalog-series-${action}`).disabled = busy;
   }
 }
@@ -726,6 +726,17 @@ function renderCatalogSeries() {
   $('catalog-series-import').textContent = t('Elegir resultado del ángulo', 'Choose angle result');
   $('catalog-series-confirm').hidden = !series.needs_anchor_confirmation;
   $('catalog-series-import').hidden = !series.waiting;
+  const recovery = $('catalog-recovery');
+  recovery.hidden = !series.waiting || series.engine !== 'chatgpt_web';
+  if (recovery.dataset.folder !== series.download_folder) {
+    recovery.dataset.folder = series.download_folder || '';
+    recovery.open = false;
+    $('catalog-chat-url').value = '';
+    $('catalog-recover-auto').checked = automaticSeries.has(series.folder);
+  }
+  $('catalog-recovery-label').textContent = t('Recuperar imagen con enlace de ChatGPT', 'Recover image from ChatGPT link');
+  $('catalog-recover-auto-label').textContent = t('Enviar automáticamente los ángulos restantes', 'Automatically send remaining angles');
+  $('catalog-series-recover').textContent = t('Recuperar sin regenerar', 'Recover without regenerating');
   $('catalog-series-cancel').textContent = t('Cancelar ángulo pendiente', 'Cancel pending angle');
   $('catalog-series-cancel').hidden = !series.waiting;
   $('catalog-series-open-folder').textContent = t('Abrir carpeta de resultados', 'Open results folder');
@@ -825,6 +836,21 @@ async function applyCatalogSeries(key, result) {
     result = await api().next_catalog_series_angle(key);
   }
 }
+
+$('catalog-series-recover').onclick = () => operate(async () => {
+  const pending = chatgptDownloads.get(downloadSlot('catalog'));
+  if (!pending || pending.apiMode !== 'series' || pending.preparing) return;
+  const auto = $('catalog-recover-auto').checked;
+  const result = await api().recover_catalog_chat(current, $('catalog-chat-url').value);
+  if (result.error) return feedback(result.error);
+  pending.automatic = true;
+  pending.autoSend = auto;
+  pending.recoveryDeadline = Date.now() + 125000;
+  if (auto) automaticSeries.add(catalogSeries.folder);
+  else automaticSeries.delete(catalogSeries.folder);
+  updateDownloadFolder('catalog');
+  feedback(t('Comprobando el pedido y la imagen de ChatGPT…', 'Checking the ChatGPT request and image…'));
+});
 
 $('catalog-series-cancel').onclick = () => operate(async () => {
   const result = await api().cancel_catalog_series_pending(current);
@@ -1628,7 +1654,13 @@ async function pollDownload(mode, download) {
     if (chatgptDownloads.get(slot) !== download) return;
     if (result.pending) {
       if (result.warning) show(result.warning);
-      if (result.manual && download.automatic !== false) {
+      if (download.recoveryDeadline && (result.manual || Date.now() >= download.recoveryDeadline)) {
+        delete download.recoveryDeadline;
+        download.automatic = false;
+        updateDownloadFolder(mode);
+        show(t('No se recuperó la imagen. Verifica el enlace del pedido original y la extensión de Chrome.',
+          'Image not recovered. Check the original conversation link and the Chrome extension.'));
+      } else if (result.manual && download.automatic !== false) {
         download.automatic = false;
         updateDownloadFolder(mode);
         show(t('La descarga automática se detuvo. Guarda la imagen en la carpeta indicada.',

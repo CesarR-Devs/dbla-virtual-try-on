@@ -87,7 +87,8 @@ def _wait_for_result(page, token: str, prompt: str, directory: Path) -> bool:
     script = (Path(__file__).resolve().parents[2] / "web/dbla-result.js").read_text(encoding="utf-8")
     detect = "prompt => {\n" + script + "\nreturn dblaResultSource({site:'chatgpt', prompt}); }"
     deadline = time.monotonic() + 1800
-    conversation = previous = None
+    conversation = previous = candidate = None
+    since = 0.0
     failures = 0
     while time.monotonic() < deadline:
         if _has_image(directory):
@@ -98,6 +99,11 @@ def _wait_for_result(page, token: str, prompt: str, directory: Path) -> bool:
         if conversation and conversation != url.path:
             return False
         if url.path.startswith("/c/"):
+            if candidate != url.path:
+                candidate, since = url.path, time.monotonic()
+            if time.monotonic() - since < 2.5:
+                page.wait_for_timeout(300)
+                continue
             conversation = url.path
             source = page.evaluate(detect, prompt)
             if source and source == previous:

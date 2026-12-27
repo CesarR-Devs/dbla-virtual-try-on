@@ -242,6 +242,11 @@ h1 { font: 400 clamp(22px, 2.5vw, 32px)/1.15 Georgia, serif; overflow-wrap: anyw
 .feedback { margin-top: 10px; padding: 9px; background: var(--accent-soft); border-radius: 6px; font-size: 12px; overflow-wrap: anywhere; }
 .download-folder { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
 .download-folder code { display: block; margin: 4px 0 7px; font-size: 11px; overflow-wrap: anywhere; user-select: all; }
+#catalog-series-status, #catalog-series-results button { overflow-wrap: anywhere; white-space: normal; }
+#catalog-recovery summary { cursor: pointer; }
+#catalog-recovery { margin-top: 8px; }
+#catalog-chat-url { box-sizing: border-box; display: block; width: 100%; margin: 6px 0; }
+#catalog-recovery label { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 6px; }
 .download-actions { display: flex; flex-wrap: wrap; gap: 5px; }
 .reference-filename { overflow-wrap: anywhere; }
 .series-preview { width: min(900px, 94vw); max-height: 92vh; }

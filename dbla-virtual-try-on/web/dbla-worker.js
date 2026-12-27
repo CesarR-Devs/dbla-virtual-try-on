@@ -6,7 +6,11 @@ async function request(message, sender) {
   if (!site) throw new Error('Unexpected sender');
   const { action, ...rest } = message;
   const data = { ...rest, site };
-  if (!['claim', 'photo', 'ready', 'manual', 'result'].includes(action)) throw new Error('Unknown action');
+  if (!['claim', 'recover', 'photo', 'ready', 'manual', 'result'].includes(action)) throw new Error('Unknown action');
+  if (action === 'recover') {
+    if (site !== 'chatgpt') return {};
+    data.path = new URL(sender.url).pathname;
+  }
   if (action === 'claim') {
     const path = new URL(sender.url).pathname;
     const newChat = site === 'gemini' ? /^(\/u\/\d+)?\/app\/?$/.test(path) : path === '/';

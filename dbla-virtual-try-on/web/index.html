@@ -299,6 +299,12 @@
           <button id="catalog-series-cancel" class="button compact" type="button" hidden></button>
           <button id="catalog-series-open-folder" class="button compact" type="button" hidden></button>
         </div>
+        <details id="catalog-recovery" hidden>
+          <summary id="catalog-recovery-label"></summary>
+          <input type="url" id="catalog-chat-url" aria-labelledby="catalog-recovery-label" placeholder="https://chatgpt.com/c/…" autocomplete="off">
+          <label class="hint"><input type="checkbox" id="catalog-recover-auto"><span id="catalog-recover-auto-label"></span></label>
+          <button type="button" class="button compact" id="catalog-series-recover"></button>
+        </details>
         <div class="actions" id="catalog-series-results"></div>
         <div class="actions" id="series-review-actions" hidden>
           <button id="catalog-series-main" class="button compact" type="button"></button>

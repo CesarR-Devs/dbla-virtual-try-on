@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.4.9] — 2026-12-26
+
+- La extensión 1.1.2 reconoce los controles actuales de envío y espera mientras se genera la imagen de ChatGPT. Tolera el cambio de dirección inicial del chat.
+- Si la descarga de una toma se interrumpe, puedes recuperarla desde el enlace privado del pedido original en ChatGPT y continuar con los ángulos restantes.
+- Al actualizar desde DBLA, la nueva ventana vuelve a conectar la extensión cuando se cierra la versión anterior.
+- Después de actualizar, recarga DBLA Studio en chrome://extensions y abre un chat nuevo.
+
 ## [0.4.8] — 2026-12-26
 
 - La extensión detecta la imagen al cargarse y avisa al comparador en cuanto el archivo está completo. DBLA comprueba también la carpeta periódicamente por si se pierde el aviso.

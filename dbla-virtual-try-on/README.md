@@ -4,6 +4,14 @@
 2. Open the extracted folder and double-click **Install-DBLA.cmd**. Leave the setup window open while it prepares the included components. You do not need a separate Python installation.
 3. DBLA opens in English and adds a **DBLA Virtual Try-On** shortcut to your desktop.
 
+### Before generating a series
+
+Open **Settings → Install the Chrome extension** in DBLA if this is your first installation. If you already have the extension, open `chrome://extensions` in Google Chrome, click the reload arrow on **DBLA Studio** and check that it shows **1.1.2**. Open a fresh chat after reloading.
+
+In **Catalog**, select the dress and choose a full view as the primary photo. Under **More options**, select **ChatGPT web** or **Gemini web**. Leave automatic sending checked if you want DBLA to submit each angle to the selected service. Keep DBLA and the AI tabs open. Check each result against the original before approving it.
+
+If a ChatGPT series download stops, choose **Recover image from ChatGPT link**. Paste the original conversation address from Chrome (`https://chatgpt.com/c/…`). Select **Automatically send remaining angles** if desired, then click **Recover without regenerating**. For either service, you can also use **Choose angle result** to import a saved image.
+
 When you open DBLA from the shortcut, a startup screen appears while the app gets ready. If a synced folder takes longer to respond, DBLA shows **Looking for dress photos**. If the folder is unavailable, check the connection and click **Rescan**.
 
 Put your original photos in **C:\DBLA-Studio\Inbound**. Approved results go to **C:\DBLA-Studio\Outbound**, keeping the same set and dress folders. You can change both locations under **Settings → Workspace folders**. Setup puts the program in **C:\DBLA-Studio\App** and keeps folder choices you already saved.

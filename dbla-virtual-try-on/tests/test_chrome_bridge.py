@@ -7,6 +7,34 @@ from PIL import Image
 from app.chrome_bridge import ChromeBridge
 
 
+def test_upgrade_reconnects_when_previous_window_releases_port(tmp_path, monkeypatch):
+    import socket
+    import threading
+    from types import SimpleNamespace
+    from app import chrome_bridge, launcher
+
+    closed = threading.Event()
+    window = SimpleNamespace(events=SimpleNamespace(closed=closed))
+    bridge = ChromeBridge()
+    monkeypatch.setattr(chrome_bridge, "EXTENSION", tmp_path / "extension")
+    with socket.socket() as previous:
+        previous.bind(("127.0.0.1", 0))
+        previous.listen()
+        monkeypatch.setattr(chrome_bridge, "PORT", previous.getsockname()[1])
+        launcher._connect_chrome(window, bridge, True)
+        assert not hasattr(bridge, "server")
+    try:
+        deadline = monotonic() + 6
+        while not hasattr(bridge, "server") and monotonic() < deadline:
+            sleep(0.05)
+        assert bridge.server.server_port == chrome_bridge.PORT
+    finally:
+        closed.set()
+        if hasattr(bridge, "server"):
+            bridge.server.shutdown()
+            bridge.server.server_close()
+
+
 def test_extension_claim_delivers_only_one_validated_result(tmp_path):
     references = tmp_path / "references"
     references.mkdir()
@@ -94,3 +122,21 @@ def test_installed_worker_carries_build_stamp(tmp_path):
     worker = (tmp_path / "ext" / "worker.js").read_text(encoding="utf-8")
     assert build_stamp() in worker
     assert "__DBLA_BUILD__" not in worker
+
+
+def test_recovery_cannot_submit_or_claim_another_chat(tmp_path):
+    _staging(tmp_path)
+    bridge = ChromeBridge()
+    path = "/c/test-123"
+    assert bridge.recover(tmp_path, path)
+    assert not bridge.handle("/claim", {"site": "chatgpt"})
+    assert not bridge.handle("/recover", {"site": "chatgpt", "path": "/c/test-456"})
+    assert not bridge.handle("/recover", {"site": "gemini", "path": path})
+    item = bridge.handle("/recover", {"site": "chatgpt", "path": path})
+    assert item["recover"] and "names" not in item and "autoSend" not in item
+    assert not bridge.handle("/recover", {"site": "chatgpt", "path": path})
+    image = BytesIO()
+    Image.new("RGB", (200, 200)).save(image, format="PNG")
+    assert bridge.handle("/result", {"id": item["id"], "image": image.getvalue()})["saved"]
+    assert (tmp_path / "descarga" / "ChatGPT.png").read_bytes() == image.getvalue()
+    assert not bridge.recover(tmp_path, path)
