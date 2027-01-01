@@ -1837,7 +1837,13 @@ function applyPreferences(settings) {
   $('workspace-save-update-folder').textContent = t('Guardar carpeta', 'Save folder');
   $('workspace-update-hint').textContent = t('Pega la ruta de la carpeta compartida (p. ej. Google Drive) donde el desarrollador sube los ZIP y latest.json.', 'Paste the path of the shared folder (e.g. Google Drive) where the developer uploads the ZIPs and latest.json.');
   $('workspace-update-folder').value = settings.update_folder || '';
-  $('workspace-update').textContent = t('Actualizar DBLA', 'Update DBLA');
+  // Inicializar estado de actualización
+  const updatePanel = $('update-status');
+  const noUpdatePanel = $('update-no-update');
+  updatePanel.hidden = true;
+  noUpdatePanel.hidden = true;
+  $('workspace-update').hidden = true;
+  $('workspace-update-later').hidden = true;
   $('app-language').value = settings.language;
   const supervisorLabels = {
     local: t('Local · controles de la app', 'Local · app checks'),
@@ -1956,16 +1962,77 @@ $('extension-setup').addEventListener('close', () => { clearInterval(extensionTi
 $('extension-folder').onclick = openExtensionSetup;
 $('workspace-update').onclick = async () => {
   const button = $('workspace-update');
-  button.disabled = true;
-  $('settings-feedback').textContent = t('Buscando e instalando la actualización…', 'Checking for and installing the update…');
+  const laterButton = $('workspace-update-later');
+  const progressPanel = $('update-progress');
+  const barPanel = $('update-bar');
+  const barFill = $('update-bar-fill');
+  const barPct = $('update-bar-pct');
+  const restartHint = $('update-restart-hint');
+  const step1 = $('update-step-1');
+  const step2 = $('update-step-2');
+  const step3 = $('update-step-3');
+  const step1Text = $('update-step-1-text');
+  const step2Text = $('update-step-2-text');
+  const step3Text = $('update-step-3-text');
+
+  button.hidden = true;
+  laterButton.hidden = true;
+  progressPanel.hidden = false;
+  barPanel.hidden = false;
+  restartHint.hidden = true;
+
+  // Paso 1: Descargando
+  step1.classList.add('active');
+  step1Text.textContent = t('Descargando la actualización…', 'Downloading the update…');
+  barFill.style.width = '20%';
+  barPct.textContent = '20%';
+
   try {
+    // Paso 2: Verificando
+    step1.classList.remove('active');
+    step2.classList.add('active');
+    step2Text.textContent = t('Verificando el archivo descargado…', 'Verifying the downloaded file…');
+    barFill.style.width = '60%';
+    barPct.textContent = '60%';
+
     const result = await api().install_app_update();
-    $('settings-feedback').textContent = result.error || result.message;
+
+    // Paso 3: Instalando
+    step2.classList.remove('active');
+    step3.classList.add('active');
+    step3Text.textContent = t('Instalando la nueva versión…', 'Installing the new version…');
+    barFill.style.width = '100%';
+    barPct.textContent = '100%';
+
+    if (result.error) {
+      $('settings-feedback').textContent = result.error;
+      // Resetear UI
+      step1.classList.add('active');
+      step3.classList.remove('active');
+      button.hidden = false;
+      laterButton.hidden = false;
+      return;
+    }
+
+    // Éxito: mostrar mensaje de reinicio
+    progressPanel.hidden = true;
+    barPanel.hidden = true;
+    restartHint.hidden = false;
+    restartHint.textContent = result.message || t('DBLA se actualizó correctamente. La aplicación se reiniciará en unos segundos.', 'DBLA has been updated successfully. The application will restart in a few seconds.');
+    $('settings-feedback').textContent = t('Actualización completada.', 'Update completed.');
   } catch {
     $('settings-feedback').textContent = t('No se pudo actualizar DBLA.', 'DBLA could not update.');
-  } finally {
-    button.disabled = false;
+    step1.classList.add('active');
+    step3.classList.remove('active');
+    button.hidden = false;
+    laterButton.hidden = false;
   }
+};
+
+$('workspace-update-later').onclick = () => {
+  $('workspace-update').hidden = false;
+  $('workspace-update-later').hidden = true;
+  $('update-status').hidden = true;
 };
 
 function renderCredentials(keys) {
@@ -2033,8 +2100,50 @@ async function changePreferences(action) {
   }
 }
 
-$('open-settings').onclick = () => {
+$('open-settings').onclick = async () => {
   $('settings-feedback').textContent = '';
+  // Verificar actualización al abrir ajustes
+  try {
+    const updateInfo = await api().check_app_update();
+    const updatePanel = $('update-status');
+    const noUpdatePanel = $('update-no-update');
+    const currentVersionEl = $('update-current-version');
+    const latestVersionEl = $('update-latest-version');
+    const updateSizeEl = $('update-size');
+    const noUpdateTextEl = $('update-no-update-text');
+    const updateBtn = $('workspace-update');
+    const updateLaterBtn = $('workspace-update-later');
+
+    updatePanel.hidden = true;
+    noUpdatePanel.hidden = true;
+    updateBtn.hidden = true;
+    updateLaterBtn.hidden = true;
+
+    if (updateInfo.error) {
+      // Si hay error, mostrar el botón de actualizar por si acaso
+      updateBtn.hidden = false;
+      updateBtn.textContent = t('Actualizar DBLA', 'Update DBLA');
+      updateLaterBtn.hidden = true;
+      return;
+    }
+    if (updateInfo.update_available) {
+      currentVersionEl.textContent = updateInfo.current_version;
+      latestVersionEl.textContent = updateInfo.latest_version;
+      updateSizeEl.textContent = updateInfo.size_human ? `(${updateInfo.size_human})` : '';
+      updatePanel.hidden = false;
+      updateBtn.hidden = false;
+      updateLaterBtn.hidden = false;
+      updateBtn.textContent = t('Actualizar ahora', 'Update now');
+      updateLaterBtn.textContent = t('Quizás después', 'Maybe later');
+    } else {
+      noUpdatePanel.hidden = false;
+      noUpdateTextEl.textContent = t('Ya tienes la versión más reciente.', 'You already have the latest version.');
+    }
+  } catch {
+    // Si falla la verificación, mostrar botón por si acaso
+    $('workspace-update').hidden = false;
+    $('workspace-update').textContent = t('Actualizar DBLA', 'Update DBLA');
+  }
   $('settings-dialog').showModal();
 };
 $('open-help').onclick = () => $('help-dialog').showModal();

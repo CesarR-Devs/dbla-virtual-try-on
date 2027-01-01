@@ -603,11 +603,39 @@
     <p class="hint" id="chrome-status" role="status"></p>
     <h3 id="workspace-update-title"></h3>
     <p class="hint" id="workspace-version"></p>
+    <div id="update-status" class="update-panel" hidden>
+      <div class="update-versions">
+        <span id="update-current-version"></span>
+        <span class="update-arrow">→</span>
+        <span id="update-latest-version"></span>
+        <span id="update-size" class="update-size"></span>
+      </div>
+      <div class="update-progress" hidden>
+        <div class="update-step" id="update-step-1">
+          <span class="step-number">1</span><span class="step-text" id="update-step-1-text"></span>
+        </div>
+        <div class="update-step" id="update-step-2">
+          <span class="step-number">2</span><span class="step-text" id="update-step-2-text"></span>
+        </div>
+        <div class="update-step" id="update-step-3">
+          <span class="step-number">3</span><span class="step-text" id="update-step-3-text"></span>
+        </div>
+      </div>
+      <div class="update-bar" hidden>
+        <div class="update-bar-fill" id="update-bar-fill"></div>
+        <span id="update-bar-pct">0%</span>
+      </div>
+      <p id="update-restart-hint" class="hint update-restart" hidden></p>
+      <button id="workspace-update" type="button" class="button primary"></button>
+      <button id="workspace-update-later" type="button" class="button compact"></button>
+    </div>
+    <div id="update-no-update" class="update-panel" hidden>
+      <span id="update-no-update-text"></span>
+    </div>
     <label class="field-label" for="workspace-update-folder" id="workspace-update-folder-label"></label>
     <div class="download-actions"><input id="workspace-update-folder" readonly><button id="workspace-pick-update-folder" type="button" class="button"></button></div>
     <button id="workspace-save-update-folder" type="button" class="button primary"></button>
     <p class="hint" id="workspace-update-hint"></p>
-    <button id="workspace-update" type="button" class="button"></button>
     <h3>Claves de API</h3>
     <p class="hint">Las claves se guardan en el Administrador de credenciales de Windows.</p>
     <div id="credential-fields"></div>

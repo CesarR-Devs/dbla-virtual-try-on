@@ -3,6 +3,22 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.7] — 2027-01-01
+
+### Mejorado
+
+**Experiencia de actualización clara y guiada (F4.4)**
+- `app/updater.py`: nueva función `check_update()` que consulta si hay versión disponible sin descargar nada, con tamaño del archivo.
+- `app/window.py`: método `check_app_update()` para consultar actualizaciones desde el frontend.
+- `web/app.js`: al abrir Ajustes se verifica automáticamente si hay actualización; se muestra versión actual vs versión disponible y tamaño del archivo.
+- `web/index.html`: panel de actualización con pasos visuales (1/3 descargando, 2/3 verificando, 3/3 instalando), barra de progreso y mensaje de reinicio claro.
+- `web/i18n.js`: traducciones EN/ES para todos los mensajes de actualización.
+- El botón "Actualizar ahora" solo se muestra cuando hay una versión nueva disponible.
+
+### Cambiado
+
+- `VERSION`: 0.5.6 → 0.5.7
+
 ## [0.5.6] — 2027-01-01
 
 ### Corregido

@@ -688,3 +688,18 @@ dialog menu { display: flex; justify-content: flex-end; gap: 6px; padding: 0; ma
 
 .extension-steps { padding-left: 18px; }
 .extension-steps li { margin: 10px 0; }
+
+/* --- Actualización de DBLA --- */
+.update-panel { margin-top: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-bg); }
+.update-versions { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 0.95rem; }
+.update-versions .update-arrow { color: var(--muted); font-size: 1.2rem; }
+.update-versions .update-size { font-size: 0.85rem; color: var(--muted); background: rgba(0,0,0,0.06); padding: 2px 8px; border-radius: 4px; margin-left: auto; }
+.update-progress { display: flex; gap: 10px; margin-bottom: 10px; font-size: 0.85rem; color: var(--muted); }
+.update-step { display: flex; align-items: center; gap: 6px; }
+.update-step .step-number { width: 20px; height: 20px; border-radius: 50%; background: var(--border); color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: bold; }
+.update-step.active .step-number { background: var(--accent); color: #fff; }
+.update-step.active .step-text { color: var(--fg); font-weight: 600; }
+.update-bar { height: 8px; background: rgba(0,0,0,0.1); border-radius: 4px; overflow: hidden; margin-bottom: 10px; }
+.update-bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s ease; }
+.update-restart { color: var(--accent); font-weight: 600; margin-top: 8px; }
+.update-panel button.update-later { margin-top: 8px; }

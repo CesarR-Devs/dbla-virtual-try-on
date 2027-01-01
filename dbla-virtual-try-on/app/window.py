@@ -1522,6 +1522,13 @@ class Api(DressViewsApi, HubApi):
             timer.start()
         return result
 
+    def check_app_update(self) -> dict:
+        """Comprueba si hay una actualización disponible sin instalar nada.
+
+        Retorna información sobre la versión actual, la disponible y el tamaño.
+        """
+        return check_update(self._config_path, self._preferences.language())
+
     def set_language(self, language: str) -> dict:
         try:
             self._preferences.set_language(language)

@@ -1,10 +1,11 @@
-"""Install the newest DBLA release from the owner's private GitHub repository."""
+"""Install the newest DBLA release from the owner's public GitHub repository."""
 import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import urllib.request
 from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
@@ -27,6 +28,14 @@ def _parts(value: str) -> tuple[int, ...]:
     return tuple(map(int, value.split(".")))
 
 
+def _format_size(size_bytes: int) -> str:
+    """Convierte bytes a un formato legible (MB)."""
+    mb = size_bytes / (1024 * 1024)
+    if mb >= 1024:
+        return f"{mb / 1024:.1f} GB"
+    return f"{mb:.1f} MB"
+
+
 def _shared_folder(channel: Path) -> Path | None:
     settings = json.loads(channel.read_text(encoding="utf-8-sig"))
     folder = Path(settings["folder"])
@@ -40,6 +49,78 @@ def _shared_folder(channel: Path) -> Path | None:
         if (candidate / "latest.json").is_file():
             return candidate
     return None
+
+
+def check_update(config: Path | None = None, language: str = "es") -> dict:
+    """Comprueba si hay una actualización disponible sin descargar nada.
+
+    Retorna un dict con:
+      - update_available: bool
+      - current_version: str
+      - latest_version: str | None
+      - size_mb: float | None
+      - size_human: str | None
+      - error: str | None
+    """
+    def message(spanish, english):
+        return english if language == "en" else spanish
+
+    channel = config.parent / "update-channel.json" if config else None
+    try:
+        if channel and channel.is_file():
+            shared = _shared_folder(channel)
+            if shared is None:
+                return {"error": message("No se puede abrir la carpeta de actualizaciones.",
+                                         "The shared update folder is unavailable.")}
+            release = json.loads((shared / "latest.json").read_text(encoding="utf-8-sig"))
+            latest = release["version"]
+            current = version()
+            if _parts(latest) <= _parts(current):
+                return {"update_available": False, "current_version": current,
+                        "latest_version": current}
+            zip_path = shared / f"dbla-studio-{latest}-windows.zip"
+            size_bytes = zip_path.stat().st_size if zip_path.is_file() else 0
+            return {"update_available": True, "current_version": current,
+                    "latest_version": latest,
+                    "size_bytes": size_bytes,
+                    "size_mb": round(size_bytes / (1024 * 1024), 1),
+                    "size_human": _format_size(size_bytes)}
+        return _check_github_update(config, creationflags=0, message=message)
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return {"error": message(f"No se pudo comprobar actualizaciones: {e}",
+                                 f"Could not check for updates: {e}")}
+
+
+def _check_github_update(config, creationflags, message) -> dict:
+    """Comprueba actualizaciones en GitHub sin descargar."""
+    gh = shutil.which("gh.exe")
+    if not gh:
+        github_cli = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "GitHub CLI" / "gh.exe"
+        gh = str(github_cli) if github_cli.is_file() else None
+    if not gh:
+        return {"error": message("No hay un canal de actualización configurado.",
+                                 "Updates have not been set up on this computer.")}
+    release = subprocess.run(
+            [gh, "api", f"repos/{REPO}/releases/latest"], capture_output=True, text=True,
+            encoding="utf-8", timeout=30, creationflags=creationflags,
+    )
+    if release.returncode:
+        return {"error": message("No se pudo consultar GitHub para actualizaciones.",
+                                 "Could not consult GitHub for updates.")}
+    payload = json.loads(release.stdout)
+    tag = payload["tag_name"]
+    latest = tag.removeprefix("v")
+    current = version()
+    if _parts(latest) <= _parts(current):
+        return {"update_available": False, "current_version": current,
+                "latest_version": current}
+    asset = next((item for item in payload["assets"] if item["name"] == ASSET), None)
+    size_bytes = asset.get("size", 0) if asset else 0
+    return {"update_available": True, "current_version": current,
+            "latest_version": latest,
+            "size_bytes": size_bytes,
+            "size_mb": round(size_bytes / (1024 * 1024), 1),
+            "size_human": _format_size(size_bytes)}
 
 
 def install_update(config: Path | None = None, language: str = "es") -> dict:
