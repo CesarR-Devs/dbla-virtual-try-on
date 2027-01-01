@@ -13,6 +13,7 @@ if __name__ == "__main__":  # Keep existing shortcuts on the lightweight path.
     raise SystemExit(main())
 
 import json
+import base64
 from hashlib import sha256
 import os
 import re
@@ -106,7 +107,7 @@ class Api(DressViewsApi, HubApi):
 
     def __init__(self, settings: Settings, store: Store | None = None, *, scan_on_start: bool = True) -> None:
         self._base_settings = settings
-        self._config_path: Path | None = None
+        self._config_path = settings.work / "config.json"
         self._close_after_update = None
         self._clipboard_panel = None
         self._preferences = Preferences(settings.work, settings.default_language)
@@ -484,6 +485,35 @@ class Api(DressViewsApi, HubApi):
                 state.clear()
         return self.preferences()
 
+    def save_update_folder(self, folder: str | None) -> dict:
+        """Guarda la carpeta compartida de actualizaciones (ej. carpeta de Google Drive).
+
+        Crea update-channel.json junto al config para que el actualizador pueda
+        leer latest.json y descargar el ZIP desde esa carpeta compartida.
+        """
+        try:
+            if folder and folder.strip():
+                path = Path(folder.strip()).resolve()
+                if not path.is_dir():
+                    return {"error": "Elegí una carpeta existente para las actualizaciones."}
+                self._preferences.set_update_folder(path)
+            else:
+                self._preferences.set_update_folder(None)
+        except OSError:
+            return {"error": "No se pudo guardar la carpeta de actualizaciones."}
+        # Escribir update-channel.json para el actualizador
+        channel = self._config_path.parent / "update-channel.json"
+        try:
+            channel.parent.mkdir(parents=True, exist_ok=True)
+            uf = self._preferences.folders().get("update_folder")
+            if uf:
+                channel.write_text(json.dumps({"folder": uf}, ensure_ascii=False), encoding="utf-8")
+            elif channel.is_file():
+                channel.unlink()
+        except OSError:
+            return {"error": "No se pudo escribir el canal de actualizaciones."}
+        return self.preferences()
+
     # --- Ingesta ---
 
     def _scan_inbox(self) -> None:
@@ -845,7 +875,10 @@ class Api(DressViewsApi, HubApi):
 
     # --- Generación ---
 
-    def generate(self, key: str, scene: str | None = None, engine: str | None = None) -> dict:
+    def generate(self, key: str, scene: str | None = None, engine: str | None = None,
+                 extra_instructions: str | None = None,
+                 model_reference: str | None = None,
+                 visual_reference: str | None = None) -> dict:
         """Build the instruction and stage it with the references for this session."""
         job = self._jobs.get(key)
         if job is None:
@@ -881,9 +914,64 @@ class Api(DressViewsApi, HubApi):
                     with Image.open(background) as image:
                         ImageOps.exif_transpose(image).convert("RGB").save(prepared)
                     sources.append(prepared)
+                # Decodificar referencias adicionales desde base64 (frontend)
+                extra_attachments: list[tuple[Path, str]] = []
+                if model_reference:
+                    model_path = None
+                    try:
+                        decoded = base64.b64decode(model_reference)
+                        model_copy = Path(directory) / f"modelo-referencia{uuid4().hex[:8]}.png"
+                        model_copy.write_bytes(decoded)
+                        model_path = model_copy
+                    except Exception:
+                        if Path(model_reference).is_file():
+                            model_path = Path(model_reference)
+                    if model_path and model_path.is_file():
+                        extra_attachments.append((model_path, f"modelo-referencia{model_path.suffix}"))
+                if visual_reference:
+                    visual_path = None
+                    try:
+                        decoded = base64.b64decode(visual_reference)
+                        visual_copy = Path(directory) / f"referencia-visual{uuid4().hex[:8]}.png"
+                        visual_copy.write_bytes(decoded)
+                        visual_path = visual_copy
+                    except Exception:
+                        if Path(visual_reference).is_file():
+                            visual_path = Path(visual_reference)
+                    if visual_path and visual_path.is_file():
+                        extra_attachments.append((visual_path, f"referencia-visual{visual_path.suffix}"))
+                # Insertar attachments extra al principio de sources (orden: visual primero, luego modelo)
+                for path, name in reversed(extra_attachments):
+                    sources.insert(0, path)
+                    names.insert(0, name)
+                # Construir bloques de prompt para referencias extra
+                ref_blocks = []
+                for path, name in extra_attachments:
+                    if "visual" in name.lower():
+                        ref_blocks.append(
+                            f'VISUAL REFERENCE: "{path.name}" (attachment 0). '
+                            "This is a previously approved, perfect rendering of this same gown. "
+                            "Use it as the MASTER STYLE REFERENCE for ALL generations in this session. "
+                            "Match its lighting quality, skin texture, hair rendering, dress fabric appearance, "
+                            "shadow softness, color grading, background ambience, and overall photographic style. "
+                            "Every image generated must look like it was shot in the same session, "
+                            "with the same camera, same lighting setup, and same post-processing as the reference. "
+                            "Do NOT deviate from the reference's visual style even if the framing or angle changes."
+                        )
+                    elif "modelo" in name.lower() or "model" in name.lower():
+                        ref_blocks.append(
+                            f'MODEL REFERENCE: "{path.name}" (attachment 0). '
+                            "Use this model's face, body shape, and appearance for ALL generations. "
+                            "Maintain consistency with previous images of this same model. "
+                            "Do not change her appearance between images."
+                        )
                 names = self._attachment_names(generator, sources)
                 built = self._build_catalog_prompt(job, scene, angle, references, names[:len(references)],
                                                   saved, cleaned, names[-1] if background else None)
+                if extra_instructions and extra_instructions.strip():
+                    built["prompt"] = built["prompt"] + "\n\nINSTRUCCIONES ADICIONALES:\n" + extra_instructions.strip()
+                if ref_blocks:
+                    built["prompt"] = "\n\n".join(ref_blocks) + "\n\n" + built["prompt"]
                 result = generator.generate(built["prompt"], sources, output)
         except (OSError, ValueError, TypeError, Image.DecompressionBombError):
             return {"error": "No se pudo preparar el vestido. / Could not prepare this dress."}
@@ -1404,6 +1492,7 @@ class Api(DressViewsApi, HubApi):
             "version": version(),
             "inbox": str(self.settings.inbox),
             "output": str(self.settings.output),
+            "update_folder": self._preferences.folders().get("update_folder", ""),
             "language": self._preferences.language(),
             "guided_tour_seen": self._preferences.tour_seen(),
             "keys": statuses,
@@ -1683,6 +1772,28 @@ class Api(DressViewsApi, HubApi):
 
     def reject(self, key: str, reasons: list[str]) -> dict:
         return self.delivery.reject(key, reasons)
+
+    def reset_catalog_set(self, key: str) -> dict:
+        """Resetea un set/carpeta al estado NEW como si nunca se hubiera procesado.
+
+        Se usa para desbloquear un set que quedó en limbo tras un proceso fallido
+        y permitir volver a trabajarlo desde cero.
+        """
+        job = self._jobs.get(key)
+        if job is None:
+            return {"error": f"{key} is not in the inbox"}
+        try:
+            self.store.reset_state(key)
+        except KeyError:
+            return {"error": f"{key} is not registered in the store"}
+        # Limpiar cachés en memoria de esta sesión
+        self._chatgpt_catalog_runs.pop(key, None)
+        self._catalog_backgrounds.pop(key, None)
+        self._catalog_use_library.discard(key)
+        self._pending_catalog_angles.pop(key, None)
+        # Forzar re-escaneo para que el job aparezca como nuevo
+        self._scan_inbox()
+        return {"key": key, "state": State.NEW.value, "reset": True}
 
     def _generator(self, staging: Path, engine: str):
         if engine == "manual":

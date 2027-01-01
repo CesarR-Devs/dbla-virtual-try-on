@@ -1,8 +1,10 @@
 # DBLA Studio — Referencia de la API
 
-Versión: 0.4.1 → próxima (unreleased)
+Versión: 0.4.9 (unreleased → 0.4.9)
 
-Esta documentación describe la superficie pública de `app/window.py` (clase `Api`, expuesta al frontend vía puente pywebview como `window.pywebview.api`) y los servicios de aplicación en `app/services/`.
+Esta documentación describe la superficie pública de `app/window.py` (clase `Api`, expuesta al frontend vía puente pywebview como `window.pywebview.api`) y los servicios de aplicación en `app/services/`, el puente de Chrome (`app/chrome_bridge.py`) y los adaptadores de generación (`app/generators/`).
+
+Todos los métodos de `Api` devuelven `dict` serializables a JSON. Los métodos marcados `async` deben ser llamados con `await` desde JavaScript.
 
 ---
 
@@ -26,11 +28,23 @@ app/services/
 └── TemplatesService      (plantillas de vestido, hoja de bloqueo)
 ```
 
-Todos los métodos de `Api` devuelven `dict` serializables a JSON. Los métodos marcados `async` deben ser llamados con `await` desde JavaScript.
+Capa de puente con Chrome:
+
+```
+app/chrome_bridge.py  ── class ChromeBridge
+        │ HTTP local en 127.0.0.1:47836
+        ▼
+Extensión de Chrome (v1.1.2)
+├── worker.js         (service worker, envía/recibe peticiones al puente)
+├── composer.js       (content script ChatGPT: rellena prompt + fotos)
+├── gemini-composer.js (content script Gemini: rellena prompt + fotos)
+├── result.js         (content script: detecta y captura imagen generada)
+└── manifest.json     (manifest_version 3, host_permissions para chatgpt.com y gemini.google.com)
+```
 
 ---
 
-## 2. Clase Api (ventana.py)
+## 2. Clase Api (app/window.py)
 
 ### Inicialización
 
@@ -60,6 +74,7 @@ Api(settings: Settings, store: Store | None = None, *, scan_on_start: bool = Tru
 | `cleanup_has(key)` | `key: str` | `bool` | Indica si el trabajo tiene máscara de limpieza inicializada. |
 
 Ejemplo de entrada de job:
+
 ```json
 {
   "key": "Set 01/15",
@@ -131,7 +146,7 @@ Plantillas disponibles: `mermaid`, `princess`, `a_line`, `ball_gown`, `sheath`, 
 | `build_prompt(key, scene, background_name)` | `key`, `scene: str`, `background_name: str \| None` | `{"key", "scene", "view", "has_lock_sheet", "prompt"}` | Construye el prompt de generación. |
 | `generate(key, scene, engine)` | `key`, `scene: str \| None`, `engine: str \| None` | `{"key", "generator", "has_lock_sheet", "image", "staged_in", "error"}` | Construye instrucción y la genera con el motor seleccionado. Si hay imagen limpia (F1b), la usa como referencia principal. |
 | `generator_name()` | — | `str` | Nombre del motor actual. |
-| `available_generators()` | — | `list[str]` | Motores disponibles (`manual`, `chatgpt_web`, `chrome`, `gemini`, `openai` — según configuración). |
+| `available_generators()` | — | `list[str]` | Motores disponibles (`manual`, `chatgpt_web`, `chrome`, `gemini`, `openai`, `gemini_web`). |
 | `open_chatgpt()` | — | `bool` | Abre ChatGPT en pestaña nueva del navegador. |
 | `prepare_chatgpt_tab(mode, key)` | `mode`, `key: str \| None` | `{"opened", "attached", "prepared"}` | Prepara pestaña de ChatGPT con prompt y referencias. |
 
@@ -203,8 +218,6 @@ Plantillas disponibles: `mermaid`, `princess`, `a_line`, `ball_gown`, `sheath`, 
 
 ### 3.1 IngestionService
 
-Escanea el inbox, registra jobs en SQLite y gestiona su ciclo de vida.
-
 ```python
 class IngestionService:
     def __init__(self, settings: Settings, store: Store | None = None)
@@ -218,8 +231,6 @@ class IngestionService:
 ```
 
 ### 3.2 GenerationService
-
-Orquesta preparación, generación y series de ángulos.
 
 ```python
 class GenerationService:
@@ -236,8 +247,6 @@ class GenerationService:
 
 ### 3.3 DeliveryService
 
-Gestión de aprobación, rechazo y entrega.
-
 ```python
 class DeliveryService:
     def __init__(self, settings: Settings, store: Store)
@@ -249,12 +258,10 @@ class DeliveryService:
 
 ### 3.4 PreviewService
 
-Previsualizaciones de imágenes, resultados y referencias.
-
 ```python
 class PreviewService:
     def __init__(self, settings: Settings, store: Store | None = None)
-    def preview(self, key: str) -> dict          # {"key", "original", "result"}
+    def preview(self, key: str) -> dict
     def preview_catalog_angle(self, key: str, angle: str) -> dict
     def preview_catalog_background(self, key: str) -> dict
     def preview_catalog_library(self, key: str) -> dict
@@ -268,9 +275,7 @@ class PreviewService:
     def get_client_sample(self, key: str) -> dict
 ```
 
-### 3.3 CleanupService
-
-Limpieza con OpenCV (máscara editable).
+### 3.5 CleanupService
 
 ```python
 class CleanupService:
@@ -284,9 +289,7 @@ class CleanupService:
     def get_mask_stats(self, key: str) -> dict
 ```
 
-### 3.4 QualityService
-
-Puntuación de confianza y defectos automáticos.
+### 3.6 QualityService
 
 ```python
 class QualityService:
@@ -296,6 +299,7 @@ class QualityService:
 ```
 
 Resultado de `score()`:
+
 ```json
 {
   "confidence": 0-100,
@@ -311,9 +315,7 @@ Resultado de `score()`:
 }
 ```
 
-### 3.5 QueueService
-
-Cola de generación en background.
+### 3.7 QueueService
 
 ```python
 class QueueService:
@@ -327,9 +329,7 @@ class QueueService:
     def process_all(self, max_items: int = 10) -> dict  # async
 ```
 
-### 3.6 TemplatesService
-
-Plantillas de vestido.
+### 3.8 TemplatesService
 
 ```python
 class TemplatesService:
@@ -342,34 +342,126 @@ Plantillas disponibles: `mermaid`, `princess`, `a_line`, `ball_gown`, `sheath`, 
 
 ---
 
-## 4. Modelos y tipos clave
+## 4. Puente de Chrome (`app/chrome_bridge.py`)
 
-### Settings (`app/settings.Settings`)
-Campos: `inbox`, `output`, `work`, `generator`, `chrome_profile`, `custom_output`, `default_language`, `generator_fallback_order`.
-Propiedad `db`: ruta a `vto.db`.
+### Clase ChromeBridge
 
-### State (`app.store.State`)
-Enum: `NEW`, `CLEANED`, `LOCKED`, `GENERATED`, `CHECKED`, `NEEDS_REVIEW`, `APPROVED`, `DELIVERED`, `NEEDS_PHOTO`, `BLOCKED`, `FAILED`.
+Expone un servidor HTTP local en `127.0.0.1:47836` que actúa de intermediario entre DBLA Studio y la extensión de Chrome de DBLA (v1.1.2).
 
-### LockSheet (`app.locksheet.LockSheet`)
-Campos: `sku`, `view`, `silhouette`, `neckline`, `straps`, `lace`, `train`, `finish`, `colour_hex`, `key_features`, `unknowns`, `written_at`, `written_from`.
+| Método | Descripción |
+|--------|-------------|
+| `start()` | Instala archivos de la extensión y inicia el servidor HTTP. |
+| `listen()` | Inicia el hilo del servidor HTTP. |
+| `cancel(folder)` | Cancela trabajos pendientes de una carpeta. |
+| `prepare(folder, auto_send=False)` | Prepara un borrador en la extensión Chrome para una carpeta de staging. |
+| `recover(folder, path)` | Arma un pickup de solo lectura para recuperación de descarga interrumpida. |
+| `handle(route, data)` | Maneja rutas HTTP: `/claim`, `/photo`, `/ready`, `/manual`, `/result`, `/recover`. |
 
-### GenResult (`app.generators.GenResult`)
-Campos: `image: Path | None`, `cost_usd: float`, `error: str`. Propiedad `ok: bool`.
+#### Endpoints HTTP (POST `http://127.0.0.1:47836/{route}`)
 
-### Adaptadores de generación
-Implementan el protocolo `Generator`:
-- `manual` — staging manual para operador
-- `chatgpt_web` — ChatGPT en navegador (predeterminado)
-- `chrome` — Gemini Web vía CDP (legacy/maintenance)
-- `gemini` — Gemini API (requiere facturación)
-- `openai` — GPT Image 2.6 Sunburst (API)
+| Ruta | Descripción | Cabeceras requeridas |
+|------|-------------|----------------------|
+| `/claim` | Reclama un trabajo pendiente del sitio del remitente (chatgpt/gemini). | `X-DBLA: <token>`, `X-Build: <build>` |
+| `/photo` | Devuelve bytes base64 de una foto de referencia por índice. | `X-DBLA`, `X-Build`, `X-Job` |
+| `/ready` | Notifica que el borrador está listo y cuántas fotos se adjuntaron. | `X-DBLA`, `X-Build`, `X-Job` |
+| `/manual` | Marca que el operador hará la generación manualmente. | `X-DBLA`, `X-Build`, `X-Job` |
+| `/result` | Envía la imagen generada (blob o base64) para guardar en descargas. | `X-DBLA`, `X-Build`, `X-Job`, `X-Site` |
+| `/recover` | Reclama un pickup de recuperación por ruta y sitio. | `X-DBLA`, `X-Build` |
 
 ---
 
-## 5. Convenciones
+## 5. Extensión de Chrome de DBLA (v1.1.2)
+
+### Archivos instalados
+
+| Archivo | Descripción |
+|---------|-------------|
+| `manifest.json` | Manifest v3 con `host_permissions` para `chatgpt.com` y `gemini.google.com`. |
+| `worker.js` | Service worker: recibe peticiones del puente, las reenvía a la pestaña activa, gestiona tokens y sellos de compilación. |
+| `composer.js` | Content script para ChatGPT: rellena prompt, adjunta fotos, detecta generación, captura imagen resultado. |
+| `gemini-composer.js` | Content script para Gemini: misma lógica que composer pero adaptada a la UI de Gemini. |
+| `result.js` | Content script: detecta imagen generada en la página y la envía al puente. |
+
+### Flujo de generación automática
+
+1. **Claim**: La extensión reclama un trabajo pendiente del sitio activo (ChatGPT o Gemini).
+2. **Prepare**: El puente envía prompt y fotos de referencia como `File` objects al editor de la IA.
+3. **Generar**: La operadora (o la extensión si `auto_send`) envía el borrador.
+4. **Resultado**: La extensión detecta la imagen generada, la captura y la envía al puente vía `/result`.
+5. **Guardar**: El puente guarda la imagen en `folder/descarga/` con nombre `ChatGPT<ext>` o `Gemini<ext>`.
+
+---
+
+## 6. Modelos y tipos clave
+
+### Settings (`app.settings.Settings`)
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `inbox` | `Path` | Carpeta de entrada de fotos de vestidos. |
+| `output` | `Path` | Carpeta de salida (Aprobadas). |
+| `work` | `Path` | Directorio de trabajo (DB, thumbnails, staging). |
+| `generator` | `str` | Motor por defecto (`manual`, `chatgpt_web`, `chrome`, `gemini`, `openai`, `gemini_web`). |
+| `chrome_profile` | `Path \| None` | Perfil de Chrome para el motor `chrome`. |
+| `chatgpt_chrome_profile` | `Path \| None` | Perfil de Chrome para motores web. |
+| `custom_output` | `bool` | Si la carpeta de salida es personalizada. |
+| `default_language` | `str` | Idioma de interfaz (`es`, `en`). |
+| `generator_fallback_order` | `dict[str, list[str]]` | Orden de fallback por motor. |
+
+Propiedad `db`: ruta a `vto.db`.
+
+### State (`app.store.State`)
+
+Enum: `NEW`, `CLEANED`, `LOCKED`, `GENERATED`, `CHECKED`, `NEEDS_REVIEW`, `APPROVED`, `DELIVERED`, `NEEDS_PHOTO`, `BLOCKED`, `FAILED`.
+
+### LockSheet (`app.locksheet.LockSheet`)
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `sku` | `str` | Identificador del vestido. |
+| `view` | `str` | Vista principal (front, back, side, detail). |
+| `silhouette` | `str` | Silueta del vestido. |
+| `neckline` | `str` | Escote. |
+| `straps` | `str` | Tirantes. |
+| `lace` | `str` | Encaje. |
+| `train` | `str` | Cola. |
+| `finish` | `str` | Acabado. |
+| `colour_hex` | `str` | Color en hex. |
+| `key_features` | `list[str]` | Características clave. |
+| `unknowns` | `list[str]` | Incógnitas. |
+| `written_at` | `str` | Fecha de escritura. |
+| `written_from` | `list[str]` | Archivos de referencia. |
+
+### GenResult (`app.generators.GenResult`)
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `image` | `Path \| None` | Ruta de la imagen generada. |
+| `cost_usd` | `float` | Costo en USD. |
+| `error` | `str` | Mensaje de error, si lo hay. |
+
+Propiedad `ok: bool`: `True` si `image is not None`.
+
+### Adaptadores de generación
+
+Implementan el protocolo `Generator`:
+
+| Motor | Clase | Descripción |
+|-------|-------|-------------|
+| `manual` | `ManualGenerator` | Staging manual para operador. |
+| `chatgpt_web` | `ChatGPTWebGenerator` | ChatGPT en navegador (predeterminado). |
+| `chrome` | `ChromeGenerator` | Gemini Web vía CDP (legacy/maintenance). |
+| `gemini` | `GeminiGenerator` | Gemini API (requiere facturación). |
+| `openai` | `OpenAIImageGenerator` | GPT Image 2.6 Sunburst (API). |
+| `gemini_web` | `GeminiWebGenerator` | Gemini web vía extensión de Chrome (F3). |
+
+---
+
+## 7. Convenciones
 
 - Todas las rutas usan `pathlib.Path`.
 - Los métodos de `Api` que interactúan con el frontend son síncronos, excepto los que llaman a adaptadores asíncronos (`queue_process_next`, `queue_process_all`).
 - Los errores se devuelven como `dict` con clave `"error"`, no se lanzan excepciones al frontend (excepto errores de programación).
 - Los IDs de trabajo (`key`) usan rutas relativas del inbox, ej. `Set 01/15` o `foto.jpg`.
+- El puerto del puente de Chrome es `47836`.
+- El token de la extensión se almacena en `LOCALAPPDATA/DBLA-Studio/Chrome Extension/extension.key`.

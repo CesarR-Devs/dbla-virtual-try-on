@@ -240,6 +240,26 @@ class Store:
             return [(State(r["state"]), r["note"], r["at"]) for r in conn.execute(
                 "SELECT * FROM history WHERE sha256 = ? ORDER BY rowid", (row.sha256,))]
 
+    def reset_state(self, key: str) -> None:
+        """Resetea un trabajo al estado NEW como si nunca se hubiera procesado.
+
+        Limpia: estado, historial, crop_choices, result_angles, catalog_selections,
+        y la nota de resultado adjunta. Se usa para desbloquear un set que quedó
+        en limbo tras un proceso fallido y permitir volver a trabajarlo.
+        """
+        row = self.get(key)
+        if row is None:
+            raise KeyError(key)
+        with closing(self._conn()) as conn, conn:
+            conn.execute("UPDATE jobs SET state = ?, note = '' WHERE sha256 = ?",
+                         (State.NEW.value, row.sha256))
+            conn.execute("DELETE FROM history WHERE sha256 = ?", (row.sha256,))
+            conn.execute("DELETE FROM crop_choices WHERE sha256 = ?", (row.sha256,))
+            conn.execute("DELETE FROM result_angles WHERE sha256 = ?", (row.sha256,))
+            conn.execute("DELETE FROM catalog_selections WHERE key = ?", (key,))
+            conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
+                         (row.sha256, State.NEW.value, "Reset para reprocesar (set desbloqueado)", _now()))
+
 
 def _row(r: sqlite3.Row) -> Row:
     return Row(sha256=r["sha256"], key=r["key"], primary=r["primary_path"],

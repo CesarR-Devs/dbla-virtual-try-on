@@ -416,6 +416,13 @@ function updateActions() {
   $('btn-rescan').disabled = busy;
   $('job-filter').disabled = busy;
   for (const button of $('asks').querySelectorAll('button')) button.disabled = busy;
+
+  // Botón de reset: mostrar solo cuando el set ya fue procesado (no es NEW)
+  const resettable = Boolean(selectedJob) && selectedJob.state !== 'NEW';
+  $('btn-reset-set').hidden = !resettable;
+  $('btn-reset-set').disabled = busy;
+  $('reset-hint').hidden = !resettable || busy;
+
   updateDressSummary();
 }
 
@@ -1142,7 +1149,35 @@ $('btn-generate').onclick = () => operate(async () => {
   const key = current;
   chatgptDownloads.delete(downloadSlot('catalog'));
   feedback(t(stagesFiles(generator) ? 'Preparando archivos…' : 'Generando imagen…'));
-  const result = await api().generate(key, null, generator);
+  const extraInstructions = $('extra-instructions').value.trim();
+  
+  // Leer foto de modelo de referencia si existe
+  const modelFileInput = $('model-reference');
+  let modelReferenceBase64 = null;
+  if (modelFileInput && modelFileInput.files && modelFileInput.files[0]) {
+    const file = modelFileInput.files[0];
+    modelReferenceBase64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]); // solo los datos base64, sin el prefijo data:...
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Leer foto de referencia visual si existe
+  const visualFileInput = $('visual-reference');
+  let visualReferenceBase64 = null;
+  if (visualFileInput && visualFileInput.files && visualFileInput.files[0]) {
+    const file = visualFileInput.files[0];
+    visualReferenceBase64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]); // solo los datos base64, sin el prefijo data:...
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const result = await api().generate(key, null, generator, extraInstructions, modelReferenceBase64, visualReferenceBase64);
   if (result.error) { feedback(result.error); return; }
   if (result.image) await refresh(key);
   else if (BROWSER.has(generator)) feedback(await chatgptInstructions(result.staged_in, 'catalog', key, 'catalog', generator));
@@ -1159,6 +1194,16 @@ $('btn-import').onclick = () => operate(async () => {
     await refresh(key);
     feedback(t(`Archivo importado: ${result.filename}`, `Imported file: ${result.filename}`));
   }
+});
+
+$('btn-reset-set').onclick = () => operate(async () => {
+  const key = current;
+  if (!confirm(t('¿Resetear este set? Todas las generaciones y el historial se borrarán y quedará como nuevo.',
+                 'Reset this set? All generations and history will be deleted and it will be like new.'))) return;
+  const result = await api().reset_catalog_set(key);
+  if (result.error) { feedback(result.error); return; }
+  feedback(t('Set reseteado. Puede volver a generar.', 'Set reset. You can generate again.'));
+  await refresh(key);
 });
 
 function studioStatus(state, message) {
@@ -1741,6 +1786,11 @@ function applyPreferences(settings) {
   $('connect-chrome').textContent = t('Abrir mi Google Chrome', 'Open my Google Chrome');
   $('extension-folder').textContent = t('Instalar la extensión de Chrome', 'Install the Chrome extension');
   $('workspace-version').textContent = t(`Versión ${settings.version}`, `Version ${settings.version}`);
+  $('workspace-update-folder-label').textContent = t('Carpeta de actualizaciones (compartida)', 'Update folder (shared)');
+  $('workspace-pick-update-folder').textContent = t('Elegir carpeta', 'Choose folder');
+  $('workspace-save-update-folder').textContent = t('Guardar carpeta', 'Save folder');
+  $('workspace-update-hint').textContent = t('Pega la ruta de la carpeta compartida (p. ej. Google Drive) donde el desarrollador sube los ZIP y latest.json.', 'Paste the path of the shared folder (e.g. Google Drive) where the developer uploads the ZIPs and latest.json.');
+  $('workspace-update-folder').value = settings.update_folder || '';
   $('workspace-update').textContent = t('Actualizar DBLA', 'Update DBLA');
   $('app-language').value = settings.language;
   const supervisorLabels = {
@@ -1774,6 +1824,14 @@ for (const field of ['inbox', 'output']) {
     if (result.path) $(`workspace-${field}`).value = result.path;
   };
 }
+$('workspace-pick-update-folder').onclick = async () => {
+  const result = await api().choose_workspace_folder('inbox');
+  if (result.path) $('workspace-update-folder').value = result.path;
+};
+$('workspace-save-update-folder').onclick = () => changePreferences(async () => {
+  const result = await api().save_update_folder($('workspace-update-folder').value || null);
+  return result;
+});
 $('workspace-save-folders').onclick = () => changePreferences(async () => {
   const result = await api().save_workspace_folders($('workspace-inbox').value, $('workspace-output').value);
   if (!result.error) {

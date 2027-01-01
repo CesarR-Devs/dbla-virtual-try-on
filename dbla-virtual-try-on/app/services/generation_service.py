@@ -41,11 +41,17 @@ class GenerationService:
     # --- Preparación ---
 
     def prepare(self, key: str, references: Optional[List[Path]] = None,
-                override_primary: Optional[Path] = None) -> Dict:
+                override_primary: Optional[Path] = None,
+                extra_instructions: Optional[str] = None,
+                model_reference: Optional[Path] = None,
+                visual_reference: Optional[Path] = None) -> Dict:
         """Prepara referencias y prompt en staging para un job.
 
         Si `override_primary` se proporciona, se usa en lugar de `job.primary`
         como primera referencia (útil para la imagen limpia de la limpieza F1b).
+        Si `extra_instructions` se proporciona, se añade al prompt de generación.
+        Si `model_reference` se proporciona, se usa como referencia de identidad de la modelo.
+        Si `visual_reference` se proporciona, se usa como guía de estilo y consistencia visual.
         """
         job = self._get_job(key)
         if job is None:
@@ -70,6 +76,18 @@ class GenerationService:
             target = staging / "references" / f"{index:03d}{ref.suffix}"
             target.write_bytes(ref.read_bytes())
 
+        # Si hay modelo de referencia, copiarla también como primera referencia
+        model_ref_path = None
+        if model_reference is not None and model_reference.is_file():
+            model_ref_path = staging / "references" / f"000{model_reference.suffix}"
+            model_ref_path.write_bytes(model_reference.read_bytes())
+
+        # Si hay referencia visual, copiarla como primera referencia
+        visual_ref_path = None
+        if visual_reference is not None and visual_reference.is_file():
+            visual_ref_path = staging / "references" / f"000-visual{visual_reference.suffix}"
+            visual_ref_path.write_bytes(visual_reference.read_bytes())
+
         # Construir prompt con locksheet si existe
         locksheet = self._load_locksheet(key, job)
         cut = self.settings.work and True  # placeholder; se ajusta desde window.py si es necesario
@@ -78,6 +96,9 @@ class GenerationService:
             sheet=locksheet,
             scene=DEFAULT_SCENE,
             source_is_cut=False,
+            extra_instructions=extra_instructions,
+            model_reference=str(model_ref_path) if model_ref_path else None,
+            visual_reference=str(visual_ref_path) if visual_ref_path else None,
         )
         (staging / "prompt.txt").write_text(prompt, encoding="utf-8")
 
@@ -128,11 +149,17 @@ class GenerationService:
     # --- Generación ---
 
     def generate(self, key: str, generator_name: Optional[str] = None,
-                 override_primary: Optional[Path] = None) -> GenResult:
+                 override_primary: Optional[Path] = None,
+                 extra_instructions: Optional[str] = None,
+                 model_reference: Optional[Path] = None,
+                 visual_reference: Optional[Path] = None) -> GenResult:
         """Genera una imagen para un job usando el adaptador configurado.
 
         Si `override_primary` se proporciona (ej. imagen limpia de limpieza F1b),
         se usa como referencia principal en el staging.
+        Si `extra_instructions` se proporciona, se añade al prompt de generación.
+        Si `model_reference` se proporciona, se usa como referencia de identidad de la modelo.
+        Si `visual_reference` se proporciona, se usa como guía de estilo y consistencia visual.
         """
         job = self._get_job(key)
         if job is None:
@@ -142,7 +169,12 @@ class GenerationService:
         adapter = self.adapter_factory.create_sync(gen_name)
 
         # Preparar staging
-        prep = self.prepare(key, override_primary=override_primary)
+        prep = self.prepare(key, override_primary=override_primary,
+                            extra_instructions=extra_instructions,
+                            model_reference=model_reference,
+                            visual_reference=visual_reference)
+        if "error" in prep:
+            return GenResult(None, error=prep["error"])
         if "error" in prep:
             return GenResult(None, error=prep["error"])
 

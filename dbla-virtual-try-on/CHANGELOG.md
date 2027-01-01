@@ -3,60 +3,199 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.5] — 2027-01-01
+
+### Añadido
+
+**Actualización automática desde GitHub (F4.2)**
+- `VERSION`: 0.5.4 → 0.5.5
+- `app/updater.py`: `_install_github_update()` usa `gh` CLI para consultar `repos/CesarR-Devs/dbla-virtual-try-on/releases/latest`, descargar el asset `dbla-studio-windows.zip` y verificar su checksum SHA-256 antes de instalar.
+- Repositorio público: https://github.com/CesarR-Devs/dbla-virtual-try-on.git
+- Si no hay `update-channel.json` configurado (carpeta compartida), el actualizador consulta GitHub directamente.
+- El cliente solo necesita `gh` CLI instalado o puede seguir usando la carpeta compartida de Google Drive como antes.
+
+### Cambiado
+
+- `VERSION`: 0.5.4 → 0.5.5
+
+## [0.5.4] — 2027-01-01
+
+### Añadido
+
+**Actualizador funcional sin GitHub (F4.1)**
+- `app/preferences.py`: `set_update_folder()` y `update_folder` en `folders()` para guardar y leer la carpeta compartida de actualizaciones.
+- `app/window.py`: `_config_path` apunta a `settings.work / "config.json"`; `save_update_folder()` crea `update-channel.json` apuntando a la carpeta compartida; `preferences()` retorna `update_folder`.
+- `app/updater.py`: cuando `update-channel.json` existe, lee `latest.json` desde la carpeta compartida, compara versiones, descarga e instala el ZIP sin necesidad de GitHub ni `gh` CLI.
+- `web/index.html`: campo "Carpeta de actualizaciones (compartida)" con botón para elegir carpeta y guardar.
+- `web/app.js`: renderiza y guarda la carpeta de actualizaciones; el botón "Actualizar DBLA" usa la carpeta configurada.
+- `web/i18n.js`: traducciones EN/ES para el campo de actualizaciones.
+
+### Cambiado
+
+- `VERSION`: 0.5.3 → 0.5.4
+
+## [0.5.3] — 2027-01-01
+
+### Añadido
+
+**Botón de reset para desbloquear sets en limbo (F3.4)**
+- `app/store.py`: nuevo método `reset_state()` que resetea un trabajo al estado NEW, limpiando historial, crop_choices, result_angles y catalog_selections.
+- `app/window.py`: método `reset_catalog_set()` en la clase Api que llama al store y limpia cachés en memoria.
+- `web/index.html`: botón "Resetear este set (desbloquear)" que aparece solo cuando el set ya fue procesado.
+- `web/app.js`: evento onclick para resetear con confirmación y re-escaneo del inbox.
+- `web/i18n.js`: traducciones EN/ES para el botón de reset.
+
+### Cambiado
+
+- `VERSION`: 0.5.2 → 0.5.3
+
+## [0.5.2] — 2027-01-01
+
+### Añadido
+
+**Foto de referencia visual para consistencia entre generaciones (F3.3)**
+- `app/prompt.py`: `build()` acepta `visual_reference`; nuevo bloque `VISUAL_REFERENCE` que usa una foto de referencia previamente aprobada como guía maestra de estilo, iluminación, textura de piel y composición para todas las generaciones de la sesión.
+- `app/services/generation_service.py`: `prepare()` y `generate()` aceptan `visual_reference` y lo copian al staging como referencia de estilo.
+- `app/window.py`: `generate()` acepta `visual_reference` (decodifica base64 desde el frontend) e inserta el bloque VISUAL_REFERENCE al principio del prompt.
+- `web/index.html`: input de archivo "Foto de referencia visual (close-up aprobado)" para subir un close-up perfecto ya generado.
+- `web/app.js`: lee el archivo de referencia visual y lo envía como base64 al API.
+- `web/i18n.js`: traducciones EN/ES para el nuevo campo.
+
+### Cambiado
+
+- `VERSION`: 0.5.1 → 0.5.2
+
+## [0.5.1] — 2026-12-31
+
+### Añadido
+
+**Instrucciones adicionales y foto de modelo de referencia (F3.2)**
+- `app/prompt.py`: `build()` acepta `extra_instructions` y `model_reference`; bloque `DRESS_REALISM` mejorado con reglas de oro para no inventar detalles, piel natural y sin marcas de agua.
+- `app/services/generation_service.py`: `prepare()` y `generate()` aceptan `extra_instructions` y `model_reference`.
+- `app/window.py`: `generate()` acepta `extra_instructions` y `model_reference` (decodifica base64 desde el frontend).
+- `web/index.html`: campo de texto "Instrucciones adicionales" e input de archivo "Foto de la modelo (referencia de identidad)".
+- `web/app.js`: envía instrucciones adicionales y foto de modelo (como base64) al generar.
+- `web/i18n.js`: traducciones EN/ES para el nuevo campo.
+
+### Cambiado
+
+- `VERSION`: 0.5.0 → 0.5.1
+
+## [0.5.0] — 2026-12-31
+
+### Añadido
+
+**Instrucciones adicionales en generación (F3.1)**
+- `app/prompt.py`: `build()` acepta parámetro `extra_instructions` y lo añade como bloque "INSTRUCCIONES ADICIONALES" al final del prompt.
+- `app/services/generation_service.py`: `prepare()` y `generate()` aceptan `extra_instructions` y lo pasan al constructor de prompt.
+- `app/window.py`: `generate()` acepta `extra_instructions` y lo pasa al servicio de generación.
+- `web/index.html`: panel de "Instrucciones adicionales" con campo de texto antes del botón "Preparar generación".
+- `web/app.js`: `btn-generate` envía el texto del área de instrucciones a la API al generar.
+- `web/i18n.js`: traducciones para "Instrucciones adicionales", ejemplo y hint en español e inglés.
+
+### Cambiado
+
+- `VERSION`: 0.4.9 → 0.5.0
+
 ## [0.4.9] — 2026-12-26
 
-- La extensión 1.1.2 reconoce los controles actuales de envío y espera mientras se genera la imagen de ChatGPT. Tolera el cambio de dirección inicial del chat.
-- Si la descarga de una toma se interrumpe, puedes recuperarla desde el enlace privado del pedido original en ChatGPT y continuar con los ángulos restantes.
+### Cambiado
+
+**Extensión de Chrome de DBLA (v1.1.2)**
+- La extensión reconoce los controles de envío actuales y espera mientras se genera la imagen de ChatGPT.
+- Tolera el cambio de dirección inicial del chat.
+- Si la descarga de una toma se interrumpe, se puede recuperar desde el enlace privado del pedido original en ChatGPT y continuar con los ángulos restantes.
 - Al actualizar desde DBLA, la nueva ventana vuelve a conectar la extensión cuando se cierra la versión anterior.
-- Después de actualizar, recarga DBLA Studio en chrome://extensions y abre un chat nuevo.
+- Después de actualizar, se debe recargar DBLA Studio en `chrome://extensions` y abrir un chat nuevo.
 
 ## [0.4.8] — 2026-12-26
 
-- La extensión detecta la imagen al cargarse y avisa al comparador en cuanto el archivo está completo. DBLA comprueba también la carpeta periódicamente por si se pierde el aviso.
-- Recarga la extensión DBLA Studio en Chrome y abre un chat nuevo para usar la detección inmediata.
+### Cambiado
+
+- La extensión detecta la imagen al cargarse y avisa al comparador en cuanto el archivo está completo.
+- DBLA comprueba también la carpeta periódicamente por si se pierde el aviso.
+- Al actualizar, se debe recargar la extensión DBLA Studio en Chrome y abrir un chat nuevo para usar la detección inmediata.
 
 ## [0.4.7] — 2026-12-26
 
+### Añadido
+
 - El catálogo procesa la serie completa y muestra cada toma junto a la foto original. La primera imagen sirve de referencia para las siguientes.
-- ChatGPT web y Gemini web usan Google Chrome con la sesión habitual. La extensión admite el envío automático de series y reintenta descargas interrumpidas.
+- ChatGPT web y Gemini web usan Google Chrome con la sesión habitual.
+- La extensión admite el envío automático de series y reintenta descargas interrumpidas.
 - Cada vestido conserva su propia descarga. Se puede cancelar el ángulo pendiente, continuar la serie y seleccionar una toma para revisión sin aprobarla automáticamente.
-- Al actualizar hay que recargar DBLA Studio en Chrome y abrir una pestaña nueva del motor elegido.
+
+### Cambiado
+
+- Al actualizar, hay que recargar DBLA Studio en Chrome y abrir una pestaña nueva del motor elegido.
 
 ## [0.4.6] — 2026-12-14
 
 ### Añadido
-- Motor Gemini web a través de la extensión de Chrome de DBLA, igual que ChatGPT web.
-- Asistente guiado de instalación de la extensión en Ajustes, paso a paso.
+
+- **Motor Gemini web** a través de la extensión de Chrome de DBLA, igual que ChatGPT web.
+- Asistente guiado de instalación de la extensión en **Ajustes**, paso a paso.
 - Aviso cuando la extensión en Chrome está desactualizada y hay que recargarla.
 
-## [Unreleased] — DBLA Studio 0.4.1 → próxima
+## [0.4.5] — 2026-12-12
+
+### Añadido
+
+- **Puente de Chrome local** (`app/chrome_bridge.py`): servidor HTTP en `127.0.0.1:47836` que actúa de intermediario entre DBLA Studio y la extensión de Chrome. Permite:
+  - Preparar borradores en ChatGPT/Gemini con prompt y fotos de referencia.
+  - Reclamar trabajos pendientes por sitio (`chatgpt` / `gemini`).
+  - Recibir imágenes generadas desde la extensión y guardarlas en la carpeta de descarga del trabajo.
+  - Recuperar descargas interrumpidas mediante enlace privado del pedido original.
+- **Extensión de Chrome de DBLA (v1.1.2)**:
+  - `manifest.json` con `host_permissions` para `chatgpt.com` y `gemini.google.com`.
+  - Content scripts: `dbla-composer.js` (ChatGPT), `dbla-gemini-composer.js` (Gemini), `dbla-worker.js` (service worker), `dbla-result.js` (captura de imágenes generadas).
+  - Instalación automática desde Python (`chrome_bridge.install_files()`).
+  - Clave privada por usuario (`extension.key`).
+  - Sello de compilación (`build_stamp`) para detectar versiones desactualizadas.
+- **Nuevos archivos web**: `dbla-composer.js`, `dbla-gemini-composer.js`, `dbla-result.js`, `dbla-worker.js`.
+
+### Cambiado
+
+- `app/settings.py`: `GENERATORS` incluye ahora `"gemini_web"`; `DEFAULT_FALLBACK_ORDER` incluye entradas para `gemini_web`; nuevo campo `chatgpt_chrome_profile`.
+- `config/settings.example.yaml`: documenta `gemini_web` como motor y su orden de fallback.
+- `app/generators/__init__.py`: `AdapterFactory` crea `GeminiWebGenerator` para `"gemini_web"`.
+- `app/window.py`: soporta el motor `gemini_web`; `available_generators()` lo incluye sin condiciones adicionales.
+
+## [0.4.4] — 2026-12-12
 
 ### Añadido
 
 **F0 — Base y endurecimiento (chatgpt_web como motor principal)**
-- `app/generators/chatgpt_web.py`: selectores con fallbacks (múltiples opciones por elemento), viewport fijo 1280×900 (consistencia entre resoluciones/DPI), `health_check()` async (detecta login expirado, captcha, UI no cargada), backoff exponencial con hasta 3 reintentos, watcher de descargas con detección de tamaño estable, pantallazo de diagnóstico automático en errores.
-- `app/generators/__init__.py`: `AdapterFactory` con health check y cadena de fallback automática (`chatgpt_web → chrome → manual`), configurable desde `settings.yaml` vía `generator_fallback_order`; `create_sync()` para retrocompatibilidad.
-- `app/settings.py`: motor por defecto cambiado a `chatgpt_web`; nueva propiedad `generator_fallback_order` cargable desde YAML.
+- `app/generators/chatgpt_web.py` reescrito:
+  - Selectores con fallbacks (múltiples opciones por elemento).
+  - Viewport fijo 1280×900 (consistencia entre resoluciones/DPI).
+  - `health_check()` async (detecta login expirado, captcha, UI no cargada).
+  - Backoff exponencial con hasta 3 reintentos.
+  - Watcher de descargas con detección de tamaño estable.
+  - Pantallazo de diagnóstico automático en errores.
+- `app/generators/__init__.py`:
+  - `AdapterFactory` con health check y cadena de fallback automática (`chatgpt_web → chrome → manual`).
+  - `create_sync()` para retrocompatibilidad.
+  - `Generator` protocolo opcional con `health_check()`.
 - `config/settings.example.yaml`: `generator: chatgpt_web`; nueva sección `generator_fallback_order`.
 
 **F1a — Preparación en-app**
-- `app/window.py`: refactorizado como fachada delgada (~700 líneas → menos) que delega en servicios; `Api.preview()` delegado a `PreviewService`.
+- `app/window.py`: refactorizado como fachada delgada que delega en servicios; `Api.preview()` delegado a `PreviewService`.
 - `web/index.html`: panel "Preparación" en el inspector del catálogo con hoja de bloqueo editable y selector de vista principal (radio buttons con thumbnails).
 - `web/app.js`: `updatePreparationPanel()`, `renderLocksheetEditor()`, `renderViewThumbnails()`, `updatePrepStatus()`, `checkPreparationComplete()`; botón "Generar" requiere preparación completa antes de habilitarse.
 
 **F1b — Limpieza en-app con OpenCV**
 - `app/services/cleanup_service.py` (nuevo): `CleanupService` con `start_cleanup()`, `apply_stroke()` (pincel conservar / borrador fondo), `reset_cleanup()`, `accept_cleanup()` (guarda en `work/cleaned/` y marca estado `CLEANED`), `get_cleaned_path()`, `get_mask_stats()`.
-- `app/window.py`: métodos de API `cleanup_start()`, `cleanup_apply_stroke()`, `cleanup_reset()`, `cleanup_accept()`, `cleanup_stats()`, `cleanup_has()`, `cleanup_get_cleaned_path()`; `CleanupService` instanciado de forma opcional (no rompe si falla).
+- `app/window.py`: métodos de API `cleanup_start()`, `cleanup_apply_stroke()`, `cleanup_reset()`, `cleanup_accept()`, `cleanup_stats()`, `cleanup_has()`, `cleanup_get_cleaned_path()`; `CleanupService` instanciado de forma opcional.
 - `web/index.html`: panel "Limpieza del vestido" con canvas 600×800, overlay, toolbar de herramienta (pincel/borrador), slider de tamaño (10–200 px), estadísticas de cobertura.
 - `web/app.js`: lógica completa de canvas (puntero, trazo, vista previa en tiempo real), botones Iniciar/Restablecer/Aceptar, integración con `select()`.
-- `app/cleanup.py`: ya existía (`isolate_on_grey`); ahora consumido por `CleanupService`.
 
 **F2 — Calidad automática**
 - `app/services/quality_service.py` (nuevo): `QualityService` con 4 métricas:
-  - SSIM (similitud estructural original vs resultado),
-  - ratio de bordes anormales (detecta candy-wrapper / elementos inventados),
-  - marca de agua fantasma (halo estructural),
-  - textura de piel (detecta piel demasiado lisa / render).
+  - SSIM (similitud estructural original vs resultado).
+  - Ratio de bordes anormales (detecta candy-wrapper / elementos inventados).
+  - Marca de agua fantasma (halo estructural).
+  - Textura de piel (detecta piel demasiado lisa / render).
 - Puntuación de confianza 0–100 con clasificación (alta ≥85, media 60–84, baja <60).
 - Revisión humana obligatoria cuando hay defectos o confianza baja; auto-aprobación si confianza alta y sin defectos.
 - `app/window.py`: métodos `quality_score()` y `quality_apply_verdict()`; `QualityService` instanciado de forma opcional.
@@ -71,7 +210,8 @@ Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 - `web/app.js`: `updateQueueActions()`, `queueAdd()`, `queueProcessAll()`, `updateTemplatesActions()`, `templateApply()`, `loadTemplates()`; integración con `select()`.
 
 ### Cambiado
-- `app/window.py`: de ~1,348 líneas a fachada delgada (~700 líneas) delegando en 6 servicios; `generate()` ahora síncrono; `PreviewService` recibe `store`.
+
+- `app/window.py`: refactorizado como fachada delgada (~700 líneas) delegando en 6 servicios; `generate()` ahora síncrono; `PreviewService` recibe `store`.
 - `app/settings.py`: `generator` por defecto `chatgpt_web` (era `manual`); `generator_fallback_order` cargable desde YAML.
 - `app/generators/chatgpt_web.py`: reescrito con selectores robustos, health check, viewport fijo, backoff, watcher de descargas.
 - `app/generators/__init__.py`: `AdapterFactory` con health check y fallback; `Generator` protocolo opcional `health_check()`.
@@ -80,9 +220,11 @@ Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 - `app/services/delivery_service.py`, `ingestion_service.py`, `preview_service.py`: usan `store.result_path()` en lugar de `views.result_path()` (que no existía).
 
 ### Eliminado
+
 - Nada eliminado; `chrome` (Gemini Web) queda como fallback legacy sin nuevas features.
 
 ### Corregido
+
 - `app/fit_preview.py`: `fit_sheet()` ahora recibe `fit_report()` (diccionario) en lugar de `measurements` directo; evita `KeyError: 'status'`.
 - `app/window.py`: `generate_client_sample()` pasa `fit_report(measurements)` a `fit_sheet()`.
 - `app/services/generation_service.py`: `prepare()` acepta `override_primary`; `generate()` síncrono; usa `store.result_path()` en lugar de `views.result_path()`.
@@ -91,10 +233,9 @@ Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 - `app/window.py`: `choose_reference_folder()` devuelve clave `primary`; `generate_dress_reference()` usa nombres de attachment con prefijo numérico para `chatgpt_web`; `choose_dress_reference_result()` usa `_pick_image` y nombra archivo con stem de carpeta.
 
 ### Tecnología
+
 - Python 3.13, pywebview, OpenCV 4, NumPy, Pillow, PyYAML, SQLite, Playwright (opcional).
 - 118 pruebas unitarias pasando (`pytest -q`).
-
----
 
 ## [0.4.1] — 2026-11-28
 

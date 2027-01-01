@@ -277,9 +277,20 @@
           </div>
         </div>
         <div class="actions">
+          <label class="field-label" for="extra-instructions">Instrucciones adicionales</label>
+          <textarea id="extra-instructions" rows="3" placeholder="Ejemplo: 'El cierre del vestido debe estar cerrado' o 'Añade una bufanda roja'"></textarea>
+          <p class="hint">Estas instrucciones se añadirán al prompt de generación.</p>
+          <label class="field-label" for="model-reference">Foto de la modelo (referencia de identidad)</label>
+          <input type="file" id="model-reference" accept="image/*" capture>
+          <p class="hint">Selecciona una foto de la modelo para mantener la misma identidad en todas las generaciones.</p>
+          <label class="field-label" for="visual-reference">Foto de referencia visual (close-up aprobado)</label>
+          <input type="file" id="visual-reference" accept="image/*" capture>
+          <p class="hint">Sube un close-up perfecto ya generado para guiar el estilo, iluminación y consistencia de todas las demás generaciones.</p>
           <button id="btn-generate" class="button primary" disabled>Preparar generación</button>
           <button id="btn-import" class="button" hidden disabled>Elegir archivo de resultado</button>
+          <button id="btn-reset-set" class="button danger" hidden>Resetear este set (desbloquear)</button>
         </div>
+        <p id="reset-hint" class="hint" hidden>Esto restablecerá el set a estado inicial, como si nunca se hubiera procesado. Todas las generaciones previas se borrarán del registro.</p>
         <div class="asks" id="asks" hidden></div>
       </section>
       <p id="job-feedback" class="feedback" role="status" hidden></p>
@@ -587,6 +598,10 @@
     <p class="hint" id="chrome-status" role="status"></p>
     <h3 id="workspace-update-title"></h3>
     <p class="hint" id="workspace-version"></p>
+    <label class="field-label" for="workspace-update-folder" id="workspace-update-folder-label"></label>
+    <div class="download-actions"><input id="workspace-update-folder" readonly><button id="workspace-pick-update-folder" type="button" class="button"></button></div>
+    <button id="workspace-save-update-folder" type="button" class="button primary"></button>
+    <p class="hint" id="workspace-update-hint"></p>
     <button id="workspace-update" type="button" class="button"></button>
     <h3>Claves de API</h3>
     <p class="hint">Las claves se guardan en el Administrador de credenciales de Windows.</p>

@@ -29,11 +29,30 @@ class Preferences:
 
     def folders(self) -> dict:
         raw = self._read()
-        return {name: raw[name] for name in ("inbox", "output")
+        return {name: raw[name] for name in ("inbox", "output", "update_folder")
                 if isinstance(raw.get(name), str) and raw[name]}
 
     def set_folders(self, inbox: Path, output: Path) -> None:
         self._update(inbox=str(inbox), output=str(output))
+
+    def set_update_folder(self, folder: Path | None) -> None:
+        if folder is None:
+            self._remove("update_folder")
+        else:
+            self._update(update_folder=str(folder))
+
+    def _remove(self, key: str) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.path.parent,
+                                delete=False) as stream:
+            draft = Path(stream.name)
+            raw = self._read()
+            raw.pop(key, None)
+            json.dump(raw, stream, ensure_ascii=False)
+        try:
+            draft.replace(self.path)
+        finally:
+            draft.unlink(missing_ok=True)
 
     def _read(self) -> dict:
         try:
