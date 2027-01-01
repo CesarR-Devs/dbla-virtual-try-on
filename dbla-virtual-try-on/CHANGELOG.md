@@ -3,6 +3,21 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.6] — 2027-01-01
+
+### Corregido
+
+**Referencia visual por set (no global) (F4.3)**
+- `app/store.py`: nueva tabla `catalog_visual_references` para guardar la foto de referencia visual maestra por set (key del job).
+- `app/window.py`: `generate()` usa la referencia visual guardada por set si no se sube una nueva; `set_catalog_visual_reference()` guarda/elimina la referencia por set en `work/visual-references/`; `open_job()` retorna `visual_reference` en la respuesta.
+- `web/index.html`: muestra el nombre de la referencia visual guardada para el set actual; botón "Usar esta foto como referencia del set" y botón "Quitar referencia".
+- `web/app.js`: al abrir un set se muestra su referencia visual guardada; al generar, si no se sube una nueva foto se usa la guardada por set.
+- `web/i18n.js`: traducciones EN/ES para los nuevos mensajes.
+
+### Cambiado
+
+- `VERSION`: 0.5.5 → 0.5.6
+
 ## [0.5.5] — 2027-01-01
 
 ### Añadido

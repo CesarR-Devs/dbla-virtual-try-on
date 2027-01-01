@@ -84,6 +84,10 @@ CREATE TABLE IF NOT EXISTS catalog_framing (
     photo TEXT PRIMARY KEY,
     shot TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS catalog_visual_references (
+    key TEXT PRIMARY KEY,
+    photo TEXT NOT NULL
+);
 """
 
 
@@ -161,6 +165,23 @@ class Store:
         with closing(self._conn()) as conn, conn:
             row = conn.execute("SELECT photo FROM catalog_selections WHERE key = ?", (key,)).fetchone()
         return Path(row["photo"]) if row else None
+
+    def set_visual_reference(self, key: str, photo: Path) -> None:
+        """Guarda la foto de referencia visual maestra para un set específico."""
+        with closing(self._conn()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO catalog_visual_references VALUES (?, ?)",
+                         (key, str(photo)))
+
+    def get_visual_reference(self, key: str) -> Path | None:
+        """Obtiene la foto de referencia visual maestra guardada para un set."""
+        with closing(self._conn()) as conn, conn:
+            row = conn.execute("SELECT photo FROM catalog_visual_references WHERE key = ?", (key,)).fetchone()
+        return Path(row["photo"]) if row else None
+
+    def clear_visual_reference(self, key: str) -> None:
+        """Elimina la referencia visual maestra de un set."""
+        with closing(self._conn()) as conn, conn:
+            conn.execute("DELETE FROM catalog_visual_references WHERE key = ?", (key,))
 
     def get(self, key: str) -> Row | None:
         """By current key, by sha, or by any path these bytes have ever had.

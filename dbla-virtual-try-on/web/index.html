@@ -285,7 +285,12 @@
           <p class="hint">Selecciona una foto de la modelo para mantener la misma identidad en todas las generaciones.</p>
           <label class="field-label" for="visual-reference">Foto de referencia visual (close-up aprobado)</label>
           <input type="file" id="visual-reference" accept="image/*" capture>
-          <p class="hint">Sube un close-up perfecto ya generado para guiar el estilo, iluminación y consistencia de todas las demás generaciones.</p>
+          <p class="hint">Sube un close-up perfecto ya generado para guiar el estilo, iluminación y consistencia de todas las demás generaciones de este set.</p>
+          <div id="visual-reference-saved" class="saved-reference" hidden>
+            <strong id="visual-reference-saved-name"></strong>
+            <button id="btn-clear-visual-reference" class="button compact danger" type="button">Quitar referencia</button>
+          </div>
+          <button id="btn-set-visual-reference" class="button compact" hidden>Usar esta foto como referencia del set</button>
           <button id="btn-generate" class="button primary" disabled>Preparar generación</button>
           <button id="btn-import" class="button" hidden disabled>Elegir archivo de resultado</button>
           <button id="btn-reset-set" class="button danger" hidden>Resetear este set (desbloquear)</button>

@@ -423,6 +423,15 @@ function updateActions() {
   $('btn-reset-set').disabled = busy;
   $('reset-hint').hidden = !resettable || busy;
 
+  // Botón "Usar esta foto como referencia del set": mostrar solo si hay archivo seleccionado
+  const visualInput = $('visual-reference');
+  const hasVisualFile = Boolean(visualInput && visualInput.files && visualInput.files[0]);
+  $('btn-set-visual-reference').hidden = !hasVisualFile || busy;
+
+  // Mostrar/ocultar botón quitar referencia según si hay una guardada
+  const hasSavedVisual = Boolean(selectedJob?.visual_reference);
+  $('btn-clear-visual-reference').hidden = !hasSavedVisual || busy;
+
   updateDressSummary();
 }
 
@@ -631,6 +640,16 @@ async function select(key) {
     job ? api().catalog_series(key) : {},
   ]);
   selectedJob = job && { ...job, result, result_path: job.result };
+  // Mostrar referencia visual guardada para este set
+  const savedVisualRef = $('visual-reference-saved');
+  const savedVisualName = $('visual-reference-saved-name');
+  if (job?.visual_reference) {
+    savedVisualRef.hidden = false;
+    savedVisualName.textContent = job.visual_reference;
+  } else {
+    savedVisualRef.hidden = true;
+    savedVisualName.textContent = '';
+  }
   if (!sameDress || job?.result !== previousResult) {
     for (const input of $('dress-review-list').querySelectorAll('input')) input.checked = false;
   }
@@ -1164,7 +1183,7 @@ $('btn-generate').onclick = () => operate(async () => {
     });
   }
 
-  // Leer foto de referencia visual si existe
+  // Leer foto de referencia visual si existe (solo se envía si es nueva para este set)
   const visualFileInput = $('visual-reference');
   let visualReferenceBase64 = null;
   if (visualFileInput && visualFileInput.files && visualFileInput.files[0]) {
@@ -1203,6 +1222,33 @@ $('btn-reset-set').onclick = () => operate(async () => {
   const result = await api().reset_catalog_set(key);
   if (result.error) { feedback(result.error); return; }
   feedback(t('Set reseteado. Puede volver a generar.', 'Set reset. You can generate again.'));
+  await refresh(key);
+});
+
+$('btn-set-visual-reference').onclick = () => operate(async () => {
+  const key = current;
+  const fileInput = $('visual-reference');
+  if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+    feedback(t('Selecciona una foto primero.', 'Select a photo first.'));
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const base64 = reader.result.split(',')[1];
+    const result = await api().set_catalog_visual_reference(key, base64);
+    if (result.error) { feedback(result.error); return; }
+    feedback(t('Referencia visual guardada para este set.', 'Visual reference saved for this set.'));
+    await refresh(key);
+  };
+  reader.onerror = () => feedback(t('No se pudo leer la foto.', 'Could not read the photo.'));
+  reader.readAsDataURL(fileInput.files[0]);
+});
+
+$('btn-clear-visual-reference').onclick = () => operate(async () => {
+  const key = current;
+  const result = await api().set_catalog_visual_reference(key, null);
+  if (result.error) { feedback(result.error); return; }
+  feedback(t('Referencia visual eliminada.', 'Visual reference removed.'));
   await refresh(key);
 });
 

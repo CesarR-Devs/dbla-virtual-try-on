@@ -561,6 +561,7 @@ class Api(DressViewsApi, HubApi):
                 "cleanup_active": self._catalog_cleaned_photo(key, angle) is not None,
                 "shot": self.store.catalog_shot(str(angle)),
                 "saved_reference": saved.name if saved else "",
+                "visual_reference": self.store.get_visual_reference(key).name if self.store.get_visual_reference(key) else "",
                 "has_delivery": self._catalog_delivery(key) is not None,
                 "use_saved_reference": bool(saved and key in self._catalog_use_library),
                 "background": self._catalog_backgrounds[key].name if key in self._catalog_backgrounds else "",
@@ -928,6 +929,11 @@ class Api(DressViewsApi, HubApi):
                             model_path = Path(model_reference)
                     if model_path and model_path.is_file():
                         extra_attachments.append((model_path, f"modelo-referencia{model_path.suffix}"))
+                # Si no hay visual_reference nueva del frontend, usar la guardada por set
+                if not visual_reference:
+                    stored_visual = self.store.get_visual_reference(key)
+                    if stored_visual and stored_visual.is_file():
+                        visual_reference = str(stored_visual)
                 if visual_reference:
                     visual_path = None
                     try:
@@ -1794,6 +1800,37 @@ class Api(DressViewsApi, HubApi):
         # Forzar re-escaneo para que el job aparezca como nuevo
         self._scan_inbox()
         return {"key": key, "state": State.NEW.value, "reset": True}
+
+    def set_catalog_visual_reference(self, key: str, photo_data: str | None) -> dict:
+        """Establece o elimina la foto de referencia visual maestra para un set específico.
+
+        Cada set (carpeta del inbox) puede tener su propia referencia visual maestra
+        que se usará automáticamente en todas las generaciones de ese set.
+
+        `photo_data` puede ser:
+        - Una cadena base64 con los datos de la imagen (desde el frontend)
+        - None para limpiar la referencia guardada
+        """
+        job = self._jobs.get(key)
+        if job is None:
+            return {"error": f"{key} is not in the inbox"}
+        try:
+            if photo_data:
+                # Decodificar base64 y guardar en ubicación persistente
+                import base64 as _b64
+                decoded = _b64.b64decode(photo_data)
+                ref_dir = self.settings.work / "visual-references"
+                ref_dir.mkdir(parents=True, exist_ok=True)
+                safe_key = key.replace("/", "__").replace("\\", "__")
+                ref_path = ref_dir / f"{safe_key}-visual.png"
+                ref_path.write_bytes(decoded)
+                self.store.set_visual_reference(key, ref_path)
+                return {"key": key, "visual_reference": ref_path.name, "set": True}
+            else:
+                self.store.clear_visual_reference(key)
+                return {"key": key, "visual_reference": None, "cleared": True}
+        except OSError:
+            return {"error": "No se pudo guardar la referencia visual."}
 
     def _generator(self, staging: Path, engine: str):
         if engine == "manual":
