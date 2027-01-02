@@ -1840,8 +1840,10 @@ function applyPreferences(settings) {
   // Inicializar estado de actualización
   const updatePanel = $('update-status');
   const noUpdatePanel = $('update-no-update');
+  const updateActions = $('update-actions');
   updatePanel.hidden = true;
   noUpdatePanel.hidden = true;
+  updateActions.hidden = true;
   $('workspace-update').hidden = true;
   $('workspace-update-later').hidden = true;
   $('app-language').value = settings.language;
@@ -2033,6 +2035,7 @@ $('workspace-update-later').onclick = () => {
   $('workspace-update').hidden = false;
   $('workspace-update-later').hidden = true;
   $('update-status').hidden = true;
+  $('update-actions').hidden = true;
 };
 
 function renderCredentials(keys) {
@@ -2107,6 +2110,7 @@ $('open-settings').onclick = async () => {
     const updateInfo = await api().check_app_update();
     const updatePanel = $('update-status');
     const noUpdatePanel = $('update-no-update');
+    const updateActions = $('update-actions');
     const currentVersionEl = $('update-current-version');
     const latestVersionEl = $('update-latest-version');
     const updateSizeEl = $('update-size');
@@ -2116,11 +2120,13 @@ $('open-settings').onclick = async () => {
 
     updatePanel.hidden = true;
     noUpdatePanel.hidden = true;
+    updateActions.hidden = true;
     updateBtn.hidden = true;
     updateLaterBtn.hidden = true;
 
     if (updateInfo.error) {
       // Si hay error, mostrar el botón de actualizar por si acaso
+      updateActions.hidden = false;
       updateBtn.hidden = false;
       updateBtn.textContent = t('Actualizar DBLA', 'Update DBLA');
       updateLaterBtn.hidden = true;
@@ -2131,6 +2137,7 @@ $('open-settings').onclick = async () => {
       latestVersionEl.textContent = updateInfo.latest_version;
       updateSizeEl.textContent = updateInfo.size_human ? `(${updateInfo.size_human})` : '';
       updatePanel.hidden = false;
+      updateActions.hidden = false;
       updateBtn.hidden = false;
       updateLaterBtn.hidden = false;
       updateBtn.textContent = t('Actualizar ahora', 'Update now');
@@ -2141,8 +2148,10 @@ $('open-settings').onclick = async () => {
     }
   } catch {
     // Si falla la verificación, mostrar botón por si acaso
+    $('update-actions').hidden = false;
     $('workspace-update').hidden = false;
     $('workspace-update').textContent = t('Actualizar DBLA', 'Update DBLA');
+    $('workspace-update-later').hidden = true;
   }
   $('settings-dialog').showModal();
 };

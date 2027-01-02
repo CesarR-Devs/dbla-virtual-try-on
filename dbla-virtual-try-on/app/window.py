@@ -947,6 +947,8 @@ class Api(DressViewsApi, HubApi):
                     if visual_path and visual_path.is_file():
                         extra_attachments.append((visual_path, f"referencia-visual{visual_path.suffix}"))
                 # Insertar attachments extra al principio de sources (orden: visual primero, luego modelo)
+                # Guardar los nombres originales de las referencias del vestido ANTES de insertar las extra
+                original_names = names.copy()
                 for path, name in reversed(extra_attachments):
                     sources.insert(0, path)
                     names.insert(0, name)
@@ -972,7 +974,7 @@ class Api(DressViewsApi, HubApi):
                             "Do not change her appearance between images."
                         )
                 names = self._attachment_names(generator, sources)
-                built = self._build_catalog_prompt(job, scene, angle, references, names[:len(references)],
+                built = self._build_catalog_prompt(job, scene, angle, references, original_names[:len(references)],
                                                   saved, cleaned, names[-1] if background else None)
                 if extra_instructions and extra_instructions.strip():
                     built["prompt"] = built["prompt"] + "\n\nINSTRUCCIONES ADICIONALES:\n" + extra_instructions.strip()

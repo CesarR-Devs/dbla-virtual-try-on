@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.8] — 2027-01-01
+
+### Corregido
+
+**Generación de imágenes (F4.5)**
+- `app/window.py`: corregido bug donde los nombres de referencia del vestido se mezclaban con las referencias extra (modelo y visual) al construir el prompt, lo que causaba que la generación no pusiera el prompt ni las fotos correctamente.
+- `web/index.html`: movido el botón "Actualizar ahora" fuera del panel oculto para que siempre se vea cuando hay una actualización disponible.
+- `web/app.js`: panel de acciones de actualización separado para mostrar/ocultar correctamente; verificación de actualización al abrir Ajustes con manejo de errores.
+
+### Cambiado
+
+- `VERSION`: 0.5.7 → 0.5.8
+
 ## [0.5.7] — 2027-01-01
 
 ### Mejorado
