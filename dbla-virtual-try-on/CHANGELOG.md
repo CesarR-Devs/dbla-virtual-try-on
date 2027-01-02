@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.11] — 2027-01-02
+
+### Corregido
+
+**App no inicia / Settings deshabilitado (F4.7)**
+- `web/app.js`: el controlador `pywebviewready` carga `generator_name()` y `preferences()` de forma independiente con try/catch separados; Settings siempre se habilita al iniciar aunque falle la carga inicial; `applyPreferences` tiene valores por defecto para todos los campos
+- `app/window.py`: `preferences()` envuelto en try/except — devuelve datos parciales con `_error` en lugar de lanzar excepción
+
+### Cambiado
+
+- `VERSION`: 0.5.10 → 0.5.11
+
 ## [0.5.10] — 2027-01-02
 
 ### Corregido
