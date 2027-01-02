@@ -372,8 +372,14 @@ function updateActions() {
   const canGenerate = Boolean(state) && state !== 'NEEDS_PHOTO';
   const inSeries = previewedSeriesAngle !== null;
   const reviewing = !inSeries && state === 'NEEDS_REVIEW' && Boolean(selectedJob?.result);
-  $('btn-generate').disabled = busy || !canGenerate || catalogSeries.waiting;
-  if (!canGenerate && selectedJob) {
+  const seriesWaiting = Boolean(catalogSeries?.waiting);
+  $('btn-generate').disabled = busy || !canGenerate || seriesWaiting;
+  if (busy) {
+    $('btn-generate').title = t('Procesando… Espera a que termine.', 'Processing… Please wait.');
+  } else if (seriesWaiting) {
+    $('btn-generate').title = t('Hay un ángulo pendiente en la serie. Cancélalo o impórtalo primero.',
+      'There is a pending angle in the series. Cancel or import it first.');
+  } else if (!canGenerate && selectedJob) {
     $('btn-generate').title = t('Este vestido necesita una foto primero.', 'This dress needs a photo first.');
   } else if (!canGenerate && !selectedJob) {
     $('btn-generate').title = t('Selecciona un vestido de la lista.', 'Select a dress from the list.');
@@ -424,8 +430,8 @@ function updateActions() {
   $('job-filter').disabled = busy;
   for (const button of $('asks').querySelectorAll('button')) button.disabled = busy;
 
-  // Botón de reset: mostrar solo cuando el set ya fue procesado (no es NEW)
-  const resettable = Boolean(selectedJob) && selectedJob.state !== 'NEW';
+  // Botón de reset: mostrar cuando el set ya fue procesado o tiene una serie activa/pendiente
+  const resettable = Boolean(selectedJob) && (selectedJob.state !== 'NEW' || Boolean(catalogSeries?.total));
   $('btn-reset-set').hidden = !resettable;
   $('btn-reset-set').disabled = busy;
   $('reset-hint').hidden = !resettable || busy;
@@ -647,12 +653,16 @@ async function select(key) {
   $('job-state').textContent = t(stateLabel);
   $('job-state').hidden = !job;
   catalogAngle = job?.primary_index ?? 0;
+  const safeCall = (promise, fallback) => Promise.resolve(promise).catch((error) => {
+    console.error('select preview/series failed:', error);
+    return fallback;
+  });
   const [original, result, background, libraryImage, series] = await Promise.all([
-    job ? api().preview_catalog_angle(key, catalogAngle, false) : '',
-    job?.result ? api().preview(key, 'result') : '',
-    job?.background ? api().preview_catalog_background(key) : '',
-    job?.saved_reference ? api().preview_catalog_library(key, true) : '',
-    job ? api().catalog_series(key) : {},
+    job ? safeCall(api().preview_catalog_angle(key, catalogAngle, false), '') : '',
+    job?.result ? safeCall(api().preview(key, 'result'), '') : '',
+    job?.background ? safeCall(api().preview_catalog_background(key), '') : '',
+    job?.saved_reference ? safeCall(api().preview_catalog_library(key, true), '') : '',
+    job ? safeCall(api().catalog_series(key), {}) : {},
   ]);
   selectedJob = job && { ...job, result, result_path: job.result };
   // Mostrar referencia visual guardada para este set
@@ -709,6 +719,10 @@ async function select(key) {
     job?.warnings.join(' · ') || '');
   updatePreparationPanel();
   updateActions();
+  updateCleanupActions();
+  updateQualityActions();
+  updateQueueActions();
+  updateTemplatesActions();
 }
 
 function updateCatalogAngleSelection(job) {
@@ -1439,7 +1453,7 @@ window.addEventListener('pywebviewready', async () => {
     // Aplicar preferencias mínimas para que la UI no quede rota
     try {
       applyPreferences({
-        version: '0.5.10',
+        version: '',
         inbox: '',
         output: '',
         language: 'es',
@@ -1464,6 +1478,8 @@ window.addEventListener('pywebviewready', async () => {
     console.error('scanCatalog failed:', error);
     feedback(t('No se pudo escanear el catálogo: ') + String(error));
   }
+
+  loadTemplates();
 });
 
 $('generator').onchange = () => {
@@ -1873,7 +1889,7 @@ function applyPreferences(settings) {
   settings.language = settings.language || 'es';
   settings.inbox = settings.inbox || '';
   settings.output = settings.output || '';
-  settings.version = settings.version || '0.5.10';
+  settings.version = settings.version || '';
   settings.update_folder = settings.update_folder || '';
   settings.generators = settings.generators || ['manual'];
   settings.supervisors = settings.supervisors || ['local'];
@@ -1900,10 +1916,10 @@ function applyPreferences(settings) {
   // Inicializar estado de actualización
   const updatePanel = $('update-status');
   const noUpdatePanel = $('update-no-update');
-  const updateActions = $('update-actions');
+  const updateActionsPanel = $('update-actions');
   updatePanel.hidden = true;
   noUpdatePanel.hidden = true;
-  updateActions.hidden = true;
+  updateActionsPanel.hidden = true;
   $('workspace-update').hidden = true;
   $('workspace-update-later').hidden = true;
   $('app-language').value = settings.language;
@@ -2170,7 +2186,7 @@ $('open-settings').onclick = async () => {
     const updateInfo = await api().check_app_update();
     const updatePanel = $('update-status');
     const noUpdatePanel = $('update-no-update');
-    const updateActions = $('update-actions');
+    const updateActionsPanel = $('update-actions');
     const currentVersionEl = $('update-current-version');
     const latestVersionEl = $('update-latest-version');
     const updateSizeEl = $('update-size');
@@ -2180,13 +2196,13 @@ $('open-settings').onclick = async () => {
 
     updatePanel.hidden = true;
     noUpdatePanel.hidden = true;
-    updateActions.hidden = true;
+    updateActionsPanel.hidden = true;
     updateBtn.hidden = true;
     updateLaterBtn.hidden = true;
 
     if (updateInfo.error) {
       // Si hay error, mostrar el botón de actualizar por si acaso
-      updateActions.hidden = false;
+      updateActionsPanel.hidden = false;
       updateBtn.hidden = false;
       updateBtn.textContent = t('Actualizar DBLA', 'Update DBLA');
       updateLaterBtn.hidden = true;
@@ -2197,7 +2213,7 @@ $('open-settings').onclick = async () => {
       latestVersionEl.textContent = updateInfo.latest_version;
       updateSizeEl.textContent = updateInfo.size_human ? `(${updateInfo.size_human})` : '';
       updatePanel.hidden = false;
-      updateActions.hidden = false;
+      updateActionsPanel.hidden = false;
       updateBtn.hidden = false;
       updateLaterBtn.hidden = false;
       updateBtn.textContent = t('Actualizar ahora', 'Update now');
@@ -2399,14 +2415,6 @@ $('cleanup-reset').onclick = () => operate(async () => {
 });
 $('cleanup-accept').onclick = () => operate(cleanupAccept);
 
-// Integrar con select(): mostrar panel de limpieza cuando se selecciona un trabajo
-const _originalSelect = select;
-select = async function(key) {
-  await _originalSelect.call(this, key);
-  updateCleanupActions();
-  updateQualityActions();
-};
-
 /* ========== Calidad automática (F2) ========== */
 let qualityBusy = false;
 
@@ -2538,7 +2546,7 @@ async function updateQueueActions() {
 async function queueAdd() {
   if (!selectedJob) return;
   const engine = $('generator').value;
-  const scene = $('quality-score-value') ? 'default' : 'default'; // escena por defecto
+  const scene = 'default';
   const result = await api().queue_add(selectedJob.key, engine, scene);
   if (result.error) { feedback(result.error); return; }
   feedback(t('Añadido a la cola (posición {{pos}})', 'Added to queue (position {{pos}})')
@@ -2632,18 +2640,5 @@ async function loadTemplates() {
     // silencioso: las plantillas son opcionales
   }
 }
-
-// Integrar con select()
-const _originalSelect2 = select;
-select = async function(key) {
-  await _originalSelect2.call(this, key);
-  updateQueueActions();
-  updateTemplatesActions();
-};
-
-// Cargar plantillas al iniciar la app
-window.addEventListener('pywebviewready', () => {
-  loadTemplates();
-});
 
 

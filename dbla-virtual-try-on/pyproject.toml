@@ -1,6 +1,6 @@
 [project]
 name = "dbla-virtual-try-on"
-version = "0.4.9"
+version = "0.5.13"
 description = "Turns gown photos from a synced Drive folder into checked try-on images"
 requires-python = ">=3.12"
 dependencies = [
@@ -31,7 +31,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["app", "app.checks", "app.generators", "web"]
+packages = ["app", "app.checks", "app.generators", "app.services", "web"]
 
 [tool.setuptools.package-data]
 web = ["*.html", "*.js", "*.css", "*.ico", "model-viewer-LICENSE.txt"]

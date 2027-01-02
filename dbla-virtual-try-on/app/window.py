@@ -168,17 +168,6 @@ class Api(DressViewsApi, HubApi):
         if scan_on_start:
             self._scan_inbox()
 
-    def preview(self, key: str, kind: str) -> str:
-        """Previsualización de imagen (delegado a PreviewService)."""
-        result = self.preview_service.preview(key)
-        if kind == "result":
-            return result.get("result", "") or ""
-        if kind == "original":
-            return result.get("original", "") or ""
-        if kind == "thumbnail":
-            return result.get("result", "") or ""
-        return ""
-
     # --- Limpieza con OpenCV (F1b) ---
 
     def cleanup_start(self, key: str) -> dict:
@@ -947,17 +936,18 @@ class Api(DressViewsApi, HubApi):
                     if visual_path and visual_path.is_file():
                         extra_attachments.append((visual_path, f"referencia-visual{visual_path.suffix}"))
                 # Insertar attachments extra al principio de sources (orden: visual primero, luego modelo)
-                # Guardar los nombres originales de las referencias del vestido ANTES de insertar las extra
-                original_names = names.copy()
-                for path, name in reversed(extra_attachments):
+                for path, _name in reversed(extra_attachments):
                     sources.insert(0, path)
-                    names.insert(0, name)
+                names = self._attachment_names(generator, sources)
+                extra_count = len(extra_attachments)
+                dress_names = names[extra_count:extra_count + len(references)]
                 # Construir bloques de prompt para referencias extra
                 ref_blocks = []
-                for path, name in extra_attachments:
+                for index, (_path, name) in enumerate(extra_attachments):
+                    attachment_name = names[index]
                     if "visual" in name.lower():
                         ref_blocks.append(
-                            f'VISUAL REFERENCE: "{path.name}" (attachment 0). '
+                            f'VISUAL REFERENCE: "{attachment_name}" (attachment {index}). '
                             "This is a previously approved, perfect rendering of this same gown. "
                             "Use it as the MASTER STYLE REFERENCE for ALL generations in this session. "
                             "Match its lighting quality, skin texture, hair rendering, dress fabric appearance, "
@@ -968,13 +958,12 @@ class Api(DressViewsApi, HubApi):
                         )
                     elif "modelo" in name.lower() or "model" in name.lower():
                         ref_blocks.append(
-                            f'MODEL REFERENCE: "{path.name}" (attachment 0). '
+                            f'MODEL REFERENCE: "{attachment_name}" (attachment {index}). '
                             "Use this model's face, body shape, and appearance for ALL generations. "
                             "Maintain consistency with previous images of this same model. "
                             "Do not change her appearance between images."
                         )
-                names = self._attachment_names(generator, sources)
-                built = self._build_catalog_prompt(job, scene, angle, references, original_names[:len(references)],
+                built = self._build_catalog_prompt(job, scene, angle, references, dress_names,
                                                   saved, cleaned, names[-1] if background else None)
                 if extra_instructions and extra_instructions.strip():
                     built["prompt"] = built["prompt"] + "\n\nINSTRUCCIONES ADICIONALES:\n" + extra_instructions.strip()
@@ -1820,6 +1809,7 @@ class Api(DressViewsApi, HubApi):
         self._catalog_backgrounds.pop(key, None)
         self._catalog_use_library.discard(key)
         self._pending_catalog_angles.pop(key, None)
+        self._angle_series.pop(key, None)
         # Forzar re-escaneo para que el job aparezca como nuevo
         self._scan_inbox()
         return {"key": key, "state": State.NEW.value, "reset": True}

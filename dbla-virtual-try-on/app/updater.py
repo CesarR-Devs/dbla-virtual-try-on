@@ -5,7 +5,6 @@ import os
 import re
 import shutil
 import subprocess
-import urllib.request
 from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile

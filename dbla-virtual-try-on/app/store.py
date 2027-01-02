@@ -278,6 +278,7 @@ class Store:
             conn.execute("DELETE FROM crop_choices WHERE sha256 = ?", (row.sha256,))
             conn.execute("DELETE FROM result_angles WHERE sha256 = ?", (row.sha256,))
             conn.execute("DELETE FROM catalog_selections WHERE key = ?", (key,))
+            conn.execute("DELETE FROM catalog_angle_series WHERE key = ?", (key,))
             conn.execute("INSERT INTO history (sha256, state, note, at) VALUES (?,?,?,?)",
                          (row.sha256, State.NEW.value, "Reset para reprocesar (set desbloqueado)", _now()))
 

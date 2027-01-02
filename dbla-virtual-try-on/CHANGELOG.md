@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.13] — 2027-01-02
+
+### Corregido
+
+- `app/window.py`: corregido `UnboundLocalError` en `Api.generate()` donde `names` se copiaba antes de definirse; ahora las referencias extra se insertan antes de calcular `_attachment_names()` y se separan limpiamente de las referencias del vestido.
+- `app/window.py`: eliminado el método duplicado `preview()` que quedaba sobrescrito.
+- `app/window.py` y `app/store.py`: `reset_catalog_set()` / `reset_state()` ahora también limpian `catalog_angle_series` y `self._angle_series` para desbloquear sets con series pendientes atascadas.
+- `app/updater.py`: eliminado import sin usar de `urllib.request`.
+- `web/app.js`: corregido shadowing de `updateActions` por variable local (`updateActionsPanel`) en `applyPreferences()` y `checkAppUpdate()` que provocaba `TypeError` al iniciar y forzaba fallback a `manual`.
+- `web/app.js`: `updateActions()` muestra motivo cuando `#btn-generate` está deshabilitado por proceso en curso o serie pendiente; `#btn-reset-set` se muestra también si hay serie pendiente aunque el estado sea `NEW`; `Promise.all` en `select()` protegido contra errores parciales.
+- `web/app.js`: consolidados los listeners `pywebviewready` y eliminados los monkey-patches `_originalSelect` / `_originalSelect2` y fallbacks hardcodeados `'0.5.10'`.
+- `web/index.html`: agregados `id="update-progress"` e `id="update-bar"` faltantes.
+- `pyproject.toml`: sincronizada `version` a `0.5.13` y agregado `app.services` a `packages`.
+
+### Añadido
+
+- `Abrir-DBLA.cmd`: lanzador de doble clic en la raíz del proyecto usando `.venv\Scripts\pythonw.exe` (sin consola negra).
+
 ## [0.5.12] — 2027-01-02
 
 ### Corregido
