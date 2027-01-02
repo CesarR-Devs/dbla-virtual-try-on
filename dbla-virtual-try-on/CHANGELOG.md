@@ -3,6 +3,18 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.9] — 2027-01-02
+
+### Corregido
+
+**App no inicia (F4.6)**
+- `app/window.py`: agregada importación faltante de `check_update` desde `app.updater`. Sin esta importación, al abrir Ajustes la app fallaba con NameError y no podía iniciar correctamente.
+- Se eliminó importación no usada de `urllib.request` en `app/updater.py`.
+
+### Cambiado
+
+- `VERSION`: 0.5.8 → 0.5.9
+
 ## [0.5.8] — 2027-01-01
 
 ### Corregido

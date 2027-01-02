@@ -53,7 +53,7 @@ from app.settings import GENERATORS, Settings
 from app.services import CleanupService, DeliveryService, GenerationService, IngestionService, PreviewService, QualityService
 from app.store import State, Store
 from app.supervision import review
-from app.updater import install_update, version
+from app.updater import install_update, version, check_update
 from app.vision import upright_reference
 
 DEFAULT_SCENE = "a tropical lawn in soft late-afternoon light"
