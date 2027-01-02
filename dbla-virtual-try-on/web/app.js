@@ -373,6 +373,13 @@ function updateActions() {
   const inSeries = previewedSeriesAngle !== null;
   const reviewing = !inSeries && state === 'NEEDS_REVIEW' && Boolean(selectedJob?.result);
   $('btn-generate').disabled = busy || !canGenerate || catalogSeries.waiting;
+  if (!canGenerate && selectedJob) {
+    $('btn-generate').title = t('Este vestido necesita una foto primero.', 'This dress needs a photo first.');
+  } else if (!canGenerate && !selectedJob) {
+    $('btn-generate').title = t('Selecciona un vestido de la lista.', 'Select a dress from the list.');
+  } else {
+    $('btn-generate').title = '';
+  }
   updateCatalogSeriesActions(canGenerate);
   $('choose-catalog-background').disabled = busy || !canGenerate;
   $('clear-catalog-background').disabled = busy || !canGenerate;
@@ -612,7 +619,15 @@ async function select(key) {
   const previousResult = selectedJob?.result_path;
   current = key;
   setPicking(false);
-  let job = key ? await api().open_job(key) : null;
+  let job = null;
+  if (key) {
+    try {
+      job = await api().open_job(key);
+    } catch (error) {
+      feedback(t('No se pudo abrir el trabajo: ') + String(error));
+      job = null;
+    }
+  }
   const needsChecks = job?.result && checkable.has(job.state) &&
     (job.state !== 'NEEDS_REVIEW' || !job.report);
   let checkError = '';
@@ -1164,45 +1179,51 @@ addEventListener('pointermove', (event) => {
 /* ---- deciding ---- */
 /* Preparing a generation builds the instruction in Python — the fail conditions and
    the garment lock are not retyped here, and cannot be forgotten. */
-$('btn-generate').onclick = () => operate(async () => {
+$('btn-generate').onclick = () => {
   const key = current;
-  chatgptDownloads.delete(downloadSlot('catalog'));
-  feedback(t(stagesFiles(generator) ? 'Preparando archivos…' : 'Generando imagen…'));
-  const extraInstructions = $('extra-instructions').value.trim();
-  
-  // Leer foto de modelo de referencia si existe
-  const modelFileInput = $('model-reference');
-  let modelReferenceBase64 = null;
-  if (modelFileInput && modelFileInput.files && modelFileInput.files[0]) {
-    const file = modelFileInput.files[0];
-    modelReferenceBase64 = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result.split(',')[1]); // solo los datos base64, sin el prefijo data:...
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
+  if (!key) {
+    feedback(t('Selecciona primero un vestido de la lista.', 'Please select a dress from the list first.'));
+    return;
   }
+  operate(async () => {
+    chatgptDownloads.delete(downloadSlot('catalog'));
+    feedback(t(stagesFiles(generator) ? 'Preparando archivos…' : 'Generando imagen…'));
+    const extraInstructions = $('extra-instructions').value.trim();
+    
+    // Leer foto de modelo de referencia si existe
+    const modelFileInput = $('model-reference');
+    let modelReferenceBase64 = null;
+    if (modelFileInput && modelFileInput.files && modelFileInput.files[0]) {
+      const file = modelFileInput.files[0];
+      modelReferenceBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
 
-  // Leer foto de referencia visual si existe (solo se envía si es nueva para este set)
-  const visualFileInput = $('visual-reference');
-  let visualReferenceBase64 = null;
-  if (visualFileInput && visualFileInput.files && visualFileInput.files[0]) {
-    const file = visualFileInput.files[0];
-    visualReferenceBase64 = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result.split(',')[1]); // solo los datos base64, sin el prefijo data:...
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
-  }
+    // Leer foto de referencia visual si existe (solo se envía si es nueva para este set)
+    const visualFileInput = $('visual-reference');
+    let visualReferenceBase64 = null;
+    if (visualFileInput && visualFileInput.files && visualFileInput.files[0]) {
+      const file = visualFileInput.files[0];
+      visualReferenceBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
 
-  const result = await api().generate(key, null, generator, extraInstructions, modelReferenceBase64, visualReferenceBase64);
-  if (result.error) { feedback(result.error); return; }
-  if (result.image) await refresh(key);
-  else if (BROWSER.has(generator)) feedback(await chatgptInstructions(result.staged_in, 'catalog', key, 'catalog', generator));
-  else feedback(t(`Archivos preparados en ${result.staged_in}. Cuando tengas la imagen, pulsa Elegir archivo de resultado.`,
-    `Files prepared in ${result.staged_in}. When the image is ready, click Choose result file.`));
-});
+    const result = await api().generate(key, null, generator, extraInstructions, modelReferenceBase64, visualReferenceBase64);
+    if (result.error) { feedback(result.error); return; }
+    if (result.image) await refresh(key);
+    else if (BROWSER.has(generator)) feedback(await chatgptInstructions(result.staged_in, 'catalog', key, 'catalog', generator));
+    else feedback(t(`Archivos preparados en ${result.staged_in}. Cuando tengas la imagen, pulsa Elegir archivo de resultado.`,
+      `Files prepared in ${result.staged_in}. When the image is ready, click Choose result file.`));
+  });
+};
 
 $('btn-import').onclick = () => operate(async () => {
   const key = current;
