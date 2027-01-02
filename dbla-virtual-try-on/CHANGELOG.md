@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.12] — 2027-01-02
+
+### Corregido
+
+**Generate button does nothing (F4.8)**
+- `web/app.js`: btn-generate onclick verifica que hay trabajo seleccionado antes de operar, con feedback claro si no hay ninguno
+- `web/app.js`: select() tiene try/catch alrededor de api().open_job(key) para no dejar selectedJob en null si falla la apertura
+- `web/app.js`: updateActions() agrega título explicativo al botón Generate cuando está deshabilitado (sin trabajo seleccionado o necesita foto primero)
+- `VERSION`: 0.5.11 → 0.5.12
+
 ## [0.5.11] — 2027-01-02
 
 ### Corregido
