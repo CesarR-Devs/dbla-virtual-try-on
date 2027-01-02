@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/).
 Este proyecto sigue [Versionado Semántico](https://semver.org/es/).
 
+## [0.5.10] — 2027-01-02
+
+### Corregido
+
+**App no inicia / Settings deshabilitado (F4.7)**
+- `web/app.js`: el controlador `pywebviewready` ahora carga `generator_name()` y `preferences()` de forma independiente. Si cualquiera falla, Settings sigue habilitado y el catálogo se escanea igual.
+- `app/window.py`: `preferences()` envuelto en try/except — devuelve datos parciales con `_error` en lugar de lanzar excepción si algo falla.
+- `app/window.py`: importación `check_update` verificada desde `app.updater`.
+
+### Cambiado
+
+- `VERSION`: 0.5.9 → 0.5.10
+
 ## [0.5.9] — 2027-01-02
 
 ### Corregido

@@ -1495,19 +1495,33 @@ class Api(DressViewsApi, HubApi):
         ]
 
     def preferences(self) -> dict:
-        statuses = {provider: self._preferences.key_status(provider) for provider in VARIABLES}
-        return {
-            "version": version(),
-            "inbox": str(self.settings.inbox),
-            "output": str(self.settings.output),
-            "update_folder": self._preferences.folders().get("update_folder", ""),
-            "language": self._preferences.language(),
-            "guided_tour_seen": self._preferences.tour_seen(),
-            "keys": statuses,
-            "supervisors": ["local", *(name for name in ("openai", "claude")
-                                       if statuses[name] != "missing")],
-            "generators": self.available_generators(),
-        }
+        try:
+            statuses = {provider: self._preferences.key_status(provider) for provider in VARIABLES}
+            return {
+                "version": version(),
+                "inbox": str(self.settings.inbox),
+                "output": str(self.settings.output),
+                "update_folder": self._preferences.folders().get("update_folder", ""),
+                "language": self._preferences.language(),
+                "guided_tour_seen": self._preferences.tour_seen(),
+                "keys": statuses,
+                "supervisors": ["local", *(name for name in ("openai", "claude")
+                                               if statuses[name] != "missing")],
+                "generators": self.available_generators(),
+            }
+        except Exception as error:
+            return {
+                "version": version(),
+                "inbox": str(self.settings.inbox) if self.settings.inbox else "",
+                "output": str(self.settings.output) if self.settings.output else "",
+                "update_folder": "",
+                "language": "es",
+                "guided_tour_seen": False,
+                "keys": {},
+                "supervisors": ["local"],
+                "generators": ["manual"],
+                "_error": str(error),
+            }
 
     def mark_guided_tour_seen(self) -> dict:
         try:

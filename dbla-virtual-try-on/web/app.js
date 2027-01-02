@@ -1397,21 +1397,29 @@ $('reject-dialog').addEventListener('close', () => {
 });
 
 window.addEventListener('pywebviewready', () => operate(async () => {
+  // Cargar generador y preferencias de forma independiente para no bloquear el inicio
   try {
     generator = await api().generator_name();
-    applyPreferences(await api().preferences());
-  } catch {
-    const title = t('DBLA no terminó de iniciar', 'DBLA could not finish starting');
-    studioStatus('error', title);
-    $('empty-title').textContent = title;
-    $('empty-detail').textContent = t('Cierra esta ventana y vuelve a abrir DBLA.', 'Close this window and reopen DBLA.');
-    return;
+  } catch (error) {
+    feedback(t('No se pudo leer el generador: ') + String(error));
   }
-  await api().confirm_studio_ready?.();
+  try {
+    applyPreferences(await api().preferences());
+  } catch (error) {
+    feedback(t('No se pudieron cargar los ajustes: ') + String(error));
+  }
+  // Siempre habilitar Settings aunque falle la carga inicial
+  $('open-settings').disabled = false;
+
+  try {
+    await api().confirm_studio_ready?.();
+  } catch {
+    // confirm_studio_ready no es crítico para iniciar
+  }
   try {
     await scanCatalog();
-  } finally {
-    $('open-settings').disabled = false;
+  } catch (error) {
+    feedback(t('No se pudo escanear el catálogo: ') + String(error));
   }
 }), { once: true });
 
