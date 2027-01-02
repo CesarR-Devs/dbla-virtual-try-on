@@ -1396,32 +1396,54 @@ $('reject-dialog').addEventListener('close', () => {
   });
 });
 
-window.addEventListener('pywebviewready', () => operate(async () => {
-  // Cargar generador y preferencias de forma independiente para no bloquear el inicio
+window.addEventListener('pywebviewready', async () => {
+  // Siempre habilitar Settings primero, pase lo que pase
+  try { $('open-settings').disabled = false; } catch {}
+
+  // Cargar generador de forma independiente
   try {
     generator = await api().generator_name();
   } catch (error) {
+    console.error('generator_name failed:', error);
     feedback(t('No se pudo leer el generador: ') + String(error));
   }
-  try {
-    applyPreferences(await api().preferences());
-  } catch (error) {
-    feedback(t('No se pudieron cargar los ajustes: ') + String(error));
-  }
-  // Siempre habilitar Settings aunque falle la carga inicial
-  $('open-settings').disabled = false;
 
+  // Cargar preferencias de forma independiente
+  try {
+    const prefs = await api().preferences();
+    applyPreferences(prefs);
+  } catch (error) {
+    console.error('preferences failed:', error);
+    feedback(t('No se pudieron cargar los ajustes: ') + String(error));
+    // Aplicar preferencias mínimas para que la UI no quede rota
+    try {
+      applyPreferences({
+        version: '0.5.10',
+        inbox: '',
+        output: '',
+        language: 'es',
+        generators: ['manual'],
+        supervisors: ['local'],
+        keys: {}
+      });
+    } catch (e2) {
+      console.error('applyPreferences fallback failed:', e2);
+    }
+  }
+
+  // confirm_studio_ready no es crítico
   try {
     await api().confirm_studio_ready?.();
-  } catch {
-    // confirm_studio_ready no es crítico para iniciar
-  }
+  } catch {}
+
+  // Escanear catálogo
   try {
     await scanCatalog();
   } catch (error) {
+    console.error('scanCatalog failed:', error);
     feedback(t('No se pudo escanear el catálogo: ') + String(error));
   }
-}), { once: true });
+});
 
 $('generator').onchange = () => {
   generator = $('generator').value;
@@ -1826,6 +1848,15 @@ let supervising = false;
 let supervisorMode = 'catalog';
 
 function applyPreferences(settings) {
+  settings = settings || {};
+  settings.language = settings.language || 'es';
+  settings.inbox = settings.inbox || '';
+  settings.output = settings.output || '';
+  settings.version = settings.version || '0.5.10';
+  settings.update_folder = settings.update_folder || '';
+  settings.generators = settings.generators || ['manual'];
+  settings.supervisors = settings.supervisors || ['local'];
+  settings.keys = settings.keys || {};
   setInterfaceLanguage(settings.language);
   window.applyTourPreferences?.(settings);
   $('workspace-folders-title').textContent = t('Carpetas de trabajo', 'Workspace folders');
